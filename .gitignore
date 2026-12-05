@@ -1,0 +1,8 @@
+*.exe
+*.dll
+*.sys
+*.skn
+*.bin
+__pycache__/
+*.py[cod]
+.venv/
