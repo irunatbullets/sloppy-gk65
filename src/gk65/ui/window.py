@@ -1,0 +1,584 @@
+"""Main application window and its top-level views."""
+
+from __future__ import annotations
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+gi.require_version("Pango", "1.0")
+
+from gi.repository import Adw, Gio, GLib, Gtk, Pango  # noqa: E402
+
+from ..appinfo import __version__  # noqa: E402
+from ..application import AppController, ChangeEvent  # noqa: E402
+from ..keycodes import iter_keys  # noqa: E402
+from ..model.keymap import (  # noqa: E402
+    FUNCTION_HARDWARE,
+    FUNCTION_MEDIA,
+    HARDWARE_FUNCTIONS,
+    LAYER_BASE,
+    LAYER_FN,
+    LAYER_LABELS,
+    MEDIA_FUNCTIONS,
+    KeyFunction,
+)
+from .keyboard_view import KeyboardBoard  # noqa: E402
+from .lighting_page import LightingPage  # noqa: E402
+from .macro_editor import MacroEditor  # noqa: E402
+
+_STATUS_ICONS = {
+    "info": "dialog-information-symbolic",
+    "success": "emblem-ok-symbolic",
+    "warning": "dialog-warning-symbolic",
+    "error": "dialog-error-symbolic",
+}
+
+
+class MainWindow(Adw.ApplicationWindow):
+    """The GK65 configuration window."""
+
+    def __init__(self, application: Adw.Application, controller: AppController) -> None:
+        super().__init__(application=application, title="GK65")
+        self._controller = controller
+        self._selected_macro_id: str | None = None
+        self._refreshing_macros = False
+        self._refreshing_layer = False
+        self._last_toast: str | None = None
+
+        self.set_default_size(1_080, 780)
+        self.set_size_request(760, 600)
+
+        self._toast_overlay = Adw.ToastOverlay()
+        self._toolbar = Adw.ToolbarView()
+        self._toast_overlay.set_child(self._toolbar)
+
+        self._view_stack = Adw.ViewStack()
+        self._view_stack.set_vexpand(True)
+        self._toolbar.set_content(self._view_stack)
+
+        self._build_header()
+        self._build_status_bar()
+        self._build_keys_page()
+        self._build_macros_page()
+        self._build_lighting_page()
+
+        self._view_stack.set_visible_child_name("keys")
+        self.set_content(self._toast_overlay)
+
+        self._build_actions()
+        self._unsubscribe = self._controller.subscribe(self._on_change)
+
+        # Connecting is a mock-only operation; it never touches hardware.
+        if not self._controller.connected:
+            self._controller.connect()
+        self._refresh_all()
+
+    # ------------------------------------------------------------------
+    # Construction
+    # ------------------------------------------------------------------
+    def _build_header(self) -> None:
+        header = Adw.HeaderBar()
+        switcher = Adw.ViewSwitcher()
+        switcher.set_stack(self._view_stack)
+        switcher.set_policy(Adw.ViewSwitcherPolicy.WIDE)
+        header.set_title_widget(switcher)
+
+        self._apply_button = Gtk.Button(label="Apply")
+        self._apply_button.add_css_class("suggested-action")
+        self._apply_button.set_tooltip_text(
+            "Send the current keymap and macros to the simulated device"
+        )
+        self._apply_button.connect("clicked", self._on_apply)
+        header.pack_end(self._apply_button)
+
+        menu_button = Gtk.MenuButton()
+        menu_button.set_icon_name("open-menu-symbolic")
+        menu_button.set_tooltip_text("Main menu")
+        menu = Gio.Menu()
+        menu.append("Reset All Remaps", "win.reset-remaps")
+        menu.append("About GK65", "win.about")
+        menu_button.set_menu_model(menu)
+        header.pack_end(menu_button)
+
+        self._toolbar.add_top_bar(header)
+
+    def _build_status_bar(self) -> None:
+        bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        bar.add_css_class("status-bar")
+        bar.set_margin_top(4)
+        bar.set_margin_bottom(4)
+        bar.set_margin_start(12)
+        bar.set_margin_end(12)
+
+        self._status_icon = Gtk.Image.new_from_icon_name("dialog-information-symbolic")
+        bar.append(self._status_icon)
+
+        self._status_label = Gtk.Label(label="Ready")
+        self._status_label.set_xalign(0)
+        self._status_label.set_hexpand(True)
+        self._status_label.set_ellipsize(Pango.EllipsizeMode.END)
+        bar.append(self._status_label)
+
+        self._device_badge = Gtk.Label(label="Simulated device")
+        self._device_badge.add_css_class("dim-label")
+        self._device_badge.add_css_class("status-badge")
+        bar.append(self._device_badge)
+
+        self._toolbar.add_bottom_bar(bar)
+
+    def _build_keys_page(self) -> None:
+        scrolled = Gtk.ScrolledWindow()
+        scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.set_margin_top(18)
+        box.set_margin_bottom(24)
+        box.set_margin_start(18)
+        box.set_margin_end(18)
+
+        title = Gtk.Label(label="Keyboard")
+        title.set_xalign(0)
+        title.add_css_class("title-2")
+        box.append(title)
+
+        hint = Gtk.Label(
+            label=(
+                "Click any key to remap or disable it. Changes are saved to your "
+                "profile locally and only written to the simulated device."
+            )
+        )
+        hint.set_xalign(0)
+        hint.set_wrap(True)
+        hint.add_css_class("dim-label")
+        box.append(hint)
+
+        layer_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        layer_label = Gtk.Label(label="Layer")
+        layer_label.add_css_class("dim-label")
+        layer_row.append(layer_label)
+        self._base_layer_button = Gtk.ToggleButton(label="Base")
+        self._base_layer_button.set_active(True)
+        self._fn_layer_button = Gtk.ToggleButton(label="Fn")
+        self._fn_layer_button.set_group(self._base_layer_button)
+        self._base_layer_button.connect(
+            "toggled", self._on_layer_toggled, LAYER_BASE
+        )
+        self._fn_layer_button.connect("toggled", self._on_layer_toggled, LAYER_FN)
+        layer_row.append(self._base_layer_button)
+        layer_row.append(self._fn_layer_button)
+        self._layer_hint = Gtk.Label(label="")
+        self._layer_hint.add_css_class("dim-label")
+        layer_row.append(self._layer_hint)
+        self._fn_layer_button.set_visible(self._controller.has_fn_layer)
+        self._layer_hint.set_visible(self._controller.has_fn_layer)
+        box.append(layer_row)
+
+        frame = Gtk.Frame()
+        frame.add_css_class("card")
+        frame.add_css_class("keyboard-frame")
+        self._board = KeyboardBoard(self._controller, self._on_key_selected)
+        frame.set_child(self._board)
+        box.append(frame)
+
+        legend = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+        legend.append(self._legend_item("legend-factory", "Factory"))
+        legend.append(self._legend_item("legend-remapped", "Remapped"))
+        legend.append(self._legend_item("legend-disabled", "Disabled"))
+        box.append(legend)
+
+        self._key_summary = Gtk.Label(label="")
+        self._key_summary.set_xalign(0)
+        self._key_summary.add_css_class("dim-label")
+        box.append(self._key_summary)
+
+        reset_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self._reset_button = Gtk.Button(label="Reset All Remaps")
+        self._reset_button.set_halign(Gtk.Align.START)
+        self._reset_button.connect("clicked", self._on_reset_remaps)
+        reset_box.append(self._reset_button)
+        box.append(reset_box)
+
+        clamp = Adw.Clamp()
+        clamp.set_maximum_size(1_040)
+        clamp.set_tightening_threshold(720)
+        clamp.set_child(box)
+        scrolled.set_child(clamp)
+
+        self._view_stack.add_titled(scrolled, "keys", "Keyboard").set_icon_name(
+            "input-keyboard-symbolic"
+        )
+
+    def _legend_item(self, css_class: str, text: str) -> Gtk.Widget:
+        item = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        swatch = Gtk.Box()
+        swatch.set_size_request(12, 12)
+        swatch.set_valign(Gtk.Align.CENTER)
+        swatch.add_css_class("legend-swatch")
+        swatch.add_css_class(css_class)
+        item.append(swatch)
+        label = Gtk.Label(label=text)
+        label.add_css_class("dim-label")
+        item.append(label)
+        return item
+
+    def _build_macros_page(self) -> None:
+        split = Adw.NavigationSplitView()
+        split.set_min_sidebar_width(260)
+        split.set_max_sidebar_width(340)
+
+        # Sidebar --------------------------------------------------------
+        sidebar_toolbar = Adw.ToolbarView()
+        sidebar_header = Adw.HeaderBar()
+        sidebar_header.set_title_widget(Adw.WindowTitle(title="Macros"))
+        new_button = Gtk.Button.new_from_icon_name("list-add-symbolic")
+        new_button.set_tooltip_text("Create a macro")
+        new_button.connect("clicked", self._on_new_macro)
+        sidebar_header.pack_start(new_button)
+        sidebar_toolbar.add_top_bar(sidebar_header)
+
+        self._macro_list = Gtk.ListBox()
+        self._macro_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        self._macro_list.add_css_class("navigation-sidebar")
+        self._macro_list.connect("row-selected", self._on_macro_selected)
+
+        self._macro_list_scrolled = Gtk.ScrolledWindow()
+        self._macro_list_scrolled.set_policy(
+            Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC
+        )
+        self._macro_list_scrolled.set_vexpand(True)
+        self._macro_list_scrolled.set_child(self._macro_list)
+        sidebar_toolbar.set_content(self._macro_list_scrolled)
+
+        self._macro_sidebar_page = Adw.NavigationPage(
+            title="Macros", child=sidebar_toolbar
+        )
+        split.set_sidebar(self._macro_sidebar_page)
+
+        # Content --------------------------------------------------------
+        self._content_title = Adw.WindowTitle(title="Select a Macro")
+        content_toolbar = Adw.ToolbarView()
+        content_header = Adw.HeaderBar()
+        content_header.set_title_widget(self._content_title)
+        content_toolbar.add_top_bar(content_header)
+
+        self._macro_stack = Gtk.Stack()
+        self._macro_stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+
+        empty = Adw.StatusPage()
+        empty.set_icon_name("document-edit-symbolic")
+        empty.set_title("No Macro Selected")
+        empty.set_description(
+            "Create a macro to record a sequence of key presses and delays."
+        )
+        empty_button = Gtk.Button(label="New Macro")
+        empty_button.add_css_class("pill")
+        empty_button.add_css_class("suggested-action")
+        empty_button.set_halign(Gtk.Align.CENTER)
+        empty_button.connect("clicked", self._on_new_macro)
+        empty.set_child(empty_button)
+        self._macro_stack.add_named(empty, "empty")
+
+        self._editor = MacroEditor(
+            self._controller,
+            on_delete=self._confirm_delete_macro,
+            on_toast=self._toast,
+        )
+        self._macro_stack.add_named(self._editor, "editor")
+        self._macro_stack.set_visible_child_name("empty")
+
+        content_toolbar.set_content(self._macro_stack)
+        content_page = Adw.NavigationPage(title="Macro", child=content_toolbar)
+        split.set_content(content_page)
+
+        self._view_stack.add_titled(split, "macros", "Macros").set_icon_name(
+            "document-edit-symbolic"
+        )
+
+    def _build_lighting_page(self) -> None:
+        page = LightingPage(self._controller, on_toast=self._toast)
+        self._lighting_page = page
+        self._view_stack.add_titled(page, "lighting", "Lighting").set_icon_name(
+            "display-brightness-symbolic"
+        )
+
+    def _build_actions(self) -> None:
+        about_action = Gio.SimpleAction.new("about", None)
+        about_action.connect("activate", self._on_about)
+        self.add_action(about_action)
+
+        reset_action = Gio.SimpleAction.new("reset-remaps", None)
+        reset_action.connect("activate", lambda *_args: self._on_reset_remaps(None))
+        self.add_action(reset_action)
+
+    # ------------------------------------------------------------------
+    # Refresh
+    # ------------------------------------------------------------------
+    def _refresh_all(self) -> None:
+        self._board.refresh()
+        self._refresh_key_summary()
+        self._refresh_layer_controls()
+        self._refresh_macro_list()
+        self._lighting_page.refresh()
+        self._refresh_status()
+
+    def _refresh_layer_controls(self) -> None:
+        self._refreshing_layer = True
+        try:
+            layer = self._controller.current_layer
+            self._base_layer_button.set_active(layer == LAYER_BASE)
+            self._fn_layer_button.set_active(layer == LAYER_FN)
+            self._fn_layer_button.set_visible(self._controller.has_fn_layer)
+            self._layer_hint.set_visible(self._controller.has_fn_layer)
+            if self._controller.has_fn_layer:
+                if layer == LAYER_FN:
+                    text = "Editing Fn assignments"
+                else:
+                    text = "Editing normal assignments"
+                self._layer_hint.set_text(text)
+        finally:
+            self._refreshing_layer = False
+
+    def _refresh_status(self) -> None:
+        kind = self._controller.status_kind
+        icon_name = _STATUS_ICONS.get(kind, _STATUS_ICONS["info"])
+        self._status_icon.set_from_icon_name(icon_name)
+        self._status_label.set_text(self._controller.status_line())
+
+        device = "Simulated device" if self._controller.is_mock else self._controller.device_name
+        self._device_badge.set_text(device)
+
+        pending = self._controller.pending
+        self._apply_button.set_sensitive(pending)
+        self._apply_button.set_label("Apply Changes" if pending else "Apply")
+        self._reset_button.set_sensitive(self._controller.keymap.is_modified)
+
+    def _refresh_key_summary(self) -> None:
+        keymap = self._controller.keymap
+        modified = keymap.modified_count
+        disabled = 0
+        for layer in self._controller.available_layers:
+            for matrix_index, function in keymap.layer_overrides(layer).items():
+                if function is None:
+                    disabled += 1
+        remap_word = "remap" if modified == 1 else "remaps"
+        parts = [f"{modified} {remap_word}"]
+        if self._controller.has_fn_layer:
+            parts.append(f"{keymap.layer_modified_count(LAYER_FN)} on Fn")
+        if disabled:
+            parts.append(f"{disabled} disabled")
+        self._key_summary.set_text(" · ".join(parts) + " on the simulated device")
+
+    def _refresh_macro_list(self) -> None:
+        macros = self._controller.macros.macros
+        previous = self._selected_macro_id
+
+        self._refreshing_macros = True
+        try:
+            child = self._macro_list.get_first_child()
+            while child is not None:
+                following = child.get_next_sibling()
+                self._macro_list.remove(child)
+                child = following
+
+            selected_row: Gtk.ListBoxRow | None = None
+            for macro in macros:
+                row = Adw.ActionRow(title=macro.name, subtitle=macro.summary)
+                row.set_icon_name("document-edit-symbolic")
+                row.set_name(macro.id)
+                self._macro_list.append(row)
+                if macro.id == previous:
+                    selected_row = row
+
+            if selected_row is None and macros:
+                selected_row = self._macro_list.get_row_at_index(0)
+            if selected_row is not None:
+                self._macro_list.select_row(selected_row)
+                self._selected_macro_id = selected_row.get_name()
+            else:
+                self._selected_macro_id = None
+        finally:
+            self._refreshing_macros = False
+
+        self._sync_macro_content()
+
+    def _sync_macro_content(self) -> None:
+        macro = (
+            self._controller.get_macro(self._selected_macro_id)
+            if self._selected_macro_id
+            else None
+        )
+        if macro is None:
+            self._macro_stack.set_visible_child_name("empty")
+            self._content_title.set_title("Select a Macro")
+            self._content_title.set_subtitle("")
+            self._editor.set_macro(None)
+            return
+        self._content_title.set_title(macro.name)
+        self._content_title.set_subtitle(macro.summary)
+        self._editor.set_macro(macro.id)
+        self._macro_stack.set_visible_child_name("editor")
+
+    # ------------------------------------------------------------------
+    # Handlers
+    # ------------------------------------------------------------------
+    def _on_change(self, event: ChangeEvent) -> None:
+        if event.kind in ("keymap", "apply", "profile", "connection", "layer"):
+            self._board.refresh()
+            self._refresh_key_summary()
+            self._refresh_layer_controls()
+        if event.kind in ("macros", "macro", "apply", "profile", "connection"):
+            self._refresh_macro_list()
+        elif self._editor.macro_id is not None:
+            self._editor.refresh()
+        if event.kind in ("lighting", "apply", "profile", "connection"):
+            self._lighting_page.refresh()
+        self._refresh_status()
+
+        if self._controller.status_kind in ("error", "warning"):
+            self._toast(self._controller.status, self._controller.status_kind)
+
+    def _on_layer_toggled(
+        self, button: Gtk.ToggleButton, layer: str
+    ) -> None:
+        if self._refreshing_layer or not button.get_active():
+            return
+        self._controller.set_layer(layer)
+
+    def _fn_choices(self) -> tuple[KeyFunction, ...]:
+        """Standard keys plus confirmed Fn hardware and observed media codes."""
+        choices: list[KeyFunction] = [
+            KeyFunction.standard(key.code) for key in iter_keys()
+        ]
+        seen = {(fn.type, fn.code) for fn in choices}
+        for code in HARDWARE_FUNCTIONS:
+            function = KeyFunction(FUNCTION_HARDWARE, code)
+            if (function.type, function.code) not in seen:
+                choices.append(function)
+                seen.add((function.type, function.code))
+        for code in sorted(MEDIA_FUNCTIONS):
+            function = KeyFunction(FUNCTION_MEDIA, code)
+            if (function.type, function.code) not in seen:
+                choices.append(function)
+        return tuple(choices)
+
+    def _on_key_selected(self, matrix_index: int) -> None:
+        from .key_chooser import KeyChooserDialog
+
+        physical = self._controller.layout.get(matrix_index)
+        layer = self._controller.current_layer
+        binding = self._controller.keymap.binding(matrix_index, layer)
+        chooser = KeyChooserDialog(
+            physical_label=physical.label,
+            current_keycode=binding.function,
+            on_choice=lambda kind, value: self._apply_key_choice(
+                matrix_index, kind, value, layer
+            ),
+            layer=layer,
+            assignable_functions=self._fn_choices()
+            if layer == LAYER_FN
+            else None,
+        )
+        chooser.present(self)
+
+    def _apply_key_choice(
+        self,
+        matrix_index: int,
+        kind: str,
+        keycode: object | None,
+        layer: str,
+    ) -> None:
+        if kind == "reset":
+            self._controller.reset_key(matrix_index, layer)
+        elif kind == "disable":
+            self._controller.disable_key(matrix_index, layer)
+        elif kind == "key" and isinstance(keycode, int):
+            self._controller.assign_key(matrix_index, keycode, layer)
+        elif kind == "function" and isinstance(keycode, KeyFunction):
+            self._controller.assign_key(matrix_index, keycode, layer)
+
+    def _on_reset_remaps(self, _button: Gtk.Button | None) -> None:
+        self._controller.reset_all_remaps()
+        self._toast("All remaps reset")
+
+    def _on_apply(self, _button: Gtk.Button) -> None:
+        if self._controller.apply():
+            self._toast(f"Applied {self._controller.summary}")
+        else:
+            self._toast(self._controller.status, "error")
+
+    def _on_new_macro(self, _button: Gtk.Button) -> None:
+        macro = self._controller.create_macro()
+        if macro is not None:
+            self._selected_macro_id = macro.id
+            self._refresh_macro_list()
+            self._toast(f"Created {macro.name}")
+
+    def _on_macro_selected(
+        self, _list: Gtk.ListBox, row: Gtk.ListBoxRow | None
+    ) -> None:
+        if self._refreshing_macros:
+            return
+        self._selected_macro_id = row.get_name() if row is not None else None
+        self._sync_macro_content()
+
+    def _confirm_delete_macro(self, macro_id: str) -> None:
+        macro = self._controller.get_macro(macro_id)
+        if macro is None:
+            return
+        dialog = Adw.AlertDialog(
+            heading=f"Delete “{macro.name}”?",
+            body="This removes the macro from the saved profile and the simulated device.",
+        )
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("delete", "Delete")
+        dialog.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_close_response("cancel")
+        dialog.set_default_response("cancel")
+
+        def on_response(_dialog: Adw.AlertDialog, response: str) -> None:
+            if response == "delete":
+                self._controller.delete_macro(macro_id)
+                self._toast(f"Deleted {macro.name}")
+
+        dialog.connect("response", on_response)
+        dialog.present(self)
+
+    def _on_about(self, _action: Gio.SimpleAction, _parameter: object) -> None:
+        about = Adw.AboutDialog(
+            application_name="GK65",
+            application_icon="input-keyboard-symbolic",
+            developer_name="GK65 Linux contributors",
+            version=__version__,
+            comments=(
+                "Native key remapping and macro editor for the GK65 keyboard. "
+                "This build uses a simulated device and never accesses hardware."
+            ),
+            license_type=Gtk.License.MIT_X11,
+            developers=["GK65 Linux contributors"],
+        )
+        about.present(self)
+
+    def _toast(self, message: str, kind: str = "info") -> None:
+        if message == self._last_toast:
+            return
+        self._last_toast = message
+        toast = Adw.Toast(title=message)
+        toast.set_timeout(4 if kind in ("error", "warning") else 2)
+        if kind in ("error", "warning"):
+            toast.set_priority(Adw.ToastPriority.HIGH)
+        self._toast_overlay.add_toast(toast)
+
+        def clear_last() -> bool:
+            if self._last_toast == message:
+                self._last_toast = None
+            return False
+
+        GLib.timeout_add(4_500, clear_last)
+
+    def _on_close(self, _window: Gtk.Window) -> bool:
+        try:
+            self._unsubscribe()
+        except Exception:  # pragma: no cover - defensive
+            pass
+        return False
