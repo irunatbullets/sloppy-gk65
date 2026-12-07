@@ -233,6 +233,67 @@ class MockKeyboardBackend(KeyboardBackend):
         self._macros = copy.deepcopy(macros)
         self._operations.append(BackendOperation("write_macros", copy.deepcopy(macros)))
 
+    def allocate_macro(self) -> int:
+        """Allocate a new macro slot.
+        
+        Returns:
+            The allocated macro ID (typically 0).
+            
+        Note:
+            This is a fire-and-forget operation with no immediate response.
+            The macro ID is assumed to be 0 until determined by subsequent read_macros().
+        """
+        self._require_connection()
+        self._maybe_fail("macros")
+        # Return 0 as the default allocated macro ID
+        return 0
+
+    def save_macro(self, macro_id: int) -> bool:
+        """Save a macro by ID.
+        
+        Args:
+            macro_id: The ID of the macro to save (0-255).
+            
+        Returns:
+            True if successful, False otherwise.
+        """
+        self._require_connection()
+        self._maybe_fail("macros")
+        
+        # Validate macro_id
+        try:
+            macro_id = int(macro_id)
+            if macro_id < 0 or macro_id > 255:
+                raise BackendError(f"Invalid macro ID: {macro_id}. Must be between 0 and 255.")
+        except (TypeError, ValueError) as exc:
+            raise BackendError(f"Invalid macro ID: {exc}") from exc
+        
+        # In mock backend, always succeed
+        return True
+
+    def clear_macro(self, macro_id: int) -> bool:
+        """Clear a macro by ID.
+        
+        Args:
+            macro_id: The ID of the macro to clear (0-255).
+            
+        Returns:
+            True if successful, False otherwise.
+        """
+        self._require_connection()
+        self._maybe_fail("macros")
+        
+        # Validate macro_id
+        try:
+            macro_id = int(macro_id)
+            if macro_id < 0 or macro_id > 255:
+                raise BackendError(f"Invalid macro ID: {macro_id}. Must be between 0 and 255.")
+        except (TypeError, ValueError) as exc:
+            raise BackendError(f"Invalid macro ID: {exc}") from exc
+        
+        # In mock backend, always succeed
+        return True
+
     def read_lighting(self) -> dict[str, Any] | None:
         self._require_connection()
         return copy.deepcopy(self._lighting)
@@ -292,6 +353,12 @@ class UnavailableBackend(KeyboardBackend):
         raise HardwareAccessDisabled("physical hardware access is disabled in this build")
 
     def allocate_macro(self) -> int:
+        raise HardwareAccessDisabled("physical hardware access is disabled in this build")
+
+    def save_macro(self, macro_id: int) -> bool:
+        raise HardwareAccessDisabled("physical hardware access is disabled in this build")
+
+    def clear_macro(self, macro_id: int) -> bool:
         raise HardwareAccessDisabled("physical hardware access is disabled in this build")
 
 
@@ -541,4 +608,54 @@ class HardwareKeyboardBackend(KeyboardBackend):
             return transport.allocate_macro(self._fd)
         except Exception as exc:
             raise BackendError(f"Failed to allocate macro: {exc}") from exc
+
+    def save_macro(self, macro_id: int) -> bool:
+        """Save a macro by ID.
+
+        Args:
+            macro_id: The ID of the macro to save (0-255).
+
+        Returns:
+            True if successful, False otherwise.
+        """
+        self._require_connection()
+
+        # Validate macro_id
+        try:
+            macro_id = int(macro_id)
+            if macro_id < 0 or macro_id > 255:
+                raise BackendError(f"Invalid macro ID: {macro_id}. Must be between 0 and 255.")
+        except (TypeError, ValueError) as exc:
+            raise BackendError(f"Invalid macro ID: {exc}") from exc
+
+        # Use the transport layer to save the macro
+        try:
+            return transport.save_macro(self._fd, macro_id)
+        except Exception as exc:
+            raise BackendError(f"Failed to save macro: {exc}") from exc
+
+    def clear_macro(self, macro_id: int) -> bool:
+        """Clear a macro by ID.
+
+        Args:
+            macro_id: The ID of the macro to clear (0-255).
+
+        Returns:
+            True if successful, False otherwise.
+        """
+        self._require_connection()
+
+        # Validate macro_id
+        try:
+            macro_id = int(macro_id)
+            if macro_id < 0 or macro_id > 255:
+                raise BackendError(f"Invalid macro ID: {macro_id}. Must be between 0 and 255.")
+        except (TypeError, ValueError) as exc:
+            raise BackendError(f"Invalid macro ID: {exc}") from exc
+
+        # Use the transport layer to clear the macro
+        try:
+            return transport.clear_macro(self._fd, macro_id)
+        except Exception as exc:
+            raise BackendError(f"Failed to clear macro: {exc}") from exc
 
