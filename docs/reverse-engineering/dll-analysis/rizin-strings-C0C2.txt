@@ -1,0 +1,2 @@
+ -- The '%' command can be used to evaluate math expressions. Like this: '% (0x34+22)*4'
+[2K[0m[38;2;193;156;0m[0x00000000]>[0m [38;2;193;156;0m[0x00000000]>[0m 

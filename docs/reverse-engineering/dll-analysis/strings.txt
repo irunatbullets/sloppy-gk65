@@ -1,0 +1,596 @@
+[Imports]
+nth      vaddr bind type lib          name                                  
+――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――
+[33m  1[0m [32m0x101721ac[0m [36mNONE [0m[90mFUNC [0m[36mHID.DLL      [0m[31mHidD_GetHidGuid[0m
+[33m  1[0m [32m0x101724ac[0m [36mNONE [0m[90mFUNC [0m[36mSETUPAPI.dll [0m[31mSetupDiGetDeviceInterfaceDetailA[0m
+[33m  2[0m [32m0x101724b0[0m [36mNONE [0m[90mFUNC [0m[36mSETUPAPI.dll [0m[31mSetupDiGetClassDevsA[0m
+[33m  3[0m [32m0x101724b4[0m [36mNONE [0m[90mFUNC [0m[36mSETUPAPI.dll [0m[31mSetupDiEnumDeviceInterfaces[0m
+[33m  4[0m [32m0x101724b8[0m [36mNONE [0m[90mFUNC [0m[36mSETUPAPI.dll [0m[31mSetupDiDestroyDeviceInfoList[0m
+[33m  1[0m [32m0x101721c4[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mSetEnvironmentVariableA[0m
+[33m  2[0m [32m0x101721c8[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mFreeEnvironmentStringsW[0m
+[33m  3[0m [32m0x101721cc[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetEnvironmentStringsW[0m
+[33m  4[0m [32m0x101721d0[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mIsValidCodePage[0m
+[33m  5[0m [32m0x101721d4[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mFindNextFileA[0m
+[33m  6[0m [32m0x101721d8[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mFindFirstFileExA[0m
+[33m  7[0m [32m0x101721dc[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetConsoleCP[0m
+[33m  8[0m [32m0x101721e0[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mEnumSystemLocalesW[0m
+[33m  9[0m [32m0x101721e4[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mIsValidLocale[0m
+[33m 10[0m [32m0x101721e8[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetFileAttributesExW[0m
+[33m 11[0m [32m0x101721ec[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetTimeZoneInformation[0m
+[33m 12[0m [32m0x101721f0[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetStdHandle[0m
+[33m 13[0m [32m0x101721f4[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mReadConsoleW[0m
+[33m 14[0m [32m0x101721f8[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetConsoleMode[0m
+[33m 15[0m [32m0x101721fc[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mSetFilePointerEx[0m
+[33m 16[0m [32m0x10172200[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetFileType[0m
+[33m 17[0m [32m0x10172204[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mSetStdHandle[0m
+[33m 18[0m [32m0x10172208[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mQueryPerformanceFrequency[0m
+[33m 19[0m [32m0x1017220c[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetCommandLineW[0m
+[33m 20[0m [32m0x10172210[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetCommandLineA[0m
+[33m 21[0m [32m0x10172214[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mHeapQueryInformation[0m
+[33m 22[0m [32m0x10172218[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetModuleHandleExW[0m
+[33m 23[0m [32m0x1017221c[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mFreeLibraryAndExitThread[0m
+[33m 24[0m [32m0x10172220[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mExitThread[0m
+[33m 25[0m [32m0x10172224[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mCreateThread[0m
+[33m 26[0m [32m0x10172228[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mVirtualQuery[0m
+[33m 27[0m [32m0x1017222c[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mVirtualAlloc[0m
+[33m 28[0m [32m0x10172230[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetSystemInfo[0m
+[33m 29[0m [32m0x10172234[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mInterlockedFlushSList[0m
+[33m 30[0m [32m0x10172238[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mRtlUnwind[0m
+[33m 31[0m [32m0x1017223c[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetStringTypeW[0m
+[33m 32[0m [32m0x10172240[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mLCMapStringW[0m
+[33m 33[0m [32m0x10172244[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mOutputDebugStringW[0m
+[33m 34[0m [32m0x10172248[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mCreateFileW[0m
+[33m 35[0m [32m0x1017224c[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mExitProcess[0m
+[33m 36[0m [32m0x10172250[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mCompareStringA[0m
+[33m 37[0m [32m0x10172254[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mReadFile[0m
+[33m 38[0m [32m0x10172258[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mSizeofResource[0m
+[33m 39[0m [32m0x1017225c[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mHeapFree[0m
+[33m 40[0m [32m0x10172260[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mWriteFile[0m
+[33m 41[0m [32m0x10172264[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mInitializeCriticalSectionEx[0m
+[33m 42[0m [32m0x10172268[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mWaitForSingleObject[0m
+[33m 43[0m [32m0x1017226c[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetCurrentDirectoryA[0m
+[33m 44[0m [32m0x10172270[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mHeapSize[0m
+[33m 45[0m [32m0x10172274[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mSleep[0m
+[33m 46[0m [32m0x10172278[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetLastError[0m
+[33m 47[0m [32m0x1017227c[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mCreateFileA[0m
+[33m 48[0m [32m0x10172280[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mSetEvent[0m
+[33m 49[0m [32m0x10172284[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mLockResource[0m
+[33m 50[0m [32m0x10172288[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mHeapReAlloc[0m
+[33m 51[0m [32m0x1017228c[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mCloseHandle[0m
+[33m 52[0m [32m0x10172290[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mRaiseException[0m
+[33m 53[0m [32m0x10172294[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mLoadResource[0m
+[33m 54[0m [32m0x10172298[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mFindResourceW[0m
+[33m 55[0m [32m0x1017229c[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mHeapAlloc[0m
+[33m 56[0m [32m0x101722a0[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetLocalTime[0m
+[33m 57[0m [32m0x101722a4[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mDecodePointer[0m
+[33m 58[0m [32m0x101722a8[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mDeleteCriticalSection[0m
+[33m 59[0m [32m0x101722ac[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetProcessHeap[0m
+[33m 60[0m [32m0x101722b0[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mWideCharToMultiByte[0m
+[33m 61[0m [32m0x101722b4[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mWinExec[0m
+[33m 62[0m [32m0x101722b8[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mCreateEventA[0m
+[33m 63[0m [32m0x101722bc[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetPrivateProfileStringA[0m
+[33m 64[0m [32m0x101722c0[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mMultiByteToWideChar[0m
+[33m 65[0m [32m0x101722c4[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mSetLastError[0m
+[33m 66[0m [32m0x101722c8[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGlobalAlloc[0m
+[33m 67[0m [32m0x101722cc[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGlobalSize[0m
+[33m 68[0m [32m0x101722d0[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGlobalLock[0m
+[33m 69[0m [32m0x101722d4[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGlobalUnlock[0m
+[33m 70[0m [32m0x101722d8[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGlobalFree[0m
+[33m 71[0m [32m0x101722dc[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mLocalFree[0m
+[33m 72[0m [32m0x101722e0[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mMulDiv[0m
+[33m 73[0m [32m0x101722e4[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mFormatMessageA[0m
+[33m 74[0m [32m0x101722e8[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mCopyFileA[0m
+[33m 75[0m [32m0x101722ec[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mOutputDebugStringA[0m
+[33m 76[0m [32m0x101722f0[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mInitializeCriticalSectionAndSpinCount[0m
+[33m 77[0m [32m0x101722f4[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetModuleFileNameW[0m
+[33m 78[0m [32m0x101722f8[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetModuleHandleA[0m
+[33m 79[0m [32m0x101722fc[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetModuleHandleW[0m
+[33m 80[0m [32m0x10172300[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetProcAddress[0m
+[33m 81[0m [32m0x10172304[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mLoadLibraryW[0m
+[33m 82[0m [32m0x10172308[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mInitializeCriticalSection[0m
+[33m 83[0m [32m0x1017230c[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mEnterCriticalSection[0m
+[33m 84[0m [32m0x10172310[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mLeaveCriticalSection[0m
+[33m 85[0m [32m0x10172314[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mTlsAlloc[0m
+[33m 86[0m [32m0x10172318[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mTlsGetValue[0m
+[33m 87[0m [32m0x1017231c[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mTlsSetValue[0m
+[33m 88[0m [32m0x10172320[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mTlsFree[0m
+[33m 89[0m [32m0x10172324[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGlobalReAlloc[0m
+[33m 90[0m [32m0x10172328[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGlobalHandle[0m
+[33m 91[0m [32m0x1017232c[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mLocalAlloc[0m
+[33m 92[0m [32m0x10172330[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mLocalReAlloc[0m
+[33m 93[0m [32m0x10172334[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mSetErrorMode[0m
+[33m 94[0m [32m0x10172338[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetModuleFileNameA[0m
+[33m 95[0m [32m0x1017233c[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetCurrentThreadId[0m
+[33m 96[0m [32m0x10172340[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mSetThreadPriority[0m
+[33m 97[0m [32m0x10172344[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mResumeThread[0m
+[33m 98[0m [32m0x10172348[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mlstrcmpA[0m
+[33m 99[0m [32m0x1017234c[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGlobalGetAtomNameA[0m
+[33m100[0m [32m0x10172350[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mFileTimeToSystemTime[0m
+[33m101[0m [32m0x10172354[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetCurrentProcessId[0m
+[33m102[0m [32m0x10172358[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mWriteConsoleW[0m
+[33m103[0m [32m0x1017235c[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mEncodePointer[0m
+[33m104[0m [32m0x10172360[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetSystemDirectoryW[0m
+[33m105[0m [32m0x10172364[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mFreeLibrary[0m
+[33m106[0m [32m0x10172368[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mFreeResource[0m
+[33m107[0m [32m0x1017236c[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mLoadLibraryExW[0m
+[33m108[0m [32m0x10172370[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGlobalDeleteAtom[0m
+[33m109[0m [32m0x10172374[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mlstrcmpW[0m
+[33m110[0m [32m0x10172378[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mLoadLibraryA[0m
+[33m111[0m [32m0x1017237c[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mFindResourceA[0m
+[33m112[0m [32m0x10172380[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGlobalAddAtomA[0m
+[33m113[0m [32m0x10172384[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGlobalFindAtomA[0m
+[33m114[0m [32m0x10172388[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGlobalFlags[0m
+[33m115[0m [32m0x1017238c[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mFindClose[0m
+[33m116[0m [32m0x10172390[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mFindFirstFileA[0m
+[33m117[0m [32m0x10172394[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mFlushFileBuffers[0m
+[33m118[0m [32m0x10172398[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetFileSize[0m
+[33m119[0m [32m0x1017239c[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetFullPathNameA[0m
+[33m120[0m [32m0x101723a0[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mLockFile[0m
+[33m121[0m [32m0x101723a4[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mSetEndOfFile[0m
+[33m122[0m [32m0x101723a8[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mSetFilePointer[0m
+[33m123[0m [32m0x101723ac[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mUnlockFile[0m
+[33m124[0m [32m0x101723b0[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mDuplicateHandle[0m
+[33m125[0m [32m0x101723b4[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetCurrentProcess[0m
+[33m126[0m [32m0x101723b8[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mlstrcmpiA[0m
+[33m127[0m [32m0x101723bc[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetVolumeInformationA[0m
+[33m128[0m [32m0x101723c0[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetVersionExA[0m
+[33m129[0m [32m0x101723c4[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mCompareStringW[0m
+[33m130[0m [32m0x101723c8[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetLocaleInfoW[0m
+[33m131[0m [32m0x101723cc[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetUserDefaultUILanguage[0m
+[33m132[0m [32m0x101723d0[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mVirtualProtect[0m
+[33m133[0m [32m0x101723d4[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetOEMCP[0m
+[33m134[0m [32m0x101723d8[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetCPInfo[0m
+[33m135[0m [32m0x101723dc[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mFileTimeToLocalFileTime[0m
+[33m136[0m [32m0x101723e0[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetFileAttributesA[0m
+[33m137[0m [32m0x101723e4[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetFileAttributesExA[0m
+[33m138[0m [32m0x101723e8[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetFileSizeEx[0m
+[33m139[0m [32m0x101723ec[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetFileTime[0m
+[33m140[0m [32m0x101723f0[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mSystemTimeToTzSpecificLocalTime[0m
+[33m141[0m [32m0x101723f4[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetACP[0m
+[33m142[0m [32m0x101723f8[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mlstrcpyA[0m
+[33m143[0m [32m0x101723fc[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mFindResourceExW[0m
+[33m144[0m [32m0x10172400[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetWindowsDirectoryA[0m
+[33m145[0m [32m0x10172404[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mVerSetConditionMask[0m
+[33m146[0m [32m0x10172408[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mVerifyVersionInfoA[0m
+[33m147[0m [32m0x1017240c[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetTempPathA[0m
+[33m148[0m [32m0x10172410[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetTempFileNameA[0m
+[33m149[0m [32m0x10172414[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetTickCount[0m
+[33m150[0m [32m0x10172418[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetProfileIntA[0m
+[33m151[0m [32m0x1017241c[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mSearchPathA[0m
+[33m152[0m [32m0x10172420[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetUserDefaultLCID[0m
+[33m153[0m [32m0x10172424[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mResetEvent[0m
+[33m154[0m [32m0x10172428[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mWaitForSingleObjectEx[0m
+[33m155[0m [32m0x1017242c[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mCreateEventW[0m
+[33m156[0m [32m0x10172430[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mUnhandledExceptionFilter[0m
+[33m157[0m [32m0x10172434[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mSetUnhandledExceptionFilter[0m
+[33m158[0m [32m0x10172438[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mTerminateProcess[0m
+[33m159[0m [32m0x1017243c[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mIsProcessorFeaturePresent[0m
+[33m160[0m [32m0x10172440[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mIsDebuggerPresent[0m
+[33m161[0m [32m0x10172444[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetStartupInfoW[0m
+[33m162[0m [32m0x10172448[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mQueryPerformanceCounter[0m
+[33m163[0m [32m0x1017244c[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mGetSystemTimeAsFileTime[0m
+[33m164[0m [32m0x10172450[0m [36mNONE [0m[90mFUNC [0m[36mKERNEL32.dll [0m[31mInitializeSListHead[0m
+[33m  1[0m [32m0x10172504[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mNotifyWinEvent[0m
+[33m  2[0m [32m0x10172508[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mLoadCursorW[0m
+[33m  3[0m [32m0x1017250c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mInvertRect[0m
+[33m  4[0m [32m0x10172510[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mHideCaret[0m
+[33m  5[0m [32m0x10172514[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mEnableScrollBar[0m
+[33m  6[0m [32m0x10172518[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mMessageBeep[0m
+[33m  7[0m [32m0x1017251c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetIconInfo[0m
+[33m  8[0m [32m0x10172520[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mDrawIconEx[0m
+[33m  9[0m [32m0x10172524[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mLoadImageA[0m
+[33m 10[0m [32m0x10172528[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mIsRectEmpty[0m
+[33m 11[0m [32m0x1017252c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mDrawFocusRect[0m
+[33m 12[0m [32m0x10172530[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mWindowFromPoint[0m
+[33m 13[0m [32m0x10172534[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mReleaseCapture[0m
+[33m 14[0m [32m0x10172538[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSetCapture[0m
+[33m 15[0m [32m0x1017253c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetNextDlgGroupItem[0m
+[33m 16[0m [32m0x10172540[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mKillTimer[0m
+[33m 17[0m [32m0x10172544[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSetTimer[0m
+[33m 18[0m [32m0x10172548[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mDeleteMenu[0m
+[33m 19[0m [32m0x1017254c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSetCursor[0m
+[33m 20[0m [32m0x10172550[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mShowOwnedPopups[0m
+[33m 21[0m [32m0x10172554[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mLoadImageW[0m
+[33m 22[0m [32m0x10172558[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mInvalidateRect[0m
+[33m 23[0m [32m0x1017255c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mTrackMouseEvent[0m
+[33m 24[0m [32m0x10172560[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mMapDialogRect[0m
+[33m 25[0m [32m0x10172564[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetAsyncKeyState[0m
+[33m 26[0m [32m0x10172568[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetNextDlgTabItem[0m
+[33m 27[0m [32m0x1017256c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mEndDialog[0m
+[33m 28[0m [32m0x10172570[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mCreateDialogIndirectParamA[0m
+[33m 29[0m [32m0x10172574[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mPostQuitMessage[0m
+[33m 30[0m [32m0x10172578[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mOffsetRect[0m
+[33m 31[0m [32m0x1017257c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSetRectEmpty[0m
+[33m 32[0m [32m0x10172580[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mCopyImage[0m
+[33m 33[0m [32m0x10172584[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSystemParametersInfoA[0m
+[33m 34[0m [32m0x10172588[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetMenuItemInfoA[0m
+[33m 35[0m [32m0x1017258c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mDestroyMenu[0m
+[33m 36[0m [32m0x10172590[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mIntersectRect[0m
+[33m 37[0m [32m0x10172594[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mInflateRect[0m
+[33m 38[0m [32m0x10172598[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mCharUpperA[0m
+[33m 39[0m [32m0x1017259c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mDestroyIcon[0m
+[33m 40[0m [32m0x101725a0[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mRealChildWindowFromPoint[0m
+[33m 41[0m [32m0x101725a4[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetDesktopWindow[0m
+[33m 42[0m [32m0x101725a8[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mIsDialogMessageA[0m
+[33m 43[0m [32m0x101725ac[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSetWindowTextA[0m
+[33m 44[0m [32m0x101725b0[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSendDlgItemMessageA[0m
+[33m 45[0m [32m0x101725b4[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mCheckDlgButton[0m
+[33m 46[0m [32m0x101725b8[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mMoveWindow[0m
+[33m 47[0m [32m0x101725bc[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mShowWindow[0m
+[33m 48[0m [32m0x101725c0[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetMonitorInfoA[0m
+[33m 49[0m [32m0x101725c4[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mMonitorFromWindow[0m
+[33m 50[0m [32m0x101725c8[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mWinHelpA[0m
+[33m 51[0m [32m0x101725cc[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetScrollInfo[0m
+[33m 52[0m [32m0x101725d0[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSetScrollInfo[0m
+[33m 53[0m [32m0x101725d4[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mLoadIconW[0m
+[33m 54[0m [32m0x101725d8[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mLoadIconA[0m
+[33m 55[0m [32m0x101725dc[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetWindow[0m
+[33m 56[0m [32m0x101725e0[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetTopWindow[0m
+[33m 57[0m [32m0x101725e4[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetClassNameA[0m
+[33m 58[0m [32m0x101725e8[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetClassLongA[0m
+[33m 59[0m [32m0x101725ec[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSetWindowLongA[0m
+[33m 60[0m [32m0x101725f0[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mPtInRect[0m
+[33m 61[0m [32m0x101725f4[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mEqualRect[0m
+[33m 62[0m [32m0x101725f8[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mCopyRect[0m
+[33m 63[0m [32m0x101725fc[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mMapWindowPoints[0m
+[33m 64[0m [32m0x10172600[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mAdjustWindowRectEx[0m
+[33m 65[0m [32m0x10172604[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetWindowRect[0m
+[33m 66[0m [32m0x10172608[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mCreatePopupMenu[0m
+[33m 67[0m [32m0x1017260c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mRemovePropA[0m
+[33m 68[0m [32m0x10172610[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetPropA[0m
+[33m 69[0m [32m0x10172614[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSetPropA[0m
+[33m 70[0m [32m0x10172618[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mShowScrollBar[0m
+[33m 71[0m [32m0x1017261c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetScrollRange[0m
+[33m 72[0m [32m0x10172620[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSetScrollRange[0m
+[33m 73[0m [32m0x10172624[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetScrollPos[0m
+[33m 74[0m [32m0x10172628[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSetScrollPos[0m
+[33m 75[0m [32m0x1017262c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mScrollWindow[0m
+[33m 76[0m [32m0x10172630[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSetParent[0m
+[33m 77[0m [32m0x10172634[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSetForegroundWindow[0m
+[33m 78[0m [32m0x10172638[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetForegroundWindow[0m
+[33m 79[0m [32m0x1017263c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSetActiveWindow[0m
+[33m 80[0m [32m0x10172640[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mUpdateWindow[0m
+[33m 81[0m [32m0x10172644[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mTrackPopupMenu[0m
+[33m 82[0m [32m0x10172648[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSetMenu[0m
+[33m 83[0m [32m0x1017264c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetMenu[0m
+[33m 84[0m [32m0x10172650[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetCapture[0m
+[33m 85[0m [32m0x10172654[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSetFocus[0m
+[33m 86[0m [32m0x10172658[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetDlgCtrlID[0m
+[33m 87[0m [32m0x1017265c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetDlgItem[0m
+[33m 88[0m [32m0x10172660[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mIsIconic[0m
+[33m 89[0m [32m0x10172664[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mEndDeferWindowPos[0m
+[33m 90[0m [32m0x10172668[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mDeferWindowPos[0m
+[33m 91[0m [32m0x1017266c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mBeginDeferWindowPos[0m
+[33m 92[0m [32m0x10172670[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSetWindowPlacement[0m
+[33m 93[0m [32m0x10172674[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetWindowPlacement[0m
+[33m 94[0m [32m0x10172678[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSetWindowPos[0m
+[33m 95[0m [32m0x1017267c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mDestroyWindow[0m
+[33m 96[0m [32m0x10172680[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mIsChild[0m
+[33m 97[0m [32m0x10172684[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mIsMenu[0m
+[33m 98[0m [32m0x10172688[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mIsWindow[0m
+[33m 99[0m [32m0x1017268c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mCreateWindowExA[0m
+[33m100[0m [32m0x10172690[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetClassInfoExA[0m
+[33m101[0m [32m0x10172694[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mOpenClipboard[0m
+[33m102[0m [32m0x10172698[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mCloseClipboard[0m
+[33m103[0m [32m0x1017269c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSetClipboardData[0m
+[33m104[0m [32m0x101726a0[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetMenuItemCount[0m
+[33m105[0m [32m0x101726a4[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mInsertMenuA[0m
+[33m106[0m [32m0x101726a8[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mAppendMenuA[0m
+[33m107[0m [32m0x101726ac[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mRemoveMenu[0m
+[33m108[0m [32m0x101726b0[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mUnhookWindowsHookEx[0m
+[33m109[0m [32m0x101726b4[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetClassInfoA[0m
+[33m110[0m [32m0x101726b8[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mRegisterClassA[0m
+[33m111[0m [32m0x101726bc[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mCallWindowProcA[0m
+[33m112[0m [32m0x101726c0[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mDefWindowProcA[0m
+[33m113[0m [32m0x101726c4[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mPostMessageA[0m
+[33m114[0m [32m0x101726c8[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetMessageTime[0m
+[33m115[0m [32m0x101726cc[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetMessagePos[0m
+[33m116[0m [32m0x101726d0[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mRegisterWindowMessageA[0m
+[33m117[0m [32m0x101726d4[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mLoadBitmapW[0m
+[33m118[0m [32m0x101726d8[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSetMenuItemInfoA[0m
+[33m119[0m [32m0x101726dc[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetMenuCheckMarkDimensions[0m
+[33m120[0m [32m0x101726e0[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mEmptyClipboard[0m
+[33m121[0m [32m0x101726e4[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mDrawStateA[0m
+[33m122[0m [32m0x101726e8[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mDrawEdge[0m
+[33m123[0m [32m0x101726ec[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mDrawFrameControl[0m
+[33m124[0m [32m0x101726f0[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mIsZoomed[0m
+[33m125[0m [32m0x101726f4[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mLoadMenuW[0m
+[33m126[0m [32m0x101726f8[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetSystemMenu[0m
+[33m127[0m [32m0x101726fc[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mBringWindowToTop[0m
+[33m128[0m [32m0x10172700[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSetCursorPos[0m
+[33m129[0m [32m0x10172704[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mCopyIcon[0m
+[33m130[0m [32m0x10172708[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mFrameRect[0m
+[33m131[0m [32m0x1017270c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mDrawIcon[0m
+[33m132[0m [32m0x10172710[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mUnionRect[0m
+[33m133[0m [32m0x10172714[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mUpdateLayeredWindow[0m
+[33m134[0m [32m0x10172718[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mMonitorFromPoint[0m
+[33m135[0m [32m0x1017271c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mLoadAcceleratorsA[0m
+[33m136[0m [32m0x10172720[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mTranslateAcceleratorA[0m
+[33m137[0m [32m0x10172724[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mLoadMenuA[0m
+[33m138[0m [32m0x10172728[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mInsertMenuItemA[0m
+[33m139[0m [32m0x1017272c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetMenuDefaultItem[0m
+[33m140[0m [32m0x10172730[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mMapVirtualKeyA[0m
+[33m141[0m [32m0x10172734[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetKeyNameTextA[0m
+[33m142[0m [32m0x10172738[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSetLayeredWindowAttributes[0m
+[33m143[0m [32m0x1017273c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mEnumDisplayMonitors[0m
+[33m144[0m [32m0x10172740[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSetClassLongA[0m
+[33m145[0m [32m0x10172744[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetClientRect[0m
+[33m146[0m [32m0x10172748[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSetWindowRgn[0m
+[33m147[0m [32m0x1017274c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetMessageA[0m
+[33m148[0m [32m0x10172750[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mTranslateMessage[0m
+[33m149[0m [32m0x10172754[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mDispatchMessageA[0m
+[33m150[0m [32m0x10172758[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mPeekMessageA[0m
+[33m151[0m [32m0x1017275c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSendMessageA[0m
+[33m152[0m [32m0x10172760[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mIsWindowVisible[0m
+[33m153[0m [32m0x10172764[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetActiveWindow[0m
+[33m154[0m [32m0x10172768[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetKeyState[0m
+[33m155[0m [32m0x1017276c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mValidateRect[0m
+[33m156[0m [32m0x10172770[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetCursorPos[0m
+[33m157[0m [32m0x10172774[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSetWindowsHookExA[0m
+[33m158[0m [32m0x10172778[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mCallNextHookEx[0m
+[33m159[0m [32m0x1017277c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetWindowTextA[0m
+[33m160[0m [32m0x10172780[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetWindowTextLengthA[0m
+[33m161[0m [32m0x10172784[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mEnableWindow[0m
+[33m162[0m [32m0x10172788[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mIsWindowEnabled[0m
+[33m163[0m [32m0x1017278c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mMessageBoxA[0m
+[33m164[0m [32m0x10172790[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetWindowLongA[0m
+[33m165[0m [32m0x10172794[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetParent[0m
+[33m166[0m [32m0x10172798[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetWindowThreadProcessId[0m
+[33m167[0m [32m0x1017279c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetLastActivePopup[0m
+[33m168[0m [32m0x101727a0[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetSystemMetrics[0m
+[33m169[0m [32m0x101727a4[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetDC[0m
+[33m170[0m [32m0x101727a8[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mReleaseDC[0m
+[33m171[0m [32m0x101727ac[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetSysColor[0m
+[33m172[0m [32m0x101727b0[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetSysColorBrush[0m
+[33m173[0m [32m0x101727b4[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mLoadCursorA[0m
+[33m174[0m [32m0x101727b8[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mDrawTextA[0m
+[33m175[0m [32m0x101727bc[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mDrawTextExA[0m
+[33m176[0m [32m0x101727c0[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGrayStringA[0m
+[33m177[0m [32m0x101727c4[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mTabbedTextOutA[0m
+[33m178[0m [32m0x101727c8[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetWindowDC[0m
+[33m179[0m [32m0x101727cc[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mBeginPaint[0m
+[33m180[0m [32m0x101727d0[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mEndPaint[0m
+[33m181[0m [32m0x101727d4[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mClientToScreen[0m
+[33m182[0m [32m0x101727d8[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mScreenToClient[0m
+[33m183[0m [32m0x101727dc[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mFillRect[0m
+[33m184[0m [32m0x101727e0[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetFocus[0m
+[33m185[0m [32m0x101727e4[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mCheckMenuItem[0m
+[33m186[0m [32m0x101727e8[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mEnableMenuItem[0m
+[33m187[0m [32m0x101727ec[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSetMenuItemBitmaps[0m
+[33m188[0m [32m0x101727f0[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mUnregisterClassA[0m
+[33m189[0m [32m0x101727f4[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetMenuStringA[0m
+[33m190[0m [32m0x101727f8[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetMenuState[0m
+[33m191[0m [32m0x101727fc[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetSubMenu[0m
+[33m192[0m [32m0x10172800[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mDestroyCursor[0m
+[33m193[0m [32m0x10172804[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetWindowRgn[0m
+[33m194[0m [32m0x10172808[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mCreateMenu[0m
+[33m195[0m [32m0x1017280c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSubtractRect[0m
+[33m196[0m [32m0x10172810[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mTranslateMDISysAccel[0m
+[33m197[0m [32m0x10172814[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mDefMDIChildProcA[0m
+[33m198[0m [32m0x10172818[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mDefFrameProcA[0m
+[33m199[0m [32m0x1017281c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mDrawMenuBar[0m
+[33m200[0m [32m0x10172820[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetUpdateRect[0m
+[33m201[0m [32m0x10172824[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mIsClipboardFormatAvailable[0m
+[33m202[0m [32m0x10172828[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mCharUpperBuffA[0m
+[33m203[0m [32m0x1017282c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mRegisterClipboardFormatA[0m
+[33m204[0m [32m0x10172830[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mModifyMenuA[0m
+[33m205[0m [32m0x10172834[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetDoubleClickTime[0m
+[33m206[0m [32m0x10172838[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSetMenuDefaultItem[0m
+[33m207[0m [32m0x1017283c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mLockWindowUpdate[0m
+[33m208[0m [32m0x10172840[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mSetRect[0m
+[33m209[0m [32m0x10172844[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mCopyAcceleratorTableA[0m
+[33m210[0m [32m0x10172848[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mDestroyAcceleratorTable[0m
+[33m211[0m [32m0x1017284c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mCreateAcceleratorTableA[0m
+[33m212[0m [32m0x10172850[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mLoadAcceleratorsW[0m
+[33m213[0m [32m0x10172854[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mToAsciiEx[0m
+[33m214[0m [32m0x10172858[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetKeyboardState[0m
+[33m215[0m [32m0x1017285c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mMapVirtualKeyExA[0m
+[33m216[0m [32m0x10172860[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mIsCharLowerA[0m
+[33m217[0m [32m0x10172864[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetKeyboardLayout[0m
+[33m218[0m [32m0x10172868[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mWaitMessage[0m
+[33m219[0m [32m0x1017286c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mPostThreadMessageA[0m
+[33m220[0m [32m0x10172870[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetComboBoxInfo[0m
+[33m221[0m [32m0x10172874[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mReuseDDElParam[0m
+[33m222[0m [32m0x10172878[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mUnpackDDElParam[0m
+[33m223[0m [32m0x1017287c[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mRedrawWindow[0m
+[33m224[0m [32m0x10172880[0m [36mNONE [0m[90mFUNC [0m[36mUSER32.dll   [0m[31mGetMenuItemID[0m
+[33m  1[0m [32m0x10172024[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mCreateDCA[0m
+[33m  2[0m [32m0x10172028[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mGetDeviceCaps[0m
+[33m  3[0m [32m0x1017202c[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mGetTextFaceA[0m
+[33m  4[0m [32m0x10172030[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mGetViewportOrgEx[0m
+[33m  5[0m [32m0x10172034[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mGetWindowOrgEx[0m
+[33m  6[0m [32m0x10172038[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mSetPixelV[0m
+[33m  7[0m [32m0x1017203c[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mSetPaletteEntries[0m
+[33m  8[0m [32m0x10172040[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mExtFloodFill[0m
+[33m  9[0m [32m0x10172044[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mPtInRegion[0m
+[33m 10[0m [32m0x10172048[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mGetBoundsRect[0m
+[33m 11[0m [32m0x1017204c[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mFrameRgn[0m
+[33m 12[0m [32m0x10172050[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mFillRgn[0m
+[33m 13[0m [32m0x10172054[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mRoundRect[0m
+[33m 14[0m [32m0x10172058[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mOffsetRgn[0m
+[33m 15[0m [32m0x1017205c[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mGetRgnBox[0m
+[33m 16[0m [32m0x10172060[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mRectangle[0m
+[33m 17[0m [32m0x10172064[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mLPtoDP[0m
+[33m 18[0m [32m0x10172068[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mCreateRoundRectRgn[0m
+[33m 19[0m [32m0x1017206c[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mPolyline[0m
+[33m 20[0m [32m0x10172070[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mPolygon[0m
+[33m 21[0m [32m0x10172074[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mCreatePolygonRgn[0m
+[33m 22[0m [32m0x10172078[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mGetTextColor[0m
+[33m 23[0m [32m0x1017207c[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mEllipse[0m
+[33m 24[0m [32m0x10172080[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mCreateEllipticRgn[0m
+[33m 25[0m [32m0x10172084[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mSetDIBColorTable[0m
+[33m 26[0m [32m0x10172088[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mCreateDIBSection[0m
+[33m 27[0m [32m0x1017208c[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mStretchBlt[0m
+[33m 28[0m [32m0x10172090[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mSetPixel[0m
+[33m 29[0m [32m0x10172094[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mGetTextCharsetInfo[0m
+[33m 30[0m [32m0x10172098[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mEnumFontFamiliesA[0m
+[33m 31[0m [32m0x1017209c[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mCreateDIBitmap[0m
+[33m 32[0m [32m0x101720a0[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mCreateCompatibleBitmap[0m
+[33m 33[0m [32m0x101720a4[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mGetBkColor[0m
+[33m 34[0m [32m0x101720a8[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mRealizePalette[0m
+[33m 35[0m [32m0x101720ac[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mGetSystemPaletteEntries[0m
+[33m 36[0m [32m0x101720b0[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mGetPaletteEntries[0m
+[33m 37[0m [32m0x101720b4[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mGetNearestPaletteIndex[0m
+[33m 38[0m [32m0x101720b8[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mCreatePalette[0m
+[33m 39[0m [32m0x101720bc[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mEnumFontFamiliesExA[0m
+[33m 40[0m [32m0x101720c0[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mGetTextMetricsA[0m
+[33m 41[0m [32m0x101720c4[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mGetTextExtentPoint32A[0m
+[33m 42[0m [32m0x101720c8[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mDPtoLP[0m
+[33m 43[0m [32m0x101720cc[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mSetRectRgn[0m
+[33m 44[0m [32m0x101720d0[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mPatBlt[0m
+[33m 45[0m [32m0x101720d4[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mCreateRectRgnIndirect[0m
+[33m 46[0m [32m0x101720d8[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mCreateFontIndirectA[0m
+[33m 47[0m [32m0x101720dc[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mCombineRgn[0m
+[33m 48[0m [32m0x101720e0[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mScaleWindowExtEx[0m
+[33m 49[0m [32m0x101720e4[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mScaleViewportExtEx[0m
+[33m 50[0m [32m0x101720e8[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mOffsetWindowOrgEx[0m
+[33m 51[0m [32m0x101720ec[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mOffsetViewportOrgEx[0m
+[33m 52[0m [32m0x101720f0[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mSetWindowOrgEx[0m
+[33m 53[0m [32m0x101720f4[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mSetWindowExtEx[0m
+[33m 54[0m [32m0x101720f8[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mSetViewportOrgEx[0m
+[33m 55[0m [32m0x101720fc[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mSetViewportExtEx[0m
+[33m 56[0m [32m0x10172100[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mExtTextOutA[0m
+[33m 57[0m [32m0x10172104[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mTextOutA[0m
+[33m 58[0m [32m0x10172108[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mMoveToEx[0m
+[33m 59[0m [32m0x1017210c[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mGetObjectA[0m
+[33m 60[0m [32m0x10172110[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mSetTextAlign[0m
+[33m 61[0m [32m0x10172114[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mSetTextColor[0m
+[33m 62[0m [32m0x10172118[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mSetROP2[0m
+[33m 63[0m [32m0x1017211c[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mSetPolyFillMode[0m
+[33m 64[0m [32m0x10172120[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mGetLayout[0m
+[33m 65[0m [32m0x10172124[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mSetLayout[0m
+[33m 66[0m [32m0x10172128[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mSetMapMode[0m
+[33m 67[0m [32m0x1017212c[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mSetBkMode[0m
+[33m 68[0m [32m0x10172130[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mSetBkColor[0m
+[33m 69[0m [32m0x10172134[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mSelectPalette[0m
+[33m 70[0m [32m0x10172138[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mSelectObject[0m
+[33m 71[0m [32m0x1017213c[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mExtSelectClipRgn[0m
+[33m 72[0m [32m0x10172140[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mSelectClipRgn[0m
+[33m 73[0m [32m0x10172144[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mSaveDC[0m
+[33m 74[0m [32m0x10172148[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mRestoreDC[0m
+[33m 75[0m [32m0x1017214c[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mRectVisible[0m
+[33m 76[0m [32m0x10172150[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mPtVisible[0m
+[33m 77[0m [32m0x10172154[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mLineTo[0m
+[33m 78[0m [32m0x10172158[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mIntersectClipRect[0m
+[33m 79[0m [32m0x1017215c[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mGetWindowExtEx[0m
+[33m 80[0m [32m0x10172160[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mGetViewportExtEx[0m
+[33m 81[0m [32m0x10172164[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mGetStockObject[0m
+[33m 82[0m [32m0x10172168[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mGetPixel[0m
+[33m 83[0m [32m0x1017216c[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mGetObjectType[0m
+[33m 84[0m [32m0x10172170[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mGetClipBox[0m
+[33m 85[0m [32m0x10172174[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mExcludeClipRect[0m
+[33m 86[0m [32m0x10172178[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mEscape[0m
+[33m 87[0m [32m0x1017217c[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mDeleteObject[0m
+[33m 88[0m [32m0x10172180[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mDeleteDC[0m
+[33m 89[0m [32m0x10172184[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mCreateSolidBrush[0m
+[33m 90[0m [32m0x10172188[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mCreateRectRgn[0m
+[33m 91[0m [32m0x1017218c[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mCreatePatternBrush[0m
+[33m 92[0m [32m0x10172190[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mCreatePen[0m
+[33m 93[0m [32m0x10172194[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mCreateHatchBrush[0m
+[33m 94[0m [32m0x10172198[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mCreateCompatibleDC[0m
+[33m 95[0m [32m0x1017219c[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mCreateBitmap[0m
+[33m 96[0m [32m0x101721a0[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mBitBlt[0m
+[33m 97[0m [32m0x101721a4[0m [36mNONE [0m[90mFUNC [0m[36mGDI32.dll    [0m[31mCopyMetaFileA[0m
+[33m  1[0m [32m0x10172458[0m [36mNONE [0m[90mFUNC [0m[36mMSIMG32.dll  [0m[31mAlphaBlend[0m
+[33m  2[0m [32m0x1017245c[0m [36mNONE [0m[90mFUNC [0m[36mMSIMG32.dll  [0m[31mTransparentBlt[0m
+[33m  1[0m [32m0x101728c4[0m [36mNONE [0m[90mFUNC [0m[36mWINSPOOL.DRV [0m[31mDocumentPropertiesA[0m
+[33m  2[0m [32m0x101728c8[0m [36mNONE [0m[90mFUNC [0m[36mWINSPOOL.DRV [0m[31mOpenPrinterA[0m
+[33m  3[0m [32m0x101728cc[0m [36mNONE [0m[90mFUNC [0m[36mWINSPOOL.DRV [0m[31mClosePrinter[0m
+[33m  1[0m [32m0x10172000[0m [36mNONE [0m[90mFUNC [0m[36mADVAPI32.dll [0m[31mRegEnumKeyExA[0m
+[33m  2[0m [32m0x10172004[0m [36mNONE [0m[90mFUNC [0m[36mADVAPI32.dll [0m[31mRegQueryValueExA[0m
+[33m  3[0m [32m0x10172008[0m [36mNONE [0m[90mFUNC [0m[36mADVAPI32.dll [0m[31mRegSetValueExA[0m
+[33m  4[0m [32m0x1017200c[0m [36mNONE [0m[90mFUNC [0m[36mADVAPI32.dll [0m[31mRegCloseKey[0m
+[33m  5[0m [32m0x10172010[0m [36mNONE [0m[90mFUNC [0m[36mADVAPI32.dll [0m[31mRegDeleteValueA[0m
+[33m  6[0m [32m0x10172014[0m [36mNONE [0m[90mFUNC [0m[36mADVAPI32.dll [0m[31mRegOpenKeyExA[0m
+[33m  7[0m [32m0x10172018[0m [36mNONE [0m[90mFUNC [0m[36mADVAPI32.dll [0m[31mRegDeleteKeyA[0m
+[33m  8[0m [32m0x1017201c[0m [36mNONE [0m[90mFUNC [0m[36mADVAPI32.dll [0m[31mRegCreateKeyExA[0m
+[33m  1[0m [32m0x101724c0[0m [36mNONE [0m[90mFUNC [0m[36mSHELL32.dll  [0m[31mSHGetPathFromIDListA[0m
+[33m  2[0m [32m0x101724c4[0m [36mNONE [0m[90mFUNC [0m[36mSHELL32.dll  [0m[31mShellExecuteA[0m
+[33m  3[0m [32m0x101724c8[0m [36mNONE [0m[90mFUNC [0m[36mSHELL32.dll  [0m[31mSHGetSpecialFolderLocation[0m
+[33m  4[0m [32m0x101724cc[0m [36mNONE [0m[90mFUNC [0m[36mSHELL32.dll  [0m[31mSHGetFileInfoA[0m
+[33m  5[0m [32m0x101724d0[0m [36mNONE [0m[90mFUNC [0m[36mSHELL32.dll  [0m[31mSHGetDesktopFolder[0m
+[33m  6[0m [32m0x101724d4[0m [36mNONE [0m[90mFUNC [0m[36mSHELL32.dll  [0m[31mDragQueryFileA[0m
+[33m  7[0m [32m0x101724d8[0m [36mNONE [0m[90mFUNC [0m[36mSHELL32.dll  [0m[31mDragFinish[0m
+[33m  8[0m [32m0x101724dc[0m [36mNONE [0m[90mFUNC [0m[36mSHELL32.dll  [0m[31mSHAppBarMessage[0m
+[33m  9[0m [32m0x101724e0[0m [36mNONE [0m[90mFUNC [0m[36mSHELL32.dll  [0m[31mSHBrowseForFolderA[0m
+[33m  1[0m [32m0x101724e8[0m [36mNONE [0m[90mFUNC [0m[36mSHLWAPI.dll  [0m[31mPathRemoveFileSpecW[0m
+[33m  2[0m [32m0x101724ec[0m [36mNONE [0m[90mFUNC [0m[36mSHLWAPI.dll  [0m[31mPathStripToRootA[0m
+[33m  3[0m [32m0x101724f0[0m [36mNONE [0m[90mFUNC [0m[36mSHLWAPI.dll  [0m[31mPathIsUNCA[0m
+[33m  4[0m [32m0x101724f4[0m [36mNONE [0m[90mFUNC [0m[36mSHLWAPI.dll  [0m[31mPathFindFileNameA[0m
+[33m  5[0m [32m0x101724f8[0m [36mNONE [0m[90mFUNC [0m[36mSHLWAPI.dll  [0m[31mPathFindExtensionA[0m
+[33m  6[0m [32m0x101724fc[0m [36mNONE [0m[90mFUNC [0m[36mSHLWAPI.dll  [0m[31mStrFormatKBSizeA[0m
+[33m  1[0m [32m0x10172888[0m [36mNONE [0m[90mFUNC [0m[36mUxTheme.dll  [0m[31mGetThemePartSize[0m
+[33m  2[0m [32m0x1017288c[0m [36mNONE [0m[90mFUNC [0m[36mUxTheme.dll  [0m[31mGetThemeSysColor[0m
+[33m  3[0m [32m0x10172890[0m [36mNONE [0m[90mFUNC [0m[36mUxTheme.dll  [0m[31mIsThemeBackgroundPartiallyTransparent[0m
+[33m  4[0m [32m0x10172894[0m [36mNONE [0m[90mFUNC [0m[36mUxTheme.dll  [0m[31mIsAppThemed[0m
+[33m  5[0m [32m0x10172898[0m [36mNONE [0m[90mFUNC [0m[36mUxTheme.dll  [0m[31mDrawThemeText[0m
+[33m  6[0m [32m0x1017289c[0m [36mNONE [0m[90mFUNC [0m[36mUxTheme.dll  [0m[31mDrawThemeParentBackground[0m
+[33m  7[0m [32m0x101728a0[0m [36mNONE [0m[90mFUNC [0m[36mUxTheme.dll  [0m[31mOpenThemeData[0m
+[33m  8[0m [32m0x101728a4[0m [36mNONE [0m[90mFUNC [0m[36mUxTheme.dll  [0m[31mCloseThemeData[0m
+[33m  9[0m [32m0x101728a8[0m [36mNONE [0m[90mFUNC [0m[36mUxTheme.dll  [0m[31mDrawThemeBackground[0m
+[33m 10[0m [32m0x101728ac[0m [36mNONE [0m[90mFUNC [0m[36mUxTheme.dll  [0m[31mGetThemeColor[0m
+[33m 11[0m [32m0x101728b0[0m [36mNONE [0m[90mFUNC [0m[36mUxTheme.dll  [0m[31mGetCurrentThemeName[0m
+[33m 12[0m [32m0x101728b4[0m [36mNONE [0m[90mFUNC [0m[36mUxTheme.dll  [0m[31mGetWindowTheme[0m
+[33m  1[0m [32m0x10172930[0m [36mNONE [0m[90mFUNC [0m[36mole32.dll    [0m[31mRevokeDragDrop[0m
+[33m  2[0m [32m0x10172934[0m [36mNONE [0m[90mFUNC [0m[36mole32.dll    [0m[31mRegisterDragDrop[0m
+[33m  3[0m [32m0x10172938[0m [36mNONE [0m[90mFUNC [0m[36mole32.dll    [0m[31mOleLockRunning[0m
+[33m  4[0m [32m0x1017293c[0m [36mNONE [0m[90mFUNC [0m[36mole32.dll    [0m[31mOleCreateMenuDescriptor[0m
+[33m  5[0m [32m0x10172940[0m [36mNONE [0m[90mFUNC [0m[36mole32.dll    [0m[31mOleDestroyMenuDescriptor[0m
+[33m  6[0m [32m0x10172944[0m [36mNONE [0m[90mFUNC [0m[36mole32.dll    [0m[31mOleTranslateAccelerator[0m
+[33m  7[0m [32m0x10172948[0m [36mNONE [0m[90mFUNC [0m[36mole32.dll    [0m[31mIsAccelerator[0m
+[33m  8[0m [32m0x1017294c[0m [36mNONE [0m[90mFUNC [0m[36mole32.dll    [0m[31mCoLockObjectExternal[0m
+[33m  9[0m [32m0x10172950[0m [36mNONE [0m[90mFUNC [0m[36mole32.dll    [0m[31mOleGetClipboard[0m
+[33m 10[0m [32m0x10172954[0m [36mNONE [0m[90mFUNC [0m[36mole32.dll    [0m[31mDoDragDrop[0m
+[33m 11[0m [32m0x10172958[0m [36mNONE [0m[90mFUNC [0m[36mole32.dll    [0m[31mCreateStreamOnHGlobal[0m
+[33m 12[0m [32m0x1017295c[0m [36mNONE [0m[90mFUNC [0m[36mole32.dll    [0m[31mCoInitializeEx[0m
+[33m 13[0m [32m0x10172960[0m [36mNONE [0m[90mFUNC [0m[36mole32.dll    [0m[31mCoInitialize[0m
+[33m 14[0m [32m0x10172964[0m [36mNONE [0m[90mFUNC [0m[36mole32.dll    [0m[31mCoUninitialize[0m
+[33m 15[0m [32m0x10172968[0m [36mNONE [0m[90mFUNC [0m[36mole32.dll    [0m[31mCoDisconnectObject[0m
+[33m 16[0m [32m0x1017296c[0m [36mNONE [0m[90mFUNC [0m[36mole32.dll    [0m[31mCoCreateInstance[0m
+[33m 17[0m [32m0x10172970[0m [36mNONE [0m[90mFUNC [0m[36mole32.dll    [0m[31mReleaseStgMedium[0m
+[33m 18[0m [32m0x10172974[0m [36mNONE [0m[90mFUNC [0m[36mole32.dll    [0m[31mOleDuplicateData[0m
+[33m 19[0m [32m0x10172978[0m [36mNONE [0m[90mFUNC [0m[36mole32.dll    [0m[31mCoTaskMemFree[0m
+[33m 20[0m [32m0x1017297c[0m [36mNONE [0m[90mFUNC [0m[36mole32.dll    [0m[31mCoTaskMemAlloc[0m
+[33m185[0m [32m0x10172474[0m [36mNONE [0m[90mFUNC [0m[36mOLEAUT32.dll [0m[31mUnRegisterTypeLib[0m
+[33m184[0m [32m0x10172478[0m [36mNONE [0m[90mFUNC [0m[36mOLEAUT32.dll [0m[31mVariantTimeToSystemTime[0m
+[33m  9[0m [32m0x1017247c[0m [36mNONE [0m[90mFUNC [0m[36mOLEAUT32.dll [0m[31mVariantCopy[0m
+[33m 10[0m [32m0x10172480[0m [36mNONE [0m[90mFUNC [0m[36mOLEAUT32.dll [0m[31mVariantCopyInd[0m
+[33m 12[0m [32m0x10172484[0m [36mNONE [0m[90mFUNC [0m[36mOLEAUT32.dll [0m[31mVariantTimeToDosDateTime[0m
+[33m114[0m [32m0x10172488[0m [36mNONE [0m[90mFUNC [0m[36mOLEAUT32.dll [0m[31mVarBstrFromDisp[0m
+[33m161[0m [32m0x1017248c[0m [36mNONE [0m[90mFUNC [0m[36mOLEAUT32.dll [0m[31mLoadRegTypeLib[0m
+[33m  8[0m [32m0x10172490[0m [36mNONE [0m[90mFUNC [0m[36mOLEAUT32.dll [0m[31mVariantClear[0m
+[33m  2[0m [32m0x10172494[0m [36mNONE [0m[90mFUNC [0m[36mOLEAUT32.dll [0m[31mSysReAllocString[0m
+[33m  7[0m [32m0x10172498[0m [36mNONE [0m[90mFUNC [0m[36mOLEAUT32.dll [0m[31mVariantInit[0m
+[33m150[0m [32m0x1017249c[0m [36mNONE [0m[90mFUNC [0m[36mOLEAUT32.dll [0m[31mDllRegisterServer[0m
+[33m  4[0m [32m0x101724a0[0m [36mNONE [0m[90mFUNC [0m[36mOLEAUT32.dll [0m[31mSysReAllocStringLen[0m
+[33m  6[0m [32m0x101724a4[0m [36mNONE [0m[90mFUNC [0m[36mOLEAUT32.dll [0m[31mSysStringLen[0m
+[33m  1[0m [32m0x10172464[0m [36mNONE [0m[90mFUNC [0m[36mOLEACC.dll   [0m[31mAccessibleObjectFromWindow[0m
+[33m  2[0m [32m0x10172468[0m [36mNONE [0m[90mFUNC [0m[36mOLEACC.dll   [0m[31mLresultFromObject[0m
+[33m  3[0m [32m0x1017246c[0m [36mNONE [0m[90mFUNC [0m[36mOLEACC.dll   [0m[31mCreateStdAccessibleObject[0m
+[33m  1[0m [32m0x101728d4[0m [36mNONE [0m[90mFUNC [0m[36mgdiplus.dll  [0m[31mGdipDrawImageRectI[0m
+[33m  2[0m [32m0x101728d8[0m [36mNONE [0m[90mFUNC [0m[36mgdiplus.dll  [0m[31mGdipSetInterpolationMode[0m
+[33m  3[0m [32m0x101728dc[0m [36mNONE [0m[90mFUNC [0m[36mgdiplus.dll  [0m[31mGdipCreateFromHDC[0m
+[33m  4[0m [32m0x101728e0[0m [36mNONE [0m[90mFUNC [0m[36mgdiplus.dll  [0m[31mGdipCreateBitmapFromHBITMAP[0m
+[33m  5[0m [32m0x101728e4[0m [36mNONE [0m[90mFUNC [0m[36mgdiplus.dll  [0m[31mGdipDrawImageI[0m
+[33m  6[0m [32m0x101728e8[0m [36mNONE [0m[90mFUNC [0m[36mgdiplus.dll  [0m[31mGdipDeleteGraphics[0m
+[33m  7[0m [32m0x101728ec[0m [36mNONE [0m[90mFUNC [0m[36mgdiplus.dll  [0m[31mGdipBitmapUnlockBits[0m
+[33m  8[0m [32m0x101728f0[0m [36mNONE [0m[90mFUNC [0m[36mgdiplus.dll  [0m[31mGdipBitmapLockBits[0m
+[33m  9[0m [32m0x101728f4[0m [36mNONE [0m[90mFUNC [0m[36mgdiplus.dll  [0m[31mGdipCreateBitmapFromScan0[0m
+[33m 10[0m [32m0x101728f8[0m [36mNONE [0m[90mFUNC [0m[36mgdiplus.dll  [0m[31mGdipCreateBitmapFromStream[0m
+[33m 11[0m [32m0x101728fc[0m [36mNONE [0m[90mFUNC [0m[36mgdiplus.dll  [0m[31mGdipGetImagePaletteSize[0m
+[33m 12[0m [32m0x10172900[0m [36mNONE [0m[90mFUNC [0m[36mgdiplus.dll  [0m[31mGdipGetImagePalette[0m
+[33m 13[0m [32m0x10172904[0m [36mNONE [0m[90mFUNC [0m[36mgdiplus.dll  [0m[31mGdipGetImagePixelFormat[0m
+[33m 14[0m [32m0x10172908[0m [36mNONE [0m[90mFUNC [0m[36mgdiplus.dll  [0m[31mGdipGetImageHeight[0m
+[33m 15[0m [32m0x1017290c[0m [36mNONE [0m[90mFUNC [0m[36mgdiplus.dll  [0m[31mGdipGetImageWidth[0m
+[33m 16[0m [32m0x10172910[0m [36mNONE [0m[90mFUNC [0m[36mgdiplus.dll  [0m[31mGdipGetImageGraphicsContext[0m
+[33m 17[0m [32m0x10172914[0m [36mNONE [0m[90mFUNC [0m[36mgdiplus.dll  [0m[31mGdipDisposeImage[0m
+[33m 18[0m [32m0x10172918[0m [36mNONE [0m[90mFUNC [0m[36mgdiplus.dll  [0m[31mGdipCloneImage[0m
+[33m 19[0m [32m0x1017291c[0m [36mNONE [0m[90mFUNC [0m[36mgdiplus.dll  [0m[31mGdiplusStartup[0m
+[33m 20[0m [32m0x10172920[0m [36mNONE [0m[90mFUNC [0m[36mgdiplus.dll  [0m[31mGdipFree[0m
+[33m 21[0m [32m0x10172924[0m [36mNONE [0m[90mFUNC [0m[36mgdiplus.dll  [0m[31mGdipAlloc[0m
+[33m 22[0m [32m0x10172928[0m [36mNONE [0m[90mFUNC [0m[36mgdiplus.dll  [0m[31mGdiplusShutdown[0m
+[33m  1[0m [32m0x101721b4[0m [36mNONE [0m[90mFUNC [0m[36mIMM32.dll    [0m[31mImmGetContext[0m
+[33m  2[0m [32m0x101721b8[0m [36mNONE [0m[90mFUNC [0m[36mIMM32.dll    [0m[31mImmGetOpenStatus[0m
+[33m  3[0m [32m0x101721bc[0m [36mNONE [0m[90mFUNC [0m[36mIMM32.dll    [0m[31mImmReleaseContext[0m
+[33m  1[0m [32m0x101728bc[0m [36mNONE [0m[90mFUNC [0m[36mWINMM.dll    [0m[31mPlaySoundA[0m
+

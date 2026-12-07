@@ -1,0 +1,7 @@
+[Exports]
+nth      paddr      vaddr bind   type size lib               name                 
+――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――
+[33m  1[0m [32m0x00005470[0m [32m0x10006070[0m [36mGLOBAL [0m[90mFUNC [0m[33m   0[0m [36mUsbHid_v1.2.6.dll [0m[31mappUpdateFirmware[0m
+[33m  2[0m [32m0x000053a0[0m [32m0x10005fa0[0m [36mGLOBAL [0m[90mFUNC [0m[33m   0[0m [36mUsbHid_v1.2.6.dll [0m[31mchipGoToBootFirmware[0m
+[33m  3[0m [32m0x00005630[0m [32m0x10006230[0m [36mGLOBAL [0m[90mFUNC [0m[33m   0[0m [36mUsbHid_v1.2.6.dll [0m[31muserSetCfgFilePath[0m
+

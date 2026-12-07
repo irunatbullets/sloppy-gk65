@@ -1,0 +1,2 @@
+ -- You can mark an offset in visual mode with the cursor and the ',' key. Later press '.' to go back
+[2K[0m[38;2;193;156;0m[0x00000000]>[0m [38;2;193;156;0m[0x00000000]>[0m 

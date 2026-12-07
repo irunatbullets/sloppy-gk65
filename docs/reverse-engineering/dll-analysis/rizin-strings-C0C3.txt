@@ -1,0 +1,2 @@
+ -- Setup dbg.fpregs to true to visualize the fpu registers in the debugger view.
+[2K[0m[38;2;193;156;0m[0x00000000]>[0m [38;2;193;156;0m[0x00000000]>[0m 

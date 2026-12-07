@@ -1,0 +1,2 @@
+ -- Use /m to carve for known magic headers. speedup with search.
+[2K[0m[38;2;193;156;0m[0x00000000]>[0m [38;2;193;156;0m[0x00000000]>[0m 
