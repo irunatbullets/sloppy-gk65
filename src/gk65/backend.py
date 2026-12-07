@@ -13,11 +13,14 @@ store whatever the model serialises without depending on the UI.
 
 from __future__ import annotations
 
+import os
 import copy
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Mapping
+
+from . import transport
 
 KEYMAP_LAYERS = ("base", "fn")
 
@@ -172,7 +175,7 @@ class MockKeyboardBackend(KeyboardBackend):
 
     def _require_connection(self) -> None:
         if not self._connected:
-            raise NotConnectedError("mock keyboard is not connected")
+            raise NotConnectedError("keyboard is not connected")
 
     def _maybe_fail(self, kind: str) -> None:
         if self.fail_next_write == kind:
@@ -293,14 +296,7 @@ class HardwareKeyboardBackend(KeyboardBackend):
     """Backend that uses the HID transport layer for real hardware communication.
 
     This backend opens /dev/hidraw* devices and sends/receives HID reports.
-    It must be used with caution - only use when physical hardware testing is
-    explicitly authorized. Never use this in production or automated tests.
-
-    The transport layer handles:
-    - Device discovery via /dev/hidraw* globbing
-    - Vendor interface identification (VID 0x3532, PID 0xC0C2)
-    - Report reading from the keyboard
-    - Command framing and sending
+    It is used for real GK65 communication when explicitly selected.
     """
 
     def __init__(self, device_path: str | None = None) -> None:
@@ -310,70 +306,70 @@ class HardwareKeyboardBackend(KeyboardBackend):
             device_path: Optional path to the device. If not provided, the
                 transport layer will search for the GK65 vendor interface.
         """
-        from . import transport
-
         self._device_path: str | None = device_path
-        self._fd: int | None = None
+        self._transport = transport.HidTransport(device_path=device_path)
         self._connected = False
         self._info: DeviceInfo | None = None
+        # Do not open the device during construction. connect() does that.
 
-        # Try to find the device if no path provided
-        if device_path is None:
-            try:
-                self._fd = transport.find_device()
-                self._connected = True
-            except RuntimeError as exc:
-                raise NotConnectedError(
-                    f"GK65 device not found: {exc}"
-                ) from exc
+    @property
+    def _fd(self) -> int | None:
+        return self._transport.fd
 
     @property
     def info(self) -> DeviceInfo | None:
-        if self._connected and self._info is None:
-            if self._fd is not None:
-                vid_pid = transport.get_device_info(self._fd)
-                self._info = DeviceInfo(
-                    name="GK65",
-                    vendor_id=vid_pid["vendor"],
-                    product_id=vid_pid["product"],
-                    firmware=None,
-                    is_mock=False,
-                )
+        if self._connected and self._info is None and self._transport.fd is not None:
+            vid_pid = transport.get_device_info(self._transport.fd)
+            self._info = DeviceInfo(
+                name="GK65",
+                vendor_id=vid_pid["vendor"],
+                product_id=vid_pid["product"],
+                firmware=None,
+                is_mock=False,
+            )
         return self._info
 
     @property
     def is_connected(self) -> bool:
-        return self._connected
+        return self._connected and self._transport.is_connected
+
+    def _require_connection(self) -> None:
+        if not self._connected or self._transport.fd is None:
+            raise NotConnectedError("keyboard is not connected")
 
     def connect(self) -> DeviceInfo:
-        if self._connected:
-            return self.info
+        if self._connected and self._transport.fd is not None:
+            info = self.info
+            if info is None:
+                raise NotConnectedError("Connected but device info unavailable")
+            return info
         try:
-            if self._fd is None:
-                self._fd = transport.find_device()
+            self._transport.connect()
             self._connected = True
-            if self._info is None and self._fd is not None:
-                vid_pid = transport.get_device_info(self._fd)
-                self._info = DeviceInfo(
-                    name="GK65",
-                    vendor_id=vid_pid["vendor"],
-                    product_id=vid_pid["product"],
-                    firmware=None,
-                    is_mock=False,
-                )
-            return self.info
-        except RuntimeError as exc:
-            raise NotConnectedError(f"Failed to connect: {exc}") from exc
+            vid_pid = transport.get_device_info(self._transport.fd)
+            self._info = DeviceInfo(
+                name="GK65",
+                vendor_id=vid_pid["vendor"],
+                product_id=vid_pid["product"],
+                firmware=None,
+                is_mock=False,
+            )
+            return self._info
+        except Exception as exc:
+            self._connected = False
+            try:
+                self._transport.close()
+            except Exception:
+                pass
+            self._info = None
+            raise NotConnectedError(f"Failed to connect to GK65: {exc}") from exc
 
     def disconnect(self) -> None:
-        if self._fd is not None:
-            try:
-                os.close(self._fd)
-            except OSError:
-                pass
-            self._fd = None
-        self._connected = False
-        self._info = None
+        try:
+            self._transport.close()
+        finally:
+            self._connected = False
+            self._info = None
 
     def read_keymap(self, layer: str = "base") -> dict[int, Any]:
         """Read the keymap from the keyboard.
@@ -382,12 +378,19 @@ class HardwareKeyboardBackend(KeyboardBackend):
             Dictionary mapping matrix indices to key codes or key function dicts.
         """
         self._require_connection()
-        
-        # TODO: Implement actual keymap reading from HID reports
-        # This would involve sending a read command and parsing the response
-        # For now, return empty dict - actual implementation depends on
-        # the HID report descriptor and protocol details
-        return {}
+        try:
+            result = transport.read_keymap(self._fd, layer)
+            return result if result is not None else {}
+        except Exception as exc:
+            raise BackendError(f"Failed to read keymap: {exc}") from exc
+
+    def probe(self) -> dict[str, Any]:
+        """Read-only hardware probe (no config writes)."""
+        self._require_connection()
+        try:
+            return transport.probe_device(self._fd)
+        except Exception as exc:
+            raise BackendError(f"Failed to probe device: {exc}") from exc
 
     def write_keymap(
         self, assignments: Mapping[int, Any], layer: str = "base"
@@ -426,35 +429,30 @@ class HardwareKeyboardBackend(KeyboardBackend):
             List of macro definitions.
         """
         self._require_connection()
-        # TODO: Implement actual macro reading
-        # Macro reading would involve sending read commands and parsing responses
-        return []
+        # Use the transport layer to read macros
+        try:
+            result = transport.read_macros(self._fd)
+            return result if result is not None else []
+        except Exception as exc:
+            raise BackendError(f"Failed to read macros: {exc}") from exc
 
     def write_macros(self, macros: list[dict[str, Any]]) -> None:
-        """Write macros to the keyboard.
-
-        Args:
-            macros: List of macro definitions to upload.
-        """
+        """Write macros to the keyboard."""
         self._require_connection()
-
         if not isinstance(macros, list):
             raise BackendError("macros must be a list")
-
-        # TODO: Implement actual macro writing
-        # The macro upload uses A7 allocate, A8 upload in 57-byte chunks,
-        # and AA 00 save commands
-        pass
+        try:
+            transport.write_macros(self._fd, macros)
+        except Exception as exc:
+            raise BackendError(f"Failed to write macros: {exc}") from exc
 
     def read_lighting(self) -> dict[str, Any] | None:
-        """Read lighting configuration from the keyboard.
-
-        Returns:
-            Lighting configuration dictionary or None if not available.
-        """
+        """Read lighting configuration from the keyboard."""
         self._require_connection()
-        # TODO: Implement actual lighting reading
-        return None
+        try:
+            return transport.read_lighting(self._fd)
+        except Exception as exc:
+            raise BackendError(f"Failed to read lighting: {exc}") from exc
 
     def write_lighting(self, lighting: Mapping[str, Any]) -> None:
         """Write lighting configuration to the keyboard.
@@ -467,7 +465,8 @@ class HardwareKeyboardBackend(KeyboardBackend):
         if not isinstance(lighting, Mapping):
             raise BackendError("lighting must be an object")
 
-        # TODO: Implement actual lighting writing
-        # Lighting writes would use the transport layer to send the
-        # lighting configuration to the keyboard
-        pass
+        # Use the transport layer to write lighting
+        try:
+            transport.write_lighting(self._fd, lighting)
+        except Exception as exc:
+            raise BackendError(f"Failed to write lighting: {exc}") from exc
