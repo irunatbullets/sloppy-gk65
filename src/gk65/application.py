@@ -6,6 +6,7 @@ small change events; tests can drive it directly with the mock backend.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from typing import Callable, Iterable
 
@@ -28,7 +29,16 @@ from .model.macro import (
     MacroLibrary,
     MacroStep,
 )
-from .storage import ProfileError, ProfileStore
+from .storage import (
+    LayoutCollection,
+    LayoutSlot,
+    LayoutStore,
+    MemoryLayoutStore,
+    ProfileError,
+    ProfileStore,
+    default_layout_collection,
+    normalise_layout_collection,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,7 +57,7 @@ class AppController:
         self,
         layout: KeyboardLayout | None = None,
         backend: KeyboardBackend | None = None,
-        store: ProfileStore | None = None,
+        store: ProfileStore | LayoutStore | None = None,
     ) -> None:
         self.layout = layout or gk65_layout()
         self.backend = backend or MockKeyboardBackend()
@@ -63,6 +73,8 @@ class AppController:
         self._status_kind = "info"
         self._last_error: str | None = None
         self._profile_loaded = False
+        # Four local layouts (app-side). The GK65 has one active onboard config.
+        self._layouts: LayoutCollection = default_layout_collection()
         self._load_profile()
 
     # ------------------------------------------------------------------
@@ -152,48 +164,212 @@ class AppController:
         return f"{remaps} {remap_word} · {macro_count} {macro_word}"
 
     # ------------------------------------------------------------------
-    # Profile lifecycle
+    # Profile / layout lifecycle
     # ------------------------------------------------------------------
+    def _layout_store(self) -> LayoutStore | None:
+        store = self.store
+        if store is not None and hasattr(store, "load_collection") and hasattr(store, "save_collection"):
+            return store  # type: ignore[return-value]
+        return None
+
+    def _slot_from_current(self, name: str | None = None) -> LayoutSlot:
+        slot = self._layouts.get_active()
+        return LayoutSlot(
+            overrides=self.keymap.to_dict(),
+            macros=self.macros.to_list(),
+            fn_overrides=self.keymap.fn_to_dict(),
+            lighting=self.lighting.to_dict(),
+            name=(name if name is not None else slot.name),
+        )
+
+    def _apply_slot_to_editor(self, slot: LayoutSlot) -> None:
+        self.keymap = Keymap.from_profile(self.layout, slot.overrides, slot.fn_overrides)
+        self.macros = MacroLibrary.from_list(slot.macros)
+        self.lighting = LightingState.from_dict(slot.lighting)
+
     def _load_profile(self) -> None:
         if self.store is None:
+            self._layouts = default_layout_collection()
             return
+        ls = self._layout_store()
         try:
-            profile = self.store.load()
+            if ls is not None:
+                loaded = ls.load_collection()
+                self._layouts = normalise_layout_collection(loaded)
+            else:
+                profile = self.store.load()  # type: ignore[attr-defined]
+                if profile is None:
+                    self._layouts = default_layout_collection()
+                    return
+                self._layouts = normalise_layout_collection(LayoutCollection(
+                    layouts=[LayoutSlot(
+                        overrides=profile.overrides,
+                        macros=profile.macros,
+                        fn_overrides=profile.fn_overrides,
+                        lighting=profile.lighting,
+                        name=getattr(profile, "name", "Layout 1"),
+                    )],
+                    active_index=0,
+                ))
         except ProfileError as exc:
             self._last_error = str(exc)
-            self._set_status(f"Could not load profile: {exc}", "error")
+            self._set_status(f"Could not load layouts: {exc}", "error")
+            self._layouts = default_layout_collection()
             return
-        if profile is None:
-            return
+        # Load active layout into editor.
         try:
-            self.keymap = Keymap.from_profile(
-                self.layout, profile.overrides, profile.fn_overrides
-            )
-            self.macros = MacroLibrary.from_list(profile.macros)
-            self.lighting = LightingState.from_dict(profile.lighting)
+            self._apply_slot_to_editor(self._layouts.get_active())
         except (KeymapError, MacroError, LightingError) as exc:
             self._last_error = str(exc)
-            self._set_status(f"Saved profile is invalid: {exc}", "error")
+            self._set_status(f"Saved layout is invalid: {exc}", "error")
             return
         self._profile_loaded = True
-        self._set_status("Loaded saved profile", "info")
+        self._set_status(f"Loaded {self._layouts.get_active().name}", "info")
 
     def save_profile(self) -> bool:
+        """Persist the current editor state into the active local layout."""
         if self.store is None:
             return True
         try:
-            self.store.save(
-                self.keymap.to_dict(),
-                self.macros.to_list(),
-                fn_overrides=self.keymap.fn_to_dict(),
-                lighting=self.lighting.to_dict(),
-            )
+            layouts = list(self._layouts.layouts)
+            idx = min(max(self._layouts.active_index, 0), len(layouts) - 1)
+            layouts[idx] = self._slot_from_current(name=layouts[idx].name)
+            self._layouts = normalise_layout_collection(LayoutCollection(
+                layouts=layouts,
+                active_index=idx,
+                device_backup=self._layouts.device_backup,
+                backup_taken=self._layouts.backup_taken,
+            ))
+            ls = self._layout_store()
+            if ls is not None:
+                ls.save_collection(self._layouts)
+            else:
+                slot = self._layouts.get_active()
+                self.store.save(  # type: ignore[attr-defined]
+                    slot.overrides, slot.macros,
+                    fn_overrides=slot.fn_overrides, lighting=slot.lighting,
+                )
             return True
         except ProfileError as exc:
             self._last_error = str(exc)
-            self._set_status(f"Could not save profile: {exc}", "error")
+            self._set_status(f"Could not save layout: {exc}", "error")
             self._notify("profile")
             return False
+
+    # Layout management (4 local layouts, single keyboard onboard config)
+    @property
+    def layouts(self) -> tuple[LayoutSlot, ...]:
+        return tuple(self._layouts.layouts)
+
+    @property
+    def active_layout_index(self) -> int:
+        return self._layouts.active_index
+
+    @property
+    def active_layout_name(self) -> str:
+        return self._layouts.get_active().name
+
+    @property
+    def device_backup(self) -> LayoutSlot | None:
+        return self._layouts.device_backup
+
+    def select_layout(self, index: int) -> bool:
+        if not 0 <= index < len(self._layouts.layouts):
+            self._set_status("Layout index out of range", "error")
+            return False
+        # Save current edits into current active slot before switching.
+        if not self.save_profile():
+            return False
+        layouts = list(self._layouts.layouts)
+        self._layouts = normalise_layout_collection(LayoutCollection(
+            layouts=layouts,
+            active_index=index,
+            device_backup=self._layouts.device_backup,
+            backup_taken=self._layouts.backup_taken,
+        ))
+        try:
+            self._apply_slot_to_editor(self._layouts.get_active())
+        except (KeymapError, MacroError, LightingError) as exc:
+            self._last_error = str(exc)
+            self._set_status(f"Layout is invalid: {exc}", "error")
+            return False
+        self._pending = False
+        self.save_profile()
+        self._set_status(f"Loaded {self._layouts.get_active().name}", "info")
+        self._notify("layout")
+        return True
+
+    def rename_active_layout(self, name: str) -> bool:
+        name = name.strip()
+        if not name:
+            self._set_status("Layout name must not be empty", "warning")
+            return False
+        layouts = list(self._layouts.layouts)
+        idx = self._layouts.active_index
+        old = layouts[idx]
+        layouts[idx] = LayoutSlot(
+            overrides=old.overrides, macros=old.macros,
+            fn_overrides=old.fn_overrides, lighting=old.lighting, name=name,
+        )
+        self._layouts = normalise_layout_collection(LayoutCollection(
+            layouts=layouts, active_index=idx,
+            device_backup=self._layouts.device_backup,
+            backup_taken=self._layouts.backup_taken,
+        ))
+        self.save_profile()
+        self._set_status(f"Renamed layout to {self._layouts.get_active().name}", "info")
+        self._notify("layout")
+        return True
+
+    def duplicate_layout(self, source_index: int, target_index: int) -> bool:
+        if not (0 <= source_index < len(self._layouts.layouts) and 0 <= target_index < len(self._layouts.layouts)):
+            self._set_status("Layout index out of range", "error")
+            return False
+        self.save_profile()
+        layouts = list(self._layouts.layouts)
+        src = layouts[source_index]
+        tgt = layouts[target_index]
+        layouts[target_index] = LayoutSlot(
+            overrides=json.loads(json.dumps({str(k): v for k, v in src.overrides.items()})),
+            macros=json.loads(json.dumps(src.macros)),
+            fn_overrides=json.loads(json.dumps({str(k): v for k, v in src.fn_overrides.items()})),
+            lighting=json.loads(json.dumps(src.lighting)) if src.lighting is not None else None,
+            name=tgt.name,
+        )
+        # normalize through storage format by reconstructing
+        layouts[target_index] = LayoutSlot(
+            overrides=dict(src.overrides), macros=json.loads(json.dumps(src.macros)),
+            fn_overrides=dict(src.fn_overrides),
+            lighting=json.loads(json.dumps(src.lighting)) if src.lighting is not None else None,
+            name=tgt.name,
+        )
+        self._layouts = normalise_layout_collection(LayoutCollection(
+            layouts=layouts, active_index=self._layouts.active_index,
+            device_backup=self._layouts.device_backup, backup_taken=self._layouts.backup_taken,
+        ))
+        # If duplicated into active slot, reload editor.
+        if target_index == self._layouts.active_index:
+            self._apply_slot_to_editor(self._layouts.get_active())
+        self.save_profile()
+        self._set_status(f"Copied {src.name} to {self._layouts.layouts[target_index].name}", "success")
+        self._notify("layout")
+        return True
+
+    def reset_active_layout(self) -> bool:
+        layouts = list(self._layouts.layouts)
+        idx = self._layouts.active_index
+        name = layouts[idx].name
+        layouts[idx] = LayoutSlot(overrides={}, macros=[], fn_overrides={}, lighting=None, name=name)
+        self._layouts = normalise_layout_collection(LayoutCollection(
+            layouts=layouts, active_index=idx,
+            device_backup=self._layouts.device_backup, backup_taken=self._layouts.backup_taken,
+        ))
+        self._apply_slot_to_editor(self._layouts.get_active())
+        self._pending = False
+        self.save_profile()
+        self._set_status(f"Reset {name} to defaults", "info")
+        self._notify("layout")
+        return True
 
     # ------------------------------------------------------------------
     # Connection
@@ -435,13 +611,181 @@ class AppController:
         self.save_profile()
         self._notify(kind, macro_id)
 
-    def apply(self) -> bool:
-        if not self.connected:
-            if not self.connect():
-                return False
+    def _capture_device_snapshot(self) -> LayoutSlot:
+        """Read current device state into a layout slot.
+
+        For real hardware this is only allowed when read protocol is confirmed.
+        The mock backend supports it for tests.
+        """
+        import json as _json
+        errors = []
+        base = {}
+        fn = {}
+        macros = []
+        lighting = None
         try:
-            if self.lighting.is_modified:
-                self.backend.write_lighting(self.lighting.to_dict())
+            base = self.backend.read_keymap(LAYER_BASE)
+        except Exception as exc:
+            errors.append(f"base keymap: {exc}")
+        if self.has_fn_layer:
+            try:
+                fn = self.backend.read_keymap(LAYER_FN)
+            except Exception as exc:
+                errors.append(f"fn keymap: {exc}")
+        try:
+            macros = self.backend.read_macros()
+        except Exception as exc:
+            errors.append(f"macros: {exc}")
+        try:
+            lighting = self.backend.read_lighting()
+        except Exception as exc:
+            errors.append(f"lighting: {exc}")
+        if errors and not (base or fn or macros or lighting):
+            raise BackendError("Could not read device configuration: " + "; ".join(errors))
+        # If partial real-hardware read returned nothing meaningful, fail.
+        if errors and not getattr(self.backend.info, "is_mock", True):
+            raise BackendError("Could not read device configuration: " + "; ".join(errors))
+        keymap = Keymap.from_profile(self.layout, base, fn)
+        macro_lib = MacroLibrary.from_list(macros)
+        light = LightingState.from_dict(lighting)
+        return LayoutSlot(
+            overrides=keymap.to_dict(),
+            macros=macro_lib.to_list(),
+            fn_overrides=keymap.fn_to_dict(),
+            lighting=light.to_dict(),
+            name="Original device backup",
+        )
+
+    def ensure_device_backup(self) -> bool:
+        """Back up the original keyboard configuration before first write."""
+        if self._layouts.backup_taken and self._layouts.device_backup is not None:
+            return True
+        if not self.connected and not self.connect():
+            return False
+        try:
+            backup = self._capture_device_snapshot()
+        except Exception as exc:
+            self._last_error = str(exc)
+            self._set_status(f"Backup failed: {exc}", "error")
+            self._notify("backup")
+            return False
+        self._layouts = normalise_layout_collection(LayoutCollection(
+            layouts=list(self._layouts.layouts),
+            active_index=self._layouts.active_index,
+            device_backup=backup,
+            backup_taken=True,
+        ))
+        self.save_profile()
+        self._set_status("Backed up original keyboard configuration", "success")
+        self._notify("backup")
+        return True
+
+    def read_from_device(self) -> bool:
+        """Read the physical keyboard and load it into the active local layout."""
+        import json as _json
+        if not self.connected and not self.connect():
+            return False
+        # Safety: real hardware read protocol is not yet confirmed for this model.
+        # Do not pretend success; expose probe evidence instead.
+        if not getattr(self.backend.info, "is_mock", True):
+            probe = None
+            if hasattr(self.backend, "probe"):
+                try:
+                    probe = self.backend.probe()  # type: ignore[attr-defined]
+                except Exception:
+                    probe = None
+            msg = "Hardware read is not confirmed for this GK65 firmware; no device keymap was imported."
+            if probe:
+                msg += f" Probe captured {len(probe.get('matrix_query_reports', []))} matrix-query report(s)."
+            self._last_error = msg
+            self._set_status(msg, "warning")
+            self._notify("device")
+            return False
+        try:
+            snapshot = self._capture_device_snapshot()
+        except Exception as exc:
+            self._last_error = str(exc)
+            self._set_status(f"Read failed: {exc}", "error")
+            self._notify("device")
+            return False
+        backup = self._layouts.device_backup
+        backup_taken = self._layouts.backup_taken
+        if not backup_taken:
+            backup = LayoutSlot(
+                overrides=dict(snapshot.overrides), macros=_json.loads(_json.dumps(snapshot.macros)),
+                fn_overrides=dict(snapshot.fn_overrides),
+                lighting=_json.loads(_json.dumps(snapshot.lighting)) if snapshot.lighting is not None else None,
+                name="Original device backup",
+            )
+            backup_taken = True
+        layouts = list(self._layouts.layouts)
+        idx = self._layouts.active_index
+        layouts[idx] = LayoutSlot(
+            overrides=snapshot.overrides,
+            macros=snapshot.macros,
+            fn_overrides=snapshot.fn_overrides,
+            lighting=snapshot.lighting,
+            name=layouts[idx].name,
+        )
+        self._layouts = normalise_layout_collection(LayoutCollection(
+            layouts=layouts, active_index=idx, device_backup=backup, backup_taken=backup_taken,
+        ))
+        self._apply_slot_to_editor(self._layouts.get_active())
+        self._pending = False
+        self._last_error = None
+        self.save_profile()
+        self._set_status(f"Read configuration from {self.device_name}", "success")
+        self._notify("device")
+        return True
+
+    def _verify_device_matches_active(self) -> tuple[bool, str]:
+        """Read back device and compare with active layout."""
+        expected = self._slot_from_current(name=self.active_layout_name)
+        try:
+            actual = self._capture_device_snapshot()
+        except Exception as exc:
+            return False, f"read-back failed: {exc}"
+        mismatches = []
+        exp_k = Keymap.from_profile(self.layout, expected.overrides, expected.fn_overrides)
+        act_k = Keymap.from_profile(self.layout, actual.overrides, actual.fn_overrides)
+        if exp_k.to_dict() != act_k.to_dict():
+            mismatches.append("base keymap")
+        if exp_k.fn_to_dict() != act_k.fn_to_dict():
+            mismatches.append("fn keymap")
+        if MacroLibrary.from_list(expected.macros).to_list() != MacroLibrary.from_list(actual.macros).to_list():
+            mismatches.append("macros")
+        exp_light = LightingState.from_dict(expected.lighting).to_dict()
+        act_light = LightingState.from_dict(actual.lighting).to_dict()
+        if exp_light != act_light:
+            if actual.lighting is None:
+                mismatches.append("lighting (device did not report lighting; unsupported or unreadable)")
+            else:
+                mismatches.append("lighting")
+        if mismatches:
+            return False, "verification mismatch: " + ", ".join(mismatches)
+        return True, "verified"
+
+    def apply(self) -> bool:
+        """Send selected local layout to the keyboard and verify by read-back."""
+        if not self.connected and not self.connect():
+            return False
+        # Safety: block real-hardware writes until protocol is confirmed.
+        if not getattr(self.backend.info, "is_mock", True):
+            import os
+            if os.environ.get("GK65_ALLOW_HARDWARE_WRITE", "").strip() != "1":
+                self._last_error = (
+                    "Refusing to write to real GK65 hardware: keymap/macro/lighting write protocol is not verified. "
+                    "Layouts were saved locally only. Set GK65_ALLOW_HARDWARE_WRITE=1 only for explicitly approved supervised tests."
+                )
+                self._set_status(self._last_error, "error")
+                self._notify("apply")
+                return False
+        if not self.save_profile():
+            return False
+        if not self.ensure_device_backup():
+            return False
+        try:
+            self.backend.write_lighting(self.lighting.to_dict())
             if self.has_fn_layer:
                 self.backend.write_keymap(
                     self.keymap.function_assignments(LAYER_FN), LAYER_FN
@@ -455,11 +799,24 @@ class AppController:
             self._set_status(f"Apply failed: {exc}", "error")
             self._notify("apply")
             return False
+        except Exception as exc:
+            self._last_error = str(exc)
+            self._set_status(f"Apply failed: {exc}", "error")
+            self._notify("apply")
+            return False
+
+        ok, msg = self._verify_device_matches_active()
+        if not ok:
+            self._last_error = msg
+            self._set_status(f"Applied but not verified: {msg}", "error")
+            self._notify("apply")
+            return False
+
         self._pending = False
         self._last_error = None
         self.save_profile()
         self._set_status(
-            f"Applied {self.summary} to {self.device_name}",
+            f"Applied {self.active_layout_name} to {self.device_name} ({msg})",
             "success",
         )
         self._notify("apply")

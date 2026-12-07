@@ -84,10 +84,10 @@ class MainWindow(Adw.ApplicationWindow):
         switcher.set_policy(Adw.ViewSwitcherPolicy.WIDE)
         header.set_title_widget(switcher)
 
-        self._apply_button = Gtk.Button(label="Apply")
+        self._apply_button = Gtk.Button(label="Send Layout to Keyboard")
         self._apply_button.add_css_class("suggested-action")
         self._apply_button.set_tooltip_text(
-            "Send the current keymap and macros to the simulated device"
+            "Save the selected local layout, back up the keyboard once, send it to the keyboard, then read back to verify"
         )
         self._apply_button.connect("clicked", self._on_apply)
         header.pack_end(self._apply_button)
@@ -96,6 +96,10 @@ class MainWindow(Adw.ApplicationWindow):
         menu_button.set_icon_name("open-menu-symbolic")
         menu_button.set_tooltip_text("Main menu")
         menu = Gio.Menu()
+        menu.append("Connect", "win.connect")
+        menu.append("Disconnect", "win.disconnect")
+        menu.append("Read from Keyboard", "win.read-device")
+        menu.append("Send Layout to Keyboard", "win.apply")
         menu.append("Reset All Remaps", "win.reset-remaps")
         menu.append("About GK65", "win.about")
         menu_button.set_menu_model(menu)
@@ -144,14 +148,44 @@ class MainWindow(Adw.ApplicationWindow):
 
         hint = Gtk.Label(
             label=(
-                "Click any key to remap or disable it. Changes are saved to your "
-                "profile locally and only written to the simulated device."
+                "Click any key to remap or disable it. Four layouts are saved locally; "
+                "the selected layout is sent to the keyboard's single active onboard configuration."
             )
         )
         hint.set_xalign(0)
         hint.set_wrap(True)
         hint.add_css_class("dim-label")
         box.append(hint)
+
+        # Layout controls ------------------------------------------------
+        layout_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        layout_label = Gtk.Label(label="Layout")
+        layout_label.add_css_class("dim-label")
+        layout_box.append(layout_label)
+        self._layout_model = Gtk.StringList()
+        self._layout_dropdown = Gtk.DropDown(model=self._layout_model)
+        self._layout_dropdown.set_hexpand(False)
+        self._layout_dropdown.connect("notify::selected", self._on_layout_selected)
+        layout_box.append(self._layout_dropdown)
+
+        rename_btn = Gtk.Button(label="Rename")
+        rename_btn.connect("clicked", self._on_rename_layout)
+        layout_box.append(rename_btn)
+
+        copy_btn = Gtk.Button(label="Duplicate to…")
+        copy_btn.connect("clicked", self._on_duplicate_layout)
+        layout_box.append(copy_btn)
+
+        reset_layout_btn = Gtk.Button(label="Reset Layout")
+        reset_layout_btn.connect("clicked", self._on_reset_layout)
+        layout_box.append(reset_layout_btn)
+
+        read_btn = Gtk.Button(label="Read from Keyboard")
+        read_btn.set_tooltip_text("Read the current configuration from the connected keyboard into the selected layout")
+        read_btn.connect("clicked", self._on_read_from_device)
+        layout_box.append(read_btn)
+
+        box.append(layout_box)
 
         layer_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         layer_label = Gtk.Label(label="Layer")
@@ -311,11 +345,28 @@ class MainWindow(Adw.ApplicationWindow):
         reset_action.connect("activate", lambda *_args: self._on_reset_remaps(None))
         self.add_action(reset_action)
 
+        read_action = Gio.SimpleAction.new("read-device", None)
+        read_action.connect("activate", lambda *_args: self._on_read_from_device(None))
+        self.add_action(read_action)
+
+        apply_action = Gio.SimpleAction.new("apply", None)
+        apply_action.connect("activate", lambda *_args: self._on_apply(None))
+        self.add_action(apply_action)
+
+        connect_action = Gio.SimpleAction.new("connect", None)
+        connect_action.connect("activate", lambda *_args: self._on_connect(None))
+        self.add_action(connect_action)
+
+        disconnect_action = Gio.SimpleAction.new("disconnect", None)
+        disconnect_action.connect("activate", lambda *_args: self._on_disconnect(None))
+        self.add_action(disconnect_action)
+
     # ------------------------------------------------------------------
     # Refresh
     # ------------------------------------------------------------------
     def _refresh_all(self) -> None:
         self._board.refresh()
+        self._refresh_layout_controls()
         self._refresh_key_summary()
         self._refresh_layer_controls()
         self._refresh_macro_list()
@@ -339,6 +390,19 @@ class MainWindow(Adw.ApplicationWindow):
         finally:
             self._refreshing_layer = False
 
+    def _refresh_layout_controls(self) -> None:
+        # Rebuild model only when needed.
+        names = [slot.name for slot in self._controller.layouts]
+        # simple rebuild
+        if getattr(self, "_layout_names_cache", None) != names:
+            # Gtk.StringList has no clear; rebuild
+            self._layout_model = Gtk.StringList.new(names)
+            self._layout_dropdown.set_model(self._layout_model)
+            self._layout_names_cache = list(names)
+        idx = self._controller.active_layout_index
+        if self._layout_dropdown.get_selected() != idx:
+            self._layout_dropdown.set_selected(idx)
+
     def _refresh_status(self) -> None:
         kind = self._controller.status_kind
         icon_name = _STATUS_ICONS.get(kind, _STATUS_ICONS["info"])
@@ -346,11 +410,12 @@ class MainWindow(Adw.ApplicationWindow):
         self._status_label.set_text(self._controller.status_line())
 
         device = "Simulated device" if self._controller.is_mock else self._controller.device_name
-        self._device_badge.set_text(device)
+        backup = " · backup saved" if self._controller.device_backup is not None else ""
+        self._device_badge.set_text(device + backup)
 
         pending = self._controller.pending
-        self._apply_button.set_sensitive(pending)
-        self._apply_button.set_label("Apply Changes" if pending else "Apply")
+        self._apply_button.set_sensitive(True)
+        self._apply_button.set_label("Send Layout to Keyboard" if not pending else "Send Layout to Keyboard")
         self._reset_button.set_sensitive(self._controller.keymap.is_modified)
 
     def _refresh_key_summary(self) -> None:
@@ -423,15 +488,16 @@ class MainWindow(Adw.ApplicationWindow):
     # Handlers
     # ------------------------------------------------------------------
     def _on_change(self, event: ChangeEvent) -> None:
-        if event.kind in ("keymap", "apply", "profile", "connection", "layer"):
+        if event.kind in ("keymap", "apply", "profile", "connection", "layer", "layout", "device", "backup"):
             self._board.refresh()
+            self._refresh_layout_controls()
             self._refresh_key_summary()
             self._refresh_layer_controls()
-        if event.kind in ("macros", "macro", "apply", "profile", "connection"):
+        if event.kind in ("macros", "macro", "apply", "profile", "connection", "layout", "device"):
             self._refresh_macro_list()
         elif self._editor.macro_id is not None:
             self._editor.refresh()
-        if event.kind in ("lighting", "apply", "profile", "connection"):
+        if event.kind in ("lighting", "apply", "profile", "connection", "layout", "device"):
             self._lighting_page.refresh()
         self._refresh_status()
 
@@ -501,11 +567,94 @@ class MainWindow(Adw.ApplicationWindow):
         self._controller.reset_all_remaps()
         self._toast("All remaps reset")
 
-    def _on_apply(self, _button: Gtk.Button) -> None:
+    def _on_apply(self, _button: Gtk.Button | None) -> None:
         if self._controller.apply():
-            self._toast(f"Applied {self._controller.summary}")
+            self._toast(self._controller.status)
+            self._refresh_all()
         else:
             self._toast(self._controller.status, "error")
+
+    def _on_read_from_device(self, _button: Gtk.Button | None) -> None:
+        if self._controller.read_from_device():
+            self._toast(self._controller.status)
+            self._refresh_all()
+        else:
+            self._toast(self._controller.status, "error")
+
+    def _on_layout_selected(self, dropdown: Gtk.DropDown, _pspec: object) -> None:
+        idx = dropdown.get_selected()
+        if idx == Gtk.INVALID_LIST_POSITION:
+            return
+        if idx == self._controller.active_layout_index:
+            return
+        if not self._controller.select_layout(idx):
+            self._toast(self._controller.status, "error")
+        self._refresh_all()
+
+    def _on_rename_layout(self, _button: Gtk.Button) -> None:
+        dialog = Adw.AlertDialog(heading="Rename Layout", body="Enter a name for the selected layout.")
+        entry = Gtk.Entry(text=self._controller.active_layout_name)
+        dialog.set_extra_child(entry)
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("rename", "Rename")
+        dialog.set_response_appearance("rename", Adw.ResponseAppearance.SUGGESTED)
+        dialog.set_default_response("rename")
+        dialog.set_close_response("cancel")
+        def on_response(_d, response):
+            if response == "rename":
+                if not self._controller.rename_active_layout(entry.get_text()):
+                    self._toast(self._controller.status, "error")
+                else:
+                    self._refresh_layout_controls()
+                    self._toast(self._controller.status)
+        dialog.connect("response", on_response)
+        dialog.present(self)
+
+    def _on_duplicate_layout(self, _button: Gtk.Button) -> None:
+        names = [s.name for s in self._controller.layouts]
+        dialog = Adw.AlertDialog(heading="Duplicate Layout", body="Copy the selected layout into another slot.")
+        combo = Gtk.DropDown.new_from_strings(names)
+        # default target: first different slot
+        target = 0
+        if target == self._controller.active_layout_index and len(names) > 1:
+            target = 1
+        combo.set_selected(target)
+        dialog.set_extra_child(combo)
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("copy", "Copy")
+        dialog.set_response_appearance("copy", Adw.ResponseAppearance.SUGGESTED)
+        dialog.set_default_response("copy")
+        dialog.set_close_response("cancel")
+        def on_response(_d, response):
+            if response == "copy":
+                tgt = combo.get_selected()
+                if tgt == Gtk.INVALID_LIST_POSITION:
+                    return
+                if not self._controller.duplicate_layout(self._controller.active_layout_index, tgt):
+                    self._toast(self._controller.status, "error")
+                else:
+                    self._toast(self._controller.status)
+                    self._refresh_all()
+        dialog.connect("response", on_response)
+        dialog.present(self)
+
+    def _on_reset_layout(self, _button: Gtk.Button) -> None:
+        dialog = Adw.AlertDialog(
+            heading=f"Reset “{self._controller.active_layout_name}”?",
+            body="This clears key remaps, macros, and lighting settings in the selected local layout.",
+        )
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("reset", "Reset Layout")
+        dialog.set_response_appearance("reset", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
+        def on_response(_d, response):
+            if response == "reset":
+                self._controller.reset_active_layout()
+                self._toast(self._controller.status)
+                self._refresh_all()
+        dialog.connect("response", on_response)
+        dialog.present(self)
 
     def _on_new_macro(self, _button: Gtk.Button) -> None:
         macro = self._controller.create_macro()
@@ -543,6 +692,18 @@ class MainWindow(Adw.ApplicationWindow):
 
         dialog.connect("response", on_response)
         dialog.present(self)
+
+    def _on_connect(self, _button) -> None:
+        if self._controller.connect():
+            self._toast(self._controller.status)
+        else:
+            self._toast(self._controller.status, "error")
+        self._refresh_status()
+
+    def _on_disconnect(self, _button) -> None:
+        self._controller.disconnect()
+        self._toast(self._controller.status)
+        self._refresh_status()
 
     def _on_about(self, _action: Gio.SimpleAction, _parameter: object) -> None:
         about = Adw.AboutDialog(

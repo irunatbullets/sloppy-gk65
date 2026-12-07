@@ -13,7 +13,7 @@ from gi.repository import Adw, Gdk, Gio, Gtk  # noqa: E402
 
 from ..appinfo import APP_ID  # noqa: E402
 from ..application import AppController  # noqa: E402
-from ..storage import JsonProfileStore  # noqa: E402
+from ..storage import JsonLayoutStore  # noqa: E402
 from .window import MainWindow  # noqa: E402
 
 _STYLE_FILE = Path(__file__).with_name("style.css")
@@ -51,7 +51,16 @@ class Gk65Application(Adw.Application):
 
     def do_activate(self) -> None:
         if self._window is None:
-            self.controller = AppController(store=JsonProfileStore())
+            import os
+            backend_name = os.environ.get("GK65_BACKEND", "mock").strip().lower()
+            if backend_name == "hardware":
+                from ..backend import HardwareKeyboardBackend
+                device_path = os.environ.get("GK65_DEVICE_PATH")
+                backend = HardwareKeyboardBackend(device_path=device_path)
+            else:
+                from ..backend import MockKeyboardBackend
+                backend = MockKeyboardBackend()
+            self.controller = AppController(store=JsonLayoutStore(), backend=backend)
             self._window = MainWindow(self, self.controller)
             self._window.connect("destroy", self._on_window_destroyed)
         self._window.present()
