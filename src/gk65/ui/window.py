@@ -214,6 +214,7 @@ class MainWindow(Adw.ApplicationWindow):
     def _build_profile_controls(self) -> Gtk.Widget:
         bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         bar.add_css_class("profile-bar")
+        self._profile_controls = bar
 
         label = Gtk.Label(label="Profile")
         label.add_css_class("dim-label")
@@ -490,6 +491,14 @@ class MainWindow(Adw.ApplicationWindow):
         content_header.set_show_start_title_buttons(False)
         content_header.set_show_end_title_buttons(False)
         content_toolbar.add_top_bar(content_header)
+        macro_notice = Adw.Banner(
+            title=(
+                "Macros are saved in your profile and can be uploaded, but the "
+                "keyboard cannot play them yet (no confirmed key binding)"
+            )
+        )
+        macro_notice.set_revealed(True)
+        content_toolbar.add_top_bar(macro_notice)
 
         self._macro_stack = Gtk.Stack()
         self._macro_stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
@@ -718,6 +727,8 @@ class MainWindow(Adw.ApplicationWindow):
         locked = self._controller.active_layout_locked
         self._editable = keyboard_ready and not locked
         self._view_stack.set_sensitive(self._editable)
+        # With no keyboard attached the profile controls are disabled too.
+        self._profile_controls.set_sensitive(keyboard_ready)
         # The read-only Default profile can still be (re)applied to the keyboard.
         self._apply_button.set_sensitive(keyboard_ready)
         if not keyboard_ready:
@@ -1026,8 +1037,8 @@ class MainWindow(Adw.ApplicationWindow):
         dialog.connect("response", on_response)
         dialog.present(self)
 
-    def _on_new_layout(self, _button: Gtk.Button) -> None:
-        default_name = f"Layout {len(self._controller.layouts) + 1}"
+    def _on_new_layout(self, _button: Gtk.Button | None) -> None:
+        default_name = "New Profile"
         dialog = Adw.AlertDialog(
             heading="New Profile",
             body="Name the new profile. It starts empty.",
@@ -1051,6 +1062,13 @@ class MainWindow(Adw.ApplicationWindow):
 
         dialog.connect("response", on_response)
         dialog.present(self)
+
+        def focus_entry() -> bool:
+            entry.grab_focus()
+            entry.select_region(0, len(default_name))
+            return False
+
+        GLib.idle_add(focus_entry)
 
     def _on_delete_layout(self, _button: Gtk.Button) -> None:
         name = self._controller.active_layout_name

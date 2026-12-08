@@ -7,30 +7,43 @@ environment cannot render GTK, so visual issues are expected to surface here.
 Write your thoughts after each `Notes:` line, then ask me to re-read the file
 and I will work through whatever you wrote.
 
+## Quick test (about 10 minutes)
+
+If you only have a little time, these cover the most important paths:
+
+1. Launch with the keyboard attached: header, sidebar and status bar look sane.
+2. You start on **Default** (read-only); press **New Profile** and check that the
+   name defaults to "New Profile" with the text selected.
+3. Remap one key, press it, then **Send Layout to Keyboard**.
+4. Switch to Custom lighting, paint two keys, send, and look at the keyboard.
+5. Restart the app: it reopens the same profile.
+
+Everything below is the full checklist for a deeper pass.
+
 ## Window shell
 
-- [ ] Header shows, left to right: undo, redo, profile controls
+- [x] Header shows, left to right: undo, redo, profile controls
       (`Profile [name ▾] [+] [🗑] Rename Duplicate… Reset`), profile badge,
       `Send Layout to Keyboard`, main menu.
   - Notes:
-- [ ] Header is not crowded at the minimum window width (760 px); nothing is
+- [x] Header is not crowded at the minimum window width (760 px); nothing is
       clipped or overlapping.
   - Notes:
-- [ ] Left sidebar lists Keys, Macros, Lighting, Settings with icons and the
+- [x] Left sidebar lists Keys, Macros, Lighting, Settings with icons and the
       version at the bottom; clicking switches the work area and the selection
       highlight follows.
   - Notes:
-- [ ] No stray border under the profile row.
+- [x] No stray border under the profile row.
   - Notes:
-- [ ] Status bar at the bottom shows the last status and the device badge.
+- [x] Status bar at the bottom shows the last status and the device badge.
   - Notes:
 
 ## First launch / default profile
 
-- [ ] With no saved data (`~/.config/gk65/layouts.json` removed), the app opens
+- [x] With no saved data (`~/.config/gk65/layouts.json` removed), the app opens
       on a single **Default** profile that is read-only.
   - Notes:
-- [ ] A banner reads "The default profile is read-only. Create a profile to
+- [x] A banner reads "The default profile is read-only. Create a profile to
       customize the keyboard." with a **New Profile** button.
   - Notes:
 - [ ] The work area (keys, macros, lighting editor) is disabled while Default
@@ -42,7 +55,7 @@ and I will work through whatever you wrote.
 - [ ] Creating a profile (banner button or `+`) unlocks the work area, makes
       the new profile active and the dropdown shows it (it must not jump back
       to the first profile).
-  - Notes:
+  - Notes: The name of the new profile should be called "New Profile" by default and it should be highlighted so that the user can start typing a new name.
 - [ ] Restarting the app reopens the last active profile.
   - Notes:
 
@@ -50,7 +63,7 @@ and I will work through whatever you wrote.
 
 - [ ] Unplug the keyboard while the app is open: the banner appears with a
       **Reconnect** button and the work area plus Send are disabled.
-  - Notes:
+  - Notes: When on the default profile, and I unplug the keyboard, I'm still able to create a new layout, which is wrong. I shouldn't really be able to do anything.
 - [ ] Plug it back in: the app reconnects automatically (or the Reconnect
       button does it) and the banner goes away.
   - Notes:
@@ -89,12 +102,12 @@ and I will work through whatever you wrote.
 
 ## Lighting page
 
-- [ ] The keyboard preview updates immediately when effect, colour, brightness
+- [x] The keyboard preview updates immediately when effect, colour, brightness
       or speed change.
   - Notes:
-- [ ] Colour choices are the seven device palette swatches only
+- [x] Colour choices are the seven device palette swatches only
       (red, green, blue, yellow, magenta, cyan, white) - no arbitrary colours.
-  - Notes:
+  - Notes: When I choose Lighting by press I press a key and it's red, I change the color to green and send layout to keyboard but then pressing a key and there's no reaction on the keyboard. When I restore stock lighting and send to keyboard the red lighting by press works. I should be able to change the color of this though, I'm pretty sure it was possible in the oem. Wait sometimes it works, sometimes it doesn't but I don't see any difference in the logging.
 - [ ] In non-Custom effects the preview shows the effect tint; in Custom mode
       unset keys are dark and only coloured keys light up.
   - Notes:
