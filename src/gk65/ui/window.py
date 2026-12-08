@@ -58,7 +58,6 @@ class MainWindow(Adw.ApplicationWindow):
         self._toolbar.set_content(self._view_stack)
 
         self._build_header()
-        self._build_profile_bar()
         self._build_view_switcher_bar()
         self._build_status_bar()
         self._build_keys_page()
@@ -81,11 +80,16 @@ class MainWindow(Adw.ApplicationWindow):
     # ------------------------------------------------------------------
     def _build_header(self) -> None:
         header = Adw.HeaderBar()
-        header.set_title_widget(
-            Adw.WindowTitle(
-                title="GK65", subtitle="Key remapping, macros and lighting"
-            )
+        header.set_title_widget(self._build_profile_controls())
+
+        self._apply_button = Gtk.Button(label="Send Layout to Keyboard")
+        self._apply_button.add_css_class("suggested-action")
+        self._apply_button.set_tooltip_text(
+            "Save the selected local profile and send it to the keyboard "
+            "(hardware writes require explicit approval; read-back is not supported)"
         )
+        self._apply_button.connect("clicked", self._on_apply)
+        header.pack_end(self._apply_button)
 
         menu_button = Gtk.MenuButton()
         menu_button.set_icon_name("open-menu-symbolic")
@@ -102,13 +106,9 @@ class MainWindow(Adw.ApplicationWindow):
 
         self._toolbar.add_top_bar(header)
 
-    def _build_profile_bar(self) -> None:
+    def _build_profile_controls(self) -> Gtk.Widget:
         bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         bar.add_css_class("profile-bar")
-        bar.set_margin_top(8)
-        bar.set_margin_bottom(8)
-        bar.set_margin_start(12)
-        bar.set_margin_end(12)
 
         label = Gtk.Label(label="Profile")
         label.add_css_class("dim-label")
@@ -149,31 +149,17 @@ class MainWindow(Adw.ApplicationWindow):
         reset_layout_btn.connect("clicked", self._on_reset_layout)
         bar.append(reset_layout_btn)
 
-        spacer = Gtk.Box()
-        spacer.set_hexpand(True)
-        bar.append(spacer)
-
-        self._apply_button = Gtk.Button(label="Send Layout to Keyboard")
-        self._apply_button.add_css_class("suggested-action")
-        self._apply_button.set_tooltip_text(
-            "Save the selected local profile and send it to the keyboard "
-            "(hardware writes require explicit approval; read-back is not supported)"
-        )
-        self._apply_button.connect("clicked", self._on_apply)
-        bar.append(self._apply_button)
-
-        self._toolbar.add_top_bar(bar)
+        return bar
 
     def _build_view_switcher_bar(self) -> None:
-        bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
-        bar.set_margin_top(6)
-        bar.set_margin_bottom(10)
+        bar = Gtk.CenterBox()
+        bar.set_margin_top(14)
+        bar.set_margin_bottom(12)
         switcher = Adw.ViewSwitcher()
         switcher.set_stack(self._view_stack)
         switcher.set_policy(Adw.ViewSwitcherPolicy.WIDE)
-        switcher.set_halign(Gtk.Align.CENTER)
         switcher.add_css_class("view-switcher-large")
-        bar.append(switcher)
+        bar.set_center_widget(switcher)
         self._toolbar.add_top_bar(bar)
 
     def _build_status_bar(self) -> None:
