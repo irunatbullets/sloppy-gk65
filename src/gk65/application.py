@@ -835,16 +835,17 @@ class AppController:
 
         The GK65 has no configuration read-back, so no backup or read-back
         verification is attempted. Success means every matrix chunk was
-        acknowledged by the device. Only the base layer is sent: the Fn
-        payload for keys not listed in the OEM ``[FN]`` section is still a
-        hypothesis, and a wrong write cannot be undone. Lighting and macros
-        are not sent because their encodings are unconfirmed.
+        acknowledged by the device. The base layer is always sent; the Fn
+        layer is sent only when it has local edits. Lighting and macros are
+        not sent because their encodings are unconfirmed.
         """
         if not self.save_profile():
             return False
         layers: list[tuple[str, dict]] = [
-            (LAYER_BASE, self.keymap.assignments(LAYER_BASE))
+            (LAYER_BASE, self.keymap.function_assignments(LAYER_BASE))
         ]
+        if self.keymap.layer_modified_count(LAYER_FN) > 0:
+            layers.append((LAYER_FN, self.keymap.function_assignments(LAYER_FN)))
         written: list[str] = []
         layer = LAYER_BASE
         try:

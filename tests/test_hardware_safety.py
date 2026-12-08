@@ -83,6 +83,20 @@ def test_apply_sends_keymap_layers_to_real_hardware_when_enabled(monkeypatch):
     assert "read-back" in app.status
 
 
+def test_apply_sends_fn_layer_only_when_modified(monkeypatch):
+    monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
+    backend = FakeHardwareBackend()
+    app = AppController(
+        layout=gk65_layout(), backend=backend, store=MemoryLayoutStore()
+    )
+    assert app.assign_key(56, 0x42, layer="fn")  # Fn+End -> B
+    assert app.apply()
+    assert backend.writes == [
+        ("keymap", "base", 68),
+        ("keymap", "fn", 68),
+    ]
+
+
 def test_read_from_real_hardware_is_not_faked(monkeypatch):
     monkeypatch.delenv("GK65_ALLOW_HARDWARE_WRITE", raising=False)
     backend = FakeHardwareBackend()

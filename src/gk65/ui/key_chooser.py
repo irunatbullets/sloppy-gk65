@@ -148,6 +148,9 @@ class KeyChooserDialog(Adw.Dialog):
         destructive: bool = False,
     ) -> Adw.ActionRow:
         row = Adw.ActionRow(title=title, subtitle=subtitle)
+        # Adw.ActionRow defaults to non-activatable (unlike Gtk.ListBoxRow),
+        # which would stop GtkListBox from emitting "row-activated" on click.
+        row.set_activatable(True)
         if icon_name:
             icon = Gtk.Image.new_from_icon_name(icon_name)
             row.add_prefix(icon)

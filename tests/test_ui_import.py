@@ -30,3 +30,15 @@ def test_ui_classes_are_exposed():
     assert issubclass(KeyboardBoard, Gtk.DrawingArea)
     assert issubclass(MacroEditor, Adw.Bin)
     assert issubclass(MainWindow, Adw.ApplicationWindow)
+
+
+def test_key_chooser_rows_are_activatable_for_click_selection():
+    """Adw.ActionRow defaults to non-activatable; a click must still choose."""
+    from gk65.ui.key_chooser import KeyChooserDialog
+
+    dialog = KeyChooserDialog("A", 0x41, lambda kind, value: None)
+    action_rows = [
+        row for row in dialog._all_rows if hasattr(row, "set_subtitle")
+    ]
+    assert action_rows
+    assert all(row.get_activatable() for row in action_rows)
