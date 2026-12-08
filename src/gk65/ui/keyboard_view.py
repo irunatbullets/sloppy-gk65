@@ -64,6 +64,8 @@ class KeyboardBoard(Gtk.DrawingArea):
         self._highlight: int | None = None
         self._preview = preview
         self._compare = False
+        self._drag_select = False
+        self._last_drag_key: int | None = None
 
         self.set_content_width(self._layout.virtual_width)
         self.set_size_request(520, 200)
@@ -77,6 +79,10 @@ class KeyboardBoard(Gtk.DrawingArea):
             gesture.set_button(1)
             gesture.connect("pressed", self._on_pressed)
             self.add_controller(gesture)
+            drag = Gtk.GestureDrag.new()
+            drag.set_button(1)
+            drag.connect("drag-update", self._on_drag_update)
+            self.add_controller(drag)
 
     @property
     def preview_mode(self) -> str:
@@ -90,6 +96,11 @@ class KeyboardBoard(Gtk.DrawingArea):
         """Show the other layer's assignment on each key when enabled."""
         self._compare = bool(compare)
         self.queue_draw()
+
+    def set_drag_select(self, enabled: bool) -> None:
+        """Emit the key callback while dragging across keys (paint mode)."""
+        self._drag_select = bool(enabled)
+        self._last_drag_key = None
 
     # ------------------------------------------------------------------
     # Layout helpers
@@ -404,6 +415,22 @@ class KeyboardBoard(Gtk.DrawingArea):
             self._highlight = key.matrix_index
             self.queue_draw()
             self._on_select(key.matrix_index)
+
+    def _on_drag_update(
+        self, gesture: Gtk.GestureDrag, offset_x: float, offset_y: float
+    ) -> None:
+        if not self._drag_select or self._on_select is None:
+            return
+        started, start_x, start_y = gesture.get_start_point()
+        if not started:
+            return
+        key = self.key_at(start_x + offset_x, start_y + offset_y)
+        if key is None or key.matrix_index == self._last_drag_key:
+            return
+        self._last_drag_key = key.matrix_index
+        self._highlight = key.matrix_index
+        self.queue_draw()
+        self._on_select(key.matrix_index)
 
     def _on_query_tooltip(
         self,

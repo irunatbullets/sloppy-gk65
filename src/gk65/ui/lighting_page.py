@@ -229,6 +229,10 @@ class LightingPage(Gtk.Box):
             "(Custom effect only)"
         )
         paint_row.append(self._paint_toggle)
+        self._paint_toggle.connect(
+            "toggled",
+            lambda button: self._preview.set_drag_select(button.get_active()),
+        )
         self._eraser_toggle = Gtk.ToggleButton(label="Eraser")
         self._eraser_toggle.set_tooltip_text(
             "When painting, remove a key's colour instead of setting it"
