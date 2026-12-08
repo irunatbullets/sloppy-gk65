@@ -72,6 +72,13 @@ def main(argv: list[str] | None = None) -> int:
     raw = list(sys.argv[1:] if argv is None else argv)
     args, unknown = _parse_args(raw)
 
+    import logging
+
+    logging.basicConfig(
+        level=logging.DEBUG if os.environ.get("GK65_DEBUG") else logging.INFO,
+        format="%(levelname)s %(name)s: %(message)s",
+    )
+
     if args.version:
         print(f"gk65 {__version__}")
         return 0

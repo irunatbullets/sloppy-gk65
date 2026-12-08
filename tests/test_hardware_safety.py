@@ -122,3 +122,47 @@ def test_read_from_real_hardware_is_not_faked(monkeypatch):
     assert "not confirmed" in (app.status or "").lower()
     # active layout unchanged
     assert app.keymap.keycode(21) == 0x1B
+
+
+class RecoveryBackend(HardwareKeyboardBackend):
+    """Hardware backend with the device handle stubbed out."""
+
+    def __init__(self):
+        self.calls = 0
+        self.reconnects = 0
+
+    @property
+    def _fd(self):
+        return None
+
+    def connect(self):
+        self.reconnects += 1
+        return None
+
+    def disconnect(self):
+        pass
+
+
+def test_stale_handle_is_reconnected_once():
+    backend = RecoveryBackend()
+
+    def operation():
+        backend.calls += 1
+        if backend.calls == 1:
+            raise OSError(19, "No such device")
+        return "ok"
+
+    assert backend._write_with_recovery(operation) == "ok"
+    assert backend.reconnects == 1
+
+
+def test_non_recoverable_error_is_not_retried():
+    backend = RecoveryBackend()
+
+    def operation():
+        backend.calls += 1
+        raise ValueError("nope")
+
+    with pytest.raises(ValueError):
+        backend._write_with_recovery(operation)
+    assert backend.reconnects == 0

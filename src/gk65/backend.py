@@ -416,6 +416,37 @@ class HardwareKeyboardBackend(KeyboardBackend):
         if not self._connected or self._transport.fd is None:
             raise NotConnectedError("keyboard is not connected")
 
+    def _drain_pending_reports(self) -> None:
+        """Drop unread input reports so acks are matched to the next write."""
+        fd = self._fd
+        if fd is None:
+            return
+        while transport.read_reports_blocking(fd, timeout_ms=20) is not None:
+            pass
+
+    def _write_with_recovery(self, operation):
+        """Run a write, reconnecting once if the device handle went stale.
+
+        A handle opened before the keyboard re-enumerated fails with
+        ``ENODEV`` or stops producing acknowledgements. Reopening the device
+        and retrying the (idempotent) configuration write recovers the app
+        without restarting it.
+        """
+        self._drain_pending_reports()
+        try:
+            return operation()
+        except (OSError, RuntimeError) as exc:
+            recoverable = isinstance(exc, OSError) or "did not acknowledge" in str(exc)
+            if not recoverable:
+                raise
+            try:
+                self.disconnect()
+                self.connect()
+            except Exception:
+                raise exc from None
+            self._drain_pending_reports()
+            return operation()
+
     def connect(self) -> DeviceInfo:
         if self._connected and self._transport.fd is not None:
             info = self.info
@@ -497,8 +528,8 @@ class HardwareKeyboardBackend(KeyboardBackend):
 
         # Send keymap using the transport layer
         try:
-            self._last_write_acks[layer] = transport.write_keymap(
-                self._fd, layer, validated
+            self._last_write_acks[layer] = self._write_with_recovery(
+                lambda: transport.write_keymap(self._fd, layer, validated)
             )
         except OSError as exc:
             raise BackendError(f"Failed to write keymap: {exc}") from exc
@@ -525,7 +556,9 @@ class HardwareKeyboardBackend(KeyboardBackend):
         if not isinstance(macros, list):
             raise BackendError("macros must be a list")
         try:
-            transport.write_macros(self._fd, macros)
+            self._write_with_recovery(
+                lambda: transport.write_macros(self._fd, macros)
+            )
         except Exception as exc:
             raise BackendError(f"Failed to write macros: {exc}") from exc
 
@@ -550,7 +583,9 @@ class HardwareKeyboardBackend(KeyboardBackend):
 
         # Use the transport layer to write lighting
         try:
-            transport.write_lighting(self._fd, lighting)
+            self._write_with_recovery(
+                lambda: transport.write_lighting(self._fd, lighting)
+            )
         except Exception as exc:
             raise BackendError(f"Failed to write lighting: {exc}") from exc
 

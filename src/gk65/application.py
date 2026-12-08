@@ -7,6 +7,7 @@ small change events; tests can drive it directly with the mock backend.
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import dataclass
 from typing import Callable, Iterable
 
@@ -39,6 +40,8 @@ from .storage import (
     default_layout_collection,
     normalise_layout_collection,
 )
+
+_LOG = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -919,14 +922,24 @@ class AppController:
             layers.append((LAYER_FN, self.keymap.function_assignments(LAYER_FN)))
         written: list[str] = []
         current = "lighting"
+        _LOG.info(
+            "Sending profile %r to %s", self.active_layout_name, self.device_name
+        )
         try:
             self.backend.write_lighting(self.lighting.to_dict())
+            _LOG.info("lighting packet(s) sent")
             written.append("lighting")
             for layer, assignments in layers:
                 current = layer
+                _LOG.info(
+                    "sending %s layer (%d assignments)", layer, len(assignments)
+                )
                 self.backend.write_keymap(assignments, layer)
+                _LOG.info("%s layer acknowledged", layer)
                 written.append(layer)
         except Exception as exc:
+            _LOG.error("hardware write failed on %s: %s", current, exc)
+            _LOG.debug("hardware write traceback", exc_info=True)
             sent = ", ".join(written) if written else "none"
             self._last_error = (
                 f"Hardware write failed on {current}: {exc} "
@@ -935,6 +948,7 @@ class AppController:
             self._set_status(self._last_error, "error")
             self._notify("apply")
             return False
+        _LOG.info("hardware write completed: %s", ", ".join(written))
 
         self._pending = False
         self._last_error = None
