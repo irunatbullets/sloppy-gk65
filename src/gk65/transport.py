@@ -458,15 +458,18 @@ def read_keymap(fd, layer: str = "base") -> dict[int, Any]:
 def build_matrix_payload(assignments: Mapping[int, Any] | None = None) -> bytes:
     """Build the 756-byte matrix payload (126 six-byte records).
 
-    Record layout confirmed from the OEM matrix builders (``0x43bac0`` and
-    ``0x43bb80``)::
+    Record layout::
 
         <matrix index> <type> <code> <flags> 00 00
 
-    The OEM writes the matrix index to byte 0 of the record at offset
-    ``matrix_index * 6`` and the 32-bit function value ``(type, code, flags)``
-    at bytes 1-4.  ``FUN_004309b0`` also compares field 0 across key entries and
-    reports "has the same matrix index", which confirms byte 0 is the index.
+    Byte 0 is the matrix index (the OEM writes it there and
+    ``FUN_004309b0`` warns about duplicate indices).  Bytes 1-4 hold the
+    32-bit function value written by the OEM: type, code and flags.
+
+    This layout was live on 2026-12-08 when a key capture showed the keyboard
+    typing normally (``1`` -> HID usage ``0x1E``).  A later experiment put the
+    code at byte 1 instead; every key then reported usage ``0x02``
+    (POSTFail), so it was reverted.
     """
     matrix = bytearray(MATRIX_RECORDS * MATRIX_RECORD_SIZE)
     for idx, value in (assignments or {}).items():
