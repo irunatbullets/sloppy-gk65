@@ -229,6 +229,15 @@ class LightingPage(Gtk.Box):
             "(Custom effect only)"
         )
         paint_row.append(self._paint_toggle)
+        self._eraser_toggle = Gtk.ToggleButton(label="Eraser")
+        self._eraser_toggle.set_tooltip_text(
+            "When painting, remove a key's colour instead of setting it"
+        )
+        paint_row.append(self._eraser_toggle)
+        fill_button = Gtk.Button(label="Fill All")
+        fill_button.set_tooltip_text("Give every key the selected colour")
+        fill_button.connect("clicked", self._on_fill_all)
+        paint_row.append(fill_button)
         paint_hint = Gtk.Label(
             label="Pick a colour under Lighting settings, then click keys to paint them."
         )
@@ -454,11 +463,14 @@ class LightingPage(Gtk.Box):
                 )
             return
         if self._paint_toggle.get_active():
-            index = self._color_selector.get_selected()
-            if index >= 0:
-                self._controller.set_lighting_key_color(
-                    matrix_index, palette_color(index)
-                )
+            if self._eraser_toggle.get_active():
+                self._controller.remove_lighting_key_color(matrix_index)
+            else:
+                index = self._color_selector.get_selected()
+                if index >= 0:
+                    self._controller.set_lighting_key_color(
+                        matrix_index, palette_color(index)
+                    )
             return
         physical = self._controller.layout.get(matrix_index)
         label = physical.label if physical is not None else f"Key {matrix_index}"
@@ -484,6 +496,12 @@ class LightingPage(Gtk.Box):
     def _on_clear_key_colors(self, _button: Gtk.Button) -> None:
         self._controller.clear_lighting_key_colors()
         self.refresh()
+
+    def _on_fill_all(self, _button: Gtk.Button) -> None:
+        index = self._color_selector.get_selected()
+        if index < 0:
+            return
+        self._controller.fill_lighting_key_colors(palette_color(index))
 
     def _on_destroy(self, _widget: Gtk.Widget) -> None:
         try:

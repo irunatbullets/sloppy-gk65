@@ -23,6 +23,7 @@ from ..model.keymap import (  # noqa: E402
     MEDIA_FUNCTIONS,
     KeyFunction,
 )
+from ..storage import default_layouts_path  # noqa: E402
 from .keyboard_view import KeyboardBoard  # noqa: E402
 from .lighting_page import LightingPage  # noqa: E402
 from .macro_editor import MacroEditor  # noqa: E402
@@ -62,6 +63,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._build_keys_page()
         self._build_macros_page()
         self._build_lighting_page()
+        self._build_settings_page()
         self._build_shell()
 
         self._view_stack.set_visible_child_name("keys")
@@ -178,6 +180,7 @@ class MainWindow(Adw.ApplicationWindow):
             ("keys", "Keys", "input-keyboard-symbolic"),
             ("macros", "Macros", "document-edit-symbolic"),
             ("lighting", "Lighting", "display-brightness-symbolic"),
+            ("settings", "Settings", "emblem-system-symbolic"),
         ):
             row = Gtk.ListBoxRow()
             row.set_name(name)
@@ -423,6 +426,50 @@ class MainWindow(Adw.ApplicationWindow):
             "display-brightness-symbolic"
         )
 
+    def _build_settings_page(self) -> None:
+        page = Adw.PreferencesPage()
+
+        device_group = Adw.PreferencesGroup(title="Device")
+        self._settings_device_row = Adw.ActionRow(
+            title="Device", subtitle="Simulated device"
+        )
+        device_group.add(self._settings_device_row)
+        self._settings_backend_row = Adw.ActionRow(title="Backend", subtitle="mock")
+        device_group.add(self._settings_backend_row)
+        connection_row = Adw.ActionRow(title="Connection")
+        button_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        button_box.set_valign(Gtk.Align.CENTER)
+        connect_button = Gtk.Button(label="Connect")
+        connect_button.connect("clicked", self._on_connect)
+        disconnect_button = Gtk.Button(label="Disconnect")
+        disconnect_button.connect("clicked", self._on_disconnect)
+        button_box.append(connect_button)
+        button_box.append(disconnect_button)
+        connection_row.add_suffix(button_box)
+        device_group.add(connection_row)
+        page.add(device_group)
+
+        storage_group = Adw.PreferencesGroup(title="Storage")
+        storage_group.add(
+            Adw.ActionRow(
+                title="Profiles file", subtitle=str(default_layouts_path())
+            )
+        )
+        page.add(storage_group)
+
+        diagnostics_group = Adw.PreferencesGroup(title="Diagnostics")
+        self._debug_switch = Adw.SwitchRow(
+            title="Debug logging",
+            subtitle="Print detailed log output to the terminal",
+        )
+        self._debug_switch.connect("notify::active", self._on_debug_toggled)
+        diagnostics_group.add(self._debug_switch)
+        page.add(diagnostics_group)
+
+        self._view_stack.add_titled(
+            page, "settings", "Settings"
+        ).set_icon_name("emblem-system-symbolic")
+
     def _build_actions(self) -> None:
         about_action = Gio.SimpleAction.new("about", None)
         about_action.connect("activate", self._on_about)
@@ -516,10 +563,22 @@ class MainWindow(Adw.ApplicationWindow):
 
         pending = self._controller.pending
         self._apply_button.set_sensitive(True)
-        self._apply_button.set_label("Send Layout to Keyboard" if not pending else "Send Layout to Keyboard")
+        self._apply_button.set_label(
+            "Send Layout to Keyboard" + (" •" if pending else "")
+        )
+        self._apply_button.set_tooltip_text(
+            ("Unsaved changes in this profile. " if pending else "")
+            + "Save the selected local profile and send it to the keyboard "
+            "(hardware writes require explicit approval; read-back is not supported)"
+        )
         self._reset_button.set_sensitive(self._controller.keymap.is_modified)
         self._undo_button.set_sensitive(self._controller.can_undo)
         self._redo_button.set_sensitive(self._controller.can_redo)
+        if hasattr(self, "_settings_device_row"):
+            self._settings_device_row.set_subtitle(self._controller.device_name)
+            self._settings_backend_row.set_subtitle(
+                "mock (simulated)" if self._controller.is_mock else "hardware"
+            )
 
     def _refresh_key_summary(self) -> None:
         keymap = self._controller.keymap
@@ -893,6 +952,13 @@ class MainWindow(Adw.ApplicationWindow):
         else:
             self._toast(self._controller.status, "error")
         self._refresh_status()
+
+    def _on_debug_toggled(self, row: Adw.SwitchRow, _pspec: object) -> None:
+        import logging
+
+        logging.getLogger("gk65").setLevel(
+            logging.DEBUG if row.get_active() else logging.INFO
+        )
 
     def _on_disconnect(self, _button) -> None:
         self._controller.disconnect()

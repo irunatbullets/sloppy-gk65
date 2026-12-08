@@ -647,6 +647,17 @@ class AppController:
             return False
         return self._mutate_lighting(lambda lighting: lighting.clear_key_colors())
 
+    def fill_lighting_key_colors(
+        self, color: tuple[int, int, int] | str
+    ) -> bool:
+        indices = [key.matrix_index for key in self.layout]
+
+        def operation(lighting: LightingState) -> None:
+            for index in indices:
+                lighting.set_key_color(index, color)
+
+        return self._mutate_lighting(operation)
+
     def reset_lighting(self) -> bool:
         if not self.lighting.is_modified:
             self._set_status("Lighting already at stock settings", "info")
