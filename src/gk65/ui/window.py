@@ -87,7 +87,8 @@ class MainWindow(Adw.ApplicationWindow):
         self._apply_button = Gtk.Button(label="Send Layout to Keyboard")
         self._apply_button.add_css_class("suggested-action")
         self._apply_button.set_tooltip_text(
-            "Save the selected local layout, back up the keyboard once, send it to the keyboard, then read back to verify"
+            "Save the selected local layout and send it to the keyboard "
+            "(hardware writes require explicit approval; read-back is not supported)"
         )
         self._apply_button.connect("clicked", self._on_apply)
         header.pack_end(self._apply_button)
@@ -180,10 +181,9 @@ class MainWindow(Adw.ApplicationWindow):
         reset_layout_btn.connect("clicked", self._on_reset_layout)
         layout_box.append(reset_layout_btn)
 
-        read_btn = Gtk.Button(label="Read from Keyboard")
-        read_btn.set_tooltip_text("Read the current configuration from the connected keyboard into the selected layout")
-        read_btn.connect("clicked", self._on_read_from_device)
-        layout_box.append(read_btn)
+        self._read_button = Gtk.Button(label="Read from Keyboard")
+        self._read_button.connect("clicked", self._on_read_from_device)
+        layout_box.append(self._read_button)
 
         box.append(layout_box)
 
@@ -226,6 +226,13 @@ class MainWindow(Adw.ApplicationWindow):
         self._key_summary.add_css_class("dim-label")
         box.append(self._key_summary)
 
+        self._assignments_group = Adw.PreferencesGroup(
+            title="Current assignments",
+            description="Every key that differs from the factory layout, by layer.",
+        )
+        self._assignment_rows: list[Gtk.Widget] = []
+        box.append(self._assignments_group)
+
         reset_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         self._reset_button = Gtk.Button(label="Reset All Remaps")
         self._reset_button.set_halign(Gtk.Align.START)
@@ -265,6 +272,9 @@ class MainWindow(Adw.ApplicationWindow):
         sidebar_toolbar = Adw.ToolbarView()
         sidebar_header = Adw.HeaderBar()
         sidebar_header.set_title_widget(Adw.WindowTitle(title="Macros"))
+        # Nested header (not the window titlebar): no minimize/maximize/close.
+        sidebar_header.set_show_start_title_buttons(False)
+        sidebar_header.set_show_end_title_buttons(False)
         new_button = Gtk.Button.new_from_icon_name("list-add-symbolic")
         new_button.set_tooltip_text("Create a macro")
         new_button.connect("clicked", self._on_new_macro)
@@ -294,6 +304,9 @@ class MainWindow(Adw.ApplicationWindow):
         content_toolbar = Adw.ToolbarView()
         content_header = Adw.HeaderBar()
         content_header.set_title_widget(self._content_title)
+        # Nested header (not the window titlebar): no minimize/maximize/close.
+        content_header.set_show_start_title_buttons(False)
+        content_header.set_show_end_title_buttons(False)
         content_toolbar.add_top_bar(content_header)
 
         self._macro_stack = Gtk.Stack()
@@ -413,6 +426,17 @@ class MainWindow(Adw.ApplicationWindow):
         backup = " · backup saved" if self._controller.device_backup is not None else ""
         self._device_badge.set_text(device + backup)
 
+        if self._controller.is_mock:
+            self._read_button.set_sensitive(True)
+            self._read_button.set_tooltip_text(
+                "Load the simulated device's configuration into the selected layout"
+            )
+        else:
+            self._read_button.set_sensitive(False)
+            self._read_button.set_tooltip_text(
+                "Not supported: the GK65 firmware has no confirmed configuration read-back"
+            )
+
         pending = self._controller.pending
         self._apply_button.set_sensitive(True)
         self._apply_button.set_label("Send Layout to Keyboard" if not pending else "Send Layout to Keyboard")
@@ -432,7 +456,39 @@ class MainWindow(Adw.ApplicationWindow):
             parts.append(f"{keymap.layer_modified_count(LAYER_FN)} on Fn")
         if disabled:
             parts.append(f"{disabled} disabled")
-        self._key_summary.set_text(" · ".join(parts) + " on the simulated device")
+        self._key_summary.set_text(" · ".join(parts))
+
+        # Rebuild the per-key assignment list so the mapping is always visible.
+        for row in self._assignment_rows:
+            self._assignments_group.remove(row)
+        self._assignment_rows.clear()
+        for layer in (LAYER_BASE, LAYER_FN):
+            if layer not in self._controller.available_layers:
+                continue
+            for matrix_index, function in sorted(
+                keymap.layer_overrides(layer).items()
+            ):
+                physical = self._controller.layout.get(matrix_index)
+                target = "Disabled" if function is None else function.label
+                row = Adw.ActionRow(
+                    title=f"{physical.label}  →  {target}",
+                    subtitle=LAYER_LABELS[layer],
+                )
+                reset = Gtk.Button.new_from_icon_name("edit-undo-symbolic")
+                reset.set_valign(Gtk.Align.CENTER)
+                reset.add_css_class("flat")
+                reset.set_tooltip_text("Reset this key to its factory function")
+                reset.connect(
+                    "clicked",
+                    lambda _button, i=matrix_index, l=layer: self._reset_single_key(i, l),
+                )
+                row.add_suffix(reset)
+                self._assignments_group.add(row)
+                self._assignment_rows.append(row)
+
+    def _reset_single_key(self, matrix_index: int, layer: str) -> None:
+        if self._controller.reset_key(matrix_index, layer):
+            self._refresh_all()
 
     def _refresh_macro_list(self) -> None:
         macros = self._controller.macros.macros

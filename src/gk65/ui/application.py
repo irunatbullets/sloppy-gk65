@@ -61,6 +61,21 @@ class Gk65Application(Adw.Application):
                 from ..backend import MockKeyboardBackend
                 backend = MockKeyboardBackend()
             self.controller = AppController(store=JsonLayoutStore(), backend=backend)
+            if backend_name != "hardware":
+                from ..model.keymap import LAYER_BASE, LAYER_FN
+
+                # Seed the simulated device with the loaded layout so that
+                # "read from keyboard" round-trips instead of wiping the editor.
+                backend.connect()
+                backend.write_keymap(
+                    self.controller.keymap.function_assignments(LAYER_BASE),
+                    LAYER_BASE,
+                )
+                if self.controller.has_fn_layer:
+                    backend.write_keymap(
+                        self.controller.keymap.function_assignments(LAYER_FN),
+                        LAYER_FN,
+                    )
             self._window = MainWindow(self, self.controller)
             self._window.connect("destroy", self._on_window_destroyed)
         self._window.present()
