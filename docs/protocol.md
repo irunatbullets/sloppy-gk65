@@ -95,9 +95,10 @@ Each six-byte record is:
 
 * Base write with A set to B: pressing A typed `b`. The factory layout was
   restored afterwards.
-* Fn write with code-first records: Fn+1 produced HID usage `0x41`, exactly
-  the raw byte written. This proves the Fn table is written and that byte 1
-  is the key/usage value, not a translated virtual key.
+* Fn write: acknowledged 14/14, but its effect is **inconsistent**. One test
+  (slot 22 = `0x41`) was followed by Fn+1 producing `0x41`, yet later writes
+  with valid HID usages had no visible effect (Fn+1 stayed `1`, Fn+[ stayed
+  `[`). The exact Fn-table format is therefore still unproven.
 * An earlier write with invalid records (function type in the usage byte)
   made the keyboard unresponsive and it re-enumerated. A power cycle
   recovered it with its stored configuration intact; the crash is attributed
