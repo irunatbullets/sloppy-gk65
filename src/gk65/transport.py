@@ -721,7 +721,8 @@ def write_lighting(fd, lighting: Mapping[str, Any]) -> None:
     state = LightingState.from_dict(lighting)
     if state.effect == 21:
         # The OEM only sends the per-key colour grid in Custom mode. An empty
-        # grid (header + terminator) clears colours left by an earlier write.
+        # grid (header + terminator) clears colours left by an earlier write;
+        # this is confirmed on hardware.
         packets = build_color_grid_packets(state)
     else:
         packets = [build_led_parameters(state)]

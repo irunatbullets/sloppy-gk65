@@ -336,6 +336,8 @@ lighting was modified and `GK65_ALLOW_HARDWARE_WRITE=1` is set.
   repeated at the start of every packet.
 * Software colour changes are only visible while the keyboard is in the
   Custom lighting effect.
+* An empty colour grid (the 8-byte header followed by `0xFF`) clears all
+  per-key colours; confirmed on hardware (2026-12-08).
 
 Per-key RGB, zones and profiles are mentioned neither in the captured strings
 nor in the configuration keys inspected, so they are **unknown**, not assumed.
