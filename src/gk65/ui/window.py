@@ -163,6 +163,11 @@ class MainWindow(Adw.ApplicationWindow):
         reset_layout_btn.connect("clicked", self._on_reset_layout)
         bar.append(reset_layout_btn)
 
+        self._profile_badge = Gtk.Label(label="")
+        self._profile_badge.add_css_class("dim-label")
+        self._profile_badge.add_css_class("status-badge")
+        bar.append(self._profile_badge)
+
         return bar
 
     def _build_shell(self) -> None:
@@ -513,6 +518,7 @@ class MainWindow(Adw.ApplicationWindow):
         if application is not None:
             application.set_accels_for_action("win.undo", ["<Control>z"])
             application.set_accels_for_action("win.redo", ["<Control><Shift>z"])
+            application.set_accels_for_action("win.apply", ["<Control>s"])
 
     # ------------------------------------------------------------------
     # Refresh
@@ -567,6 +573,14 @@ class MainWindow(Adw.ApplicationWindow):
         device = "Simulated device" if self._controller.is_mock else self._controller.device_name
         backup = " · backup saved" if self._controller.device_backup is not None else ""
         self._device_badge.set_text(device + backup)
+
+        parts = [
+            f"{self._controller.keymap.modified_count} remaps",
+            f"{len(self._controller.macros)} macros",
+        ]
+        if self._controller.lighting.key_colors:
+            parts.append("custom lights")
+        self._profile_badge.set_text(" · ".join(parts))
 
         pending = self._controller.pending
         self._apply_button.set_sensitive(True)
