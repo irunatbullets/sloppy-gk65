@@ -19,12 +19,12 @@ The application should support:
 
 ## Hardware Safety
 
-- Never write to the physical keyboard.
-- Never send HID output reports or USB control transfers.
+- Writing configuration to the physical keyboard (key remapping, macros) is allowed when the user explicitly asks for it.
+- HID output reports may be sent for keyboard configuration; avoid unrelated USB control transfers.
 - Never execute firmware update, reset, bootloader or recovery operations.
 - Never attempt to change keyboard firmware.
-- Do not access physical keyboard devices such as "/dev/hidraw*".
-- Hardware communication must be tested using mocks or simulated devices only.
+- Access physical keyboard devices such as "/dev/hidraw*" only to configure the keyboard, and never write to other HID devices.
+- Automated tests must still use mocks or simulated devices only.
 - Do not request elevated privileges or use sudo.
 
 ## System Safety
