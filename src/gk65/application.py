@@ -1035,10 +1035,11 @@ class AppController:
 
         The GK65 has no configuration read-back, so no backup or read-back
         verification is attempted. Success means every packet was accepted by
-        the transport. The base layer is always sent; the Fn layer is sent
-        only when it has local edits; lighting is sent only when it was
-        modified. Macros are not sent: their payload is decoded, but binding
-        a macro to a key is not implemented.
+        the transport. The base layer is always sent; lighting is sent only
+        when it was modified. The Fn layer is only sent when
+        ``GK65_EXPERIMENTAL_FN_WRITE=1``: the device acknowledges it but its
+        effect is unconfirmed. Macros are not sent: their payload is decoded,
+        but binding a macro to a key is not implemented.
         """
         if not self.save_profile():
             return False
@@ -1046,7 +1047,13 @@ class AppController:
             (LAYER_BASE, self.keymap.function_assignments(LAYER_BASE))
         ]
         fn_edited = self.keymap.layer_modified_count(LAYER_FN) > 0
-        if fn_edited:
+        import os
+
+        send_fn = (
+            fn_edited
+            and os.environ.get("GK65_EXPERIMENTAL_FN_WRITE", "").strip() == "1"
+        )
+        if send_fn:
             layers.append((LAYER_FN, self.keymap.function_assignments(LAYER_FN)))
         written: list[str] = []
         current = "lighting"
@@ -1081,10 +1088,16 @@ class AppController:
         self._pending = False
         self._last_error = None
         self.save_profile()
+        note = (
+            " Fn edits stay local: sending the Fn layer is experimental "
+            "(set GK65_EXPERIMENTAL_FN_WRITE=1 to try it)."
+            if fn_edited and not send_fn
+            else ""
+        )
         self._set_status(
             f"Sent {self.active_layout_name} to {self.device_name}: "
             f"{', '.join(written)} acknowledged by the device "
-            "(no read-back verification is possible).",
+            "(no read-back verification is possible)." + note,
             "success",
         )
         self._notify("apply")

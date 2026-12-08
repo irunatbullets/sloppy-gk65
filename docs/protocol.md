@@ -124,10 +124,16 @@ the request:
 04 a0 02 04 <chunk> 0e <layer> <54 data bytes> a5 00 00
 ```
 
-The Fn matrix write is **supported** by this firmware. Earlier attempts sent
-`A0 02 <05>` in the `CDevKB` dialect and received no response at all. Using the
-`CDevLWKB` dialect (layer byte at offset 5, value `2`) all 14 Fn chunks were
-acknowledged. A test write setting Fn+1 to `VK_A` was performed the same way.
+The Fn matrix write is **acknowledged** when the marker at offset 5 is `02`
+(all 14 Fn chunks), but its effect is **unconfirmed**: a test write setting
+Fn+1 to `VK_A` produced no visible change, and the keyboard later had to be
+recovered. The app therefore sends the Fn layer only when
+`GK65_EXPERIMENTAL_FN_WRITE=1` is set.
+
+Attempting the base layer with `01` at offset 5 made the unit stop responding
+and re-enumerate. It was recovered with `A0 02 03` followed by rewriting both
+layers with the proven layout and factory data (the user confirmed the
+keyboard works again).
 
 `A0 02 03` is acknowledged by the device; its effect is still unknown.
 
