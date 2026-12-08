@@ -1,0 +1,126 @@
+"""Protocol-layout and honesty tests for the HID transport.
+
+These tests use no hardware. Packet layouts are checked against the structures
+recovered from the OEM application (see docs/protocol.md).
+"""
+
+import pytest
+
+from gk65 import transport
+
+
+def test_matrix_payload_geometry():
+    payload = transport.build_matrix_payload({})
+    assert len(payload) == 756
+    assert payload == bytes(756)
+
+
+def test_matrix_payload_record_at_matrix_index_times_six():
+    payload = transport.build_matrix_payload({
+        21: 0x1B,
+        22: {"type": 0x04, "code": 0x22, "flags": 0x00},
+    })
+    assert payload[21 * 6:21 * 6 + 6] == bytes([0x02, 0x1B, 0x00, 0, 0, 0])
+    assert payload[22 * 6:22 * 6 + 6] == bytes([0x04, 0x22, 0x00, 0, 0, 0])
+    # untouched slots stay zero
+    assert payload[0:6] == bytes(6)
+
+
+def test_matrix_payload_ignores_out_of_range_index():
+    payload = transport.build_matrix_payload({126: 0x41, -1: 0x42})
+    assert payload == bytes(756)
+
+
+def test_matrix_chunk_packet_layout():
+    chunk = bytes(range(54))
+    packet = transport.build_matrix_chunk_packet(0x04, 1, chunk)
+    assert len(packet) == 63
+    assert packet[:6] == bytes([0xA0, 0x02, 0x04, 0x01, 0x0E, 0xA5])
+    assert packet[6:60] == chunk
+    assert packet[60] == 0xA5
+    assert packet[61:] == b"\x00\x00"
+
+
+def test_matrix_chunk_packet_fn_layer():
+    packet = transport.build_matrix_chunk_packet(0x05, 14, bytes(54))
+    assert packet[2] == 0x05
+    assert packet[3] == 14
+
+
+@pytest.mark.parametrize("chunk", [0, 15])
+def test_matrix_chunk_packet_rejects_bad_chunk_number(chunk):
+    with pytest.raises(ValueError):
+        transport.build_matrix_chunk_packet(0x04, chunk, bytes(54))
+
+
+def test_matrix_chunk_packet_rejects_oversized_data():
+    with pytest.raises(ValueError):
+        transport.build_matrix_chunk_packet(0x04, 1, bytes(55))
+
+
+def test_write_keymap_requires_explicit_opt_in(monkeypatch):
+    monkeypatch.delenv("GK65_ALLOW_HARDWARE_WRITE", raising=False)
+    with pytest.raises(RuntimeError, match="Refusing to write"):
+        transport.write_keymap(0, "base", {})
+
+
+def test_read_macros_refuses_instead_of_returning_empty(monkeypatch):
+    monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
+    with pytest.raises(RuntimeError, match="not supported"):
+        transport.read_macros(0)
+
+
+def test_clear_macro_refuses_unverified_command():
+    with pytest.raises(RuntimeError, match="not supported"):
+        transport.clear_macro(0, 0)
+
+
+def test_write_macros_not_implemented():
+    with pytest.raises(NotImplementedError):
+        transport.write_macros(0, [])
+
+
+def test_upload_macro_chunk_layout(monkeypatch):
+    monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
+    sent = []
+    monkeypatch.setattr(transport, "write_raw", lambda fd, rid, data: sent.append((rid, bytes(data))))
+    monkeypatch.setattr(transport, "read_reports_blocking", lambda fd, timeout_ms=100: b"\x04\xa8")
+
+    data = bytes(range(120))  # 3 chunks: 57 + 57 + 6
+    transport.upload_macro(0, 7, data)
+
+    assert len(sent) == 3
+    rid, first = sent[0]
+    assert rid == transport.REPORT_ID_MACRO
+    assert first[:6] == bytes([0xA8, 7, 0x00, 1, 3, 57])
+    assert first[6:63] == data[:57]
+    assert sent[1][1][:6] == bytes([0xA8, 7, 0x00, 2, 3, 57])
+    assert sent[2][1][:6] == bytes([0xA8, 7, 0x00, 3, 3, 6])
+
+
+def test_upload_macro_fails_without_ack(monkeypatch):
+    monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
+    monkeypatch.setattr(transport, "write_raw", lambda fd, rid, data: None)
+    monkeypatch.setattr(transport, "read_reports_blocking", lambda fd, timeout_ms=100: None)
+
+    with pytest.raises(RuntimeError, match="did not acknowledge"):
+        transport.upload_macro(0, 0, b"abc")
+
+
+def test_allocate_macro_packet_layout(monkeypatch):
+    monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
+    sent = []
+    monkeypatch.setattr(transport, "write_raw", lambda fd, rid, data: sent.append(bytes(data)))
+    monkeypatch.setattr(transport, "read_reports_blocking", lambda fd, timeout_ms=100: b"\x04\xa7")
+
+    assert transport.allocate_macro(0, macro_id=3, size=0x0123) == 3
+    assert sent[0][:4] == bytes([0xA7, 3, 0x01, 0x28])  # 0x123 + 5 = 0x128
+
+
+def test_allocate_macro_fails_without_ack(monkeypatch):
+    monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
+    monkeypatch.setattr(transport, "write_raw", lambda fd, rid, data: None)
+    monkeypatch.setattr(transport, "read_reports_blocking", lambda fd, timeout_ms=100: None)
+
+    with pytest.raises(RuntimeError, match="did not acknowledge"):
+        transport.allocate_macro(0)

@@ -1,254 +1,66 @@
-# HID Read Protocol Documentation
+# HID Protocol Notes
 
-## Overview
+> **Correction (2026-12-08):** this document previously presented a
+> speculative protocol as fact (report IDs `0x00`/`0x01`/`0x02`/`0x03` for
+> config/macro/lighting/Fn, and matrix sub-commands `0x00`=write,
+> `0x01`=read, `0x02`=read all, `0x03`=query). Those claims were not supported
+> by evidence. The confirmed facts are below.
 
-This document describes the HID communication protocol used by the GK65 keyboard for reading keymap data. Analysis is based on reverse engineering the Windows application's DLL and protocol behavior.
+## Device
 
-## HID Device Information
+- USB VID `0x3532`, PID `0xC0C2` (confirmed with `lsusb` and USB sysfs).
+- Two HID interfaces:
+  - keyboard input (`/dev/hidraw3` on this host): no vendor usage page,
+    no report ID `0x04`.
+  - vendor config (`/dev/hidraw4` on this host): report ID `0x04`, vendor
+    usage page `0xFF00`, 63-byte report payloads.
+- All configuration traffic in the OEM application goes through the
+  vendor config interface with report ID `0x04`.
 
-### VID/PID
-- **Vendor ID (VID)**: 0x3532 (Glorious)
-- **Product ID (PID)**: 0xC0C2 (GK65)
+## Confirmed commands (static analysis of `OemDrv.exe`)
 
-### Report IDs
+Source functions in `original/app/C0C2/OemDrv.exe`:
 
-Based on the DLL analysis and Windows application behavior:
+| Command | Meaning | Function |
+|---|---|---|
+| `A0 02 00 01` | Matrix/status query (short response) | `0x437e70` |
+| `A0 02 03` | logged as `ResetMatrix` (semantics unconfirmed) | `0x437ef0` |
+| `A0 02 04 <chunk> 0E A5 <54 B> A5` | Write base-layer matrix chunk | `0x437f50` |
+| `A0 02 05 <chunk> 0E A5 <54 B> A5` | Write Fn-layer matrix chunk | `0x437f50` |
+| `A7 <id> <len_hi> <len_lo>` | Allocate macro storage (`len = size + 5`) | `0x4381c0` |
+| `A8 <id> 00 <chunk> <total> <len> <data>` | Upload macro chunk (≤57 bytes) | `0x438030` |
+| `AA 00` | Commit/save | `0x438260` |
+| `AE 01 ...` / `AE 07 ...` | LED parameters | `0x4382b0` |
+| `A5 01` | LED/apply action | `0x4384b0` |
 
-| Report ID | Purpose |
-|-----------|---------|
-| 0x00 | Configuration (base layer) |
-| 0x01 | Macro configuration |
-| 0x02 | Lighting configuration |
-| 0x03 | Fn layer configuration |
+Each chunk is written as a 64-byte report: report ID `0x04` followed by a
+63-byte payload padded with zeros. The application waits for an
+acknowledgement after each chunk.
 
-## Command Bytes
+## Matrix payload
 
-### Identified Commands
+- 126 records of 6 bytes = 756 bytes = 14 chunks of 54 bytes.
+- Record at offset `matrix_index * 6` is `(type, code, flags, 0, 0, 0)`.
+- The OEM parser rejects `matrix_index >= 126` ("Wrong matrix index value!").
+- Record types observed in `Cfg.ini`: `0x02` Windows virtual key, `0x04`
+  media function, `0x08` keyboard hardware function.
 
-| Hex | Name | Operation |
-|-----|------|-----------|
-| 0xA0 | MATRIX | Matrix/keymap operations |
-| 0xA1 | LIGHTING | Lighting configuration |
-| 0xA7 | MACRO_ALLOCATE | Macro allocation |
-| 0xAB | MACRO_CLEAR | Clear macro |
-| 0xAC | MACRO_READ | Read macro |
-| 0xAD | MACRO_SAVE | Save macro |
-| 0xAE | MACRO_UPLOAD | Upload macro |
+## Observed on hardware (2026-12-07)
 
-### Sub-Commands (MATRIX Command 0xA0)
-
-| Hex | Operation | Description |
-|-----|-----------|-------------|
-| 0x00 | Write | Write keymap |
-| 0x01 | Read | Read keymap (single) |
-| 0x02 | Read All | Read all keymaps |
-| 0x03 | Query | Query keyboard state |
-
-## Read Operations
-
-### read_keymap() - Read Base/Fn Keymap
-
-#### Request Format
-```
-Report ID: 0x00 (or 0x03 for Fn layer)
-Command: 0xA0 (MATRIX)
-Sub-command: 0x02 (Read All)
-Flags: 0x00
-Length: 0x01 (single report)
-```
-
-**Request Bytes**: `[0x00, 0xA0, 0x02, 0x00, 0x01]`
-
-#### Response Format
-
-The response contains the keymap data:
+The query `A0 02 00 01` returned:
 
 ```
-Report ID: 0x00
-Length: Variable (depends on keymap size)
-Data: Keymap bytes
+04 a0 02 00 01 16 01 01 00 ... 00
 ```
 
-**Response Structure** (hypothesized):
-```
-[0x00]          # Report ID
-[0xXX]          # Length byte (N)
-[0xXX]          # Data byte 1
-[0xXX]          # Data byte 2
-...
-[0xXX]          # Data byte N
-```
+This is an acknowledgement/status-style response, **not** a keymap dump.
+Its exact field meanings are unknown.
 
-#### Keymap Data Structure
+## What is not supported
 
-The keymap data appears to be organized by:
-1. **Base Layer** - Main key bindings
-2. **Fn Layer** - Function key bindings
-
-Each layer contains:
-- 6x6 matrix data (36 keys)
-- Possibly additional data for special keys
-- Layer-specific metadata
-
-### read_macros() - Read Macro List
-
-#### Request Format
-```
-Report ID: 0x01
-Command: 0xAC (MACRO_READ)
-Sub-command: 0x00 (Read all)
-```
-
-**Request Bytes**: `[0x01, 0xAC, 0x00]`
-
-#### Response Format
-```
-Report ID: 0x01
-Length: Variable
-Data: Macro list with headers
-```
-
-**Response Structure**:
-```
-[0x00]          # Report ID
-[0xXX]          # Length byte (N)
-[0x00]          # Macro count (M)
-[0x00]          # Reserved
-[0xXX]          # Macro 1 header
-...
-[0xXX]          # Macro M header
-```
-
-## Write Operations
-
-### write_keymap() - Write Keymap
-
-#### Request Format
-```
-Report ID: 0x00
-Command: 0xA0 (MATRIX)
-Sub-command: 0x00 (Write)
-Flags: 0x00
-Length: 0x01
-Payload: Keymap data
-```
-
-**Request Bytes**: `[0x00, 0xA0, 0x00, 0x01, ...payload...]`
-
-### write_macros() - Write Macros
-
-#### Request Format
-```
-Report ID: 0x01
-Command: 0xAE (MACRO_UPLOAD)
-Data: Macro data
-```
-
-**Request Bytes**: `[0x01, 0xAE, ...macro data...]`
-
-## HID Report Framing
-
-### Input Report Structure
-```
-[0x00]          # Report ID (for input reports)
-[0xXX]          # First byte (command)
-[0xXX]          # Remaining data bytes
-```
-
-### Output Report Structure
-```
-[0x01]          # Report ID (for output reports)
-[0xXX]          # First byte (command)
-[0xXX]          # Remaining data bytes
-```
-
-## Known Hypotheses
-
-### 1. Matrix Query Response Format
-
-**Hypothesis**: The response to a matrix query contains:
-- Row-by-row key states
-- Each row: `[column1_state, column2_state, ..., column6_state]`
-- State encoding: Bit or byte per key
-
-### 2. Keymap Data Encoding
-
-**Hypothesis**: Keymap data uses:
-- One byte per key
-- Bit field encoding for multiple functions
-- Special values for unmapped keys
-
-### 3. Multi-Keymap Response
-
-**Hypothesis**: When reading all keymaps:
-- Response contains multiple keymap blocks
-- Each block: `[layer_id, length, data...]`
-
-## Confirmed Findings
-
-1. **Command Byte 0xA0** is used for matrix/keymap operations (appears 3623 times in DLL)
-2. **Command Byte 0xAC** is used for macro read operations (appears in DLL)
-3. **Report ID 0x00** is used for configuration data
-4. **Report ID 0x01** is used for macro configuration
-5. **Blocking read** is required for reliable operation
-
-## Unknowns
-
-1. Exact response framing for multi-keymap queries
-2. Data structure for keymap bytes
-3. Encoding of special keys (media, navigation)
-4. Error response format
-5. Timeout values for blocking operations
-
-## Testing Status
-
-### Mock Tests
-- ✅ MockKeyboardBackend supports read operations
-- ✅ Deep copy semantics verified
-- ✅ Connection requirements enforced
-- ✅ Invalid keycode rejection
-
-### Hardware Tests
-- ⏳ Pending physical keyboard testing
-- ⏳ Requires hardware opt-in
-- ⏳ Needs verification of actual response formats
-
-## Implementation Notes
-
-### Transport Layer
-
-The transport layer implementation includes:
-- `read_reports_blocking()` - Blocking read with timeout
-- `parse_response()` - HID input report decoding
-- `read_keymap()` - Keymap read operation
-- `read_macros()` - Macro list read operation
-
-### Error Handling
-
-- All operations wrapped in try/except
-- `BackendError` exceptions for errors
-- Graceful degradation on read failures
-
-## Next Investigation Priorities
-
-1. **Decode Response Data**
-   - Analyze actual response bytes from hardware
-   - Identify keymap data structure
-   - Map byte values to key codes
-
-2. **Response Framing**
-   - Confirm length byte usage
-   - Understand multi-keymap response format
-   - Identify end-of-response markers
-
-3. **Protocol Variants**
-   - Check if different PIDs use different protocols
-   - Verify command byte consistency
-   - Test with firmware versions
-
-## References
-
-- `/workspace/docs/reverse-engineering/dll-analysis.md` - DLL analysis
-- `/workspace/src/gk65/protocol.py` - Protocol definitions
-- `/workspace/src/gk65/transport.py` - Transport implementation
-- `/workspace/tests/test_backend.py` - Test suite
+- There is **no read-back path** in the OEM application: it never reads the
+  keymap, macros or lighting from the keyboard. Whether the firmware supports
+  such a command is unknown.
+- The macro payload encoding is unknown.
+- The exact effect of `A0 02 03` is unknown.
+- No USB traffic capture from the OEM application exists in this repository.

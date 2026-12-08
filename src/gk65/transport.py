@@ -10,17 +10,31 @@ PID = 0xC0C2
 REPORT_SIZE = 64
 HIDIOCGRAWINFO = 0x80084803
 
-# Protocol constants - confirmed values from hardware testing
-MATRIX_WRITE_CMD = 0x02  # Keymap write sub-command used by original utility
-MATRIX_READ_CMD = 0xA0   # Matrix command
+# Protocol constants. Sources are marked; see docs/protocol.md.
+# Static analysis of original/app/C0C2/OemDrv.exe (SetMatrix, SetMacro,
+# MallocMacroID, commit helper) unless stated otherwise.
+MATRIX_CMD = 0xA0
+MATRIX_WRITE_SUBCMD = {"base": 0x04, "fn": 0x05}  # A0 02 <04|05> ...
+MATRIX_QUERY = bytes([0xA0, 0x02, 0x00, 0x01])    # 3-byte response (observed)
+MATRIX_COMMIT = bytes([0xA0, 0x02, 0x03])         # logged as "ResetMatrix"
 MACRO_ALLOCATE_CMD = 0xA7
-MACRO_UPLOAD_CMD = 0xAE  # Confirmed: Report ID 0x01, command 0xAE (not 0xA8)
-MACRO_SAVE_CMD = 0xAA    # Confirmed: Report ID 0x01, command 0xAA (not 0xAD)
-MACRO_CLEAR_CMD = 0xAB
-MACRO_READ_CMD = 0xAC
+MACRO_UPLOAD_CMD = 0xA8   # SetMacro: A8 ... (previous code wrongly used 0xAE)
+MACRO_SAVE_CMD = 0xAA     # commit packet: AA 00
+MACRO_CLEAR_CMD = 0xAB    # unverified
+MACRO_READ_CMD = 0xAC     # unverified; the OEM app has no read-back path
 LIGHTING_CMD = 0xAE
-REPORT_ID_CONFIG = 0x04
-REPORT_ID_MACRO = 0x01   # Confirmed: Report ID is 0x01 (not 0x05)
+REPORT_ID_CONFIG = 0x04  # vendor config interface report ID
+REPORT_ID_MACRO = 0x04   # same interface; macro packets are sent on it too
+
+#: Matrix payload geometry confirmed from the OEM parser (126 slots, 6-byte
+#: function records) and SetMatrix (14 chunks of 54 bytes).
+MATRIX_RECORDS = 126
+MATRIX_RECORD_SIZE = 6
+MATRIX_CHUNKS = 14
+MATRIX_CHUNK_DATA = 54
+
+# Backwards-compatible aliases.
+MATRIX_READ_CMD = MATRIX_CMD
 
 LAYER_TO_SUBCMD = {"base": 0x04, "fn": 0x05}
 SUBCMD_TO_LAYER = {0x04: "base", 0x05: "fn"}
@@ -321,17 +335,11 @@ def write_raw(fd, report_id: int, data: bytes) -> None:
 
 
 def make_matrix_query(layer: str = "base") -> bytes:
-    """Build a matrix read/query payload.
+    """Build the read-only matrix query confirmed in OemDrv.exe fcn.00437e70.
 
-    The exact read command is not fully confirmed. We use A0 02 00 01 as the
-    documented candidate query and also support layer-specific reads by sending
-    A0 02 <layer_subcmd> 00 01 as a best-effort variant.
+    The device answers with a short status/matrix report, not a keymap dump.
     """
-    sub = LAYER_TO_SUBCMD.get(layer, 0x04)
-    # Candidate observed in docs: A0 02 00 01 (read-only query)
-    # Keep layer info in second/third bytes for experimentation; callers may
-    # also use make_matrix_query_generic().
-    return bytes([MATRIX_READ_CMD, 0x02, 0x00, 0x01])
+    return MATRIX_QUERY
 
 
 def make_matrix_query_generic() -> bytes:
@@ -445,11 +453,56 @@ def read_keymap(fd, layer: str = "base") -> dict[int, Any]:
     )
 
 
-def write_keymap(fd, layer: str | int, assignments: dict[int, Any]) -> None:
-    """Write keymap to the keyboard.
+def build_matrix_payload(assignments: Mapping[int, Any] | None = None) -> bytes:
+    """Build the 756-byte matrix payload (126 six-byte function records).
 
-    SAFETY: disabled by default. The command shape is only partially inferred
-    from static analysis and has not been verified safe on real hardware.
+    The record layout ``(type, code, flags, 0, 0, 0)`` at offset
+    ``matrix_index * 6`` is inferred from Cfg.ini and the OEM parser, which
+    validates the index against 126 slots (OemDrv.exe 0x431f7f).
+    """
+    matrix = bytearray(MATRIX_RECORDS * MATRIX_RECORD_SIZE)
+    for idx, value in (assignments or {}).items():
+        i = int(idx)
+        if not 0 <= i < MATRIX_RECORDS:
+            continue
+        if isinstance(value, Mapping):
+            t = int(value.get("type", 0x02)) & 0xFF
+            code = int(value.get("code", 0)) & 0xFF
+            flags = int(value.get("flags", 0)) & 0xFF
+        elif value is None:
+            t, code, flags = 0x02, 0x00, 0x00
+        else:
+            t, code, flags = 0x02, int(value) & 0xFF, 0x00
+        off = i * MATRIX_RECORD_SIZE
+        matrix[off:off + MATRIX_RECORD_SIZE] = bytes([t, code, flags, 0x00, 0x00, 0x00])
+    return bytes(matrix)
+
+
+def build_matrix_chunk_packet(subcmd: int, chunk_num: int, chunk: bytes) -> bytes:
+    """Build one 63-byte SetMatrix report payload.
+
+    Confirmed layout from OemDrv.exe fcn.00437f50::
+
+        A0 02 <04 base|05 fn> <chunk 1..14> 0E A5 <54 data bytes> A5 00 00
+    """
+    if not 1 <= chunk_num <= MATRIX_CHUNKS:
+        raise ValueError(f"chunk number out of range: {chunk_num}")
+    if len(chunk) > MATRIX_CHUNK_DATA:
+        raise ValueError(f"chunk too large: {len(chunk)} > {MATRIX_CHUNK_DATA}")
+    packet = (
+        bytes([MATRIX_CMD, 0x02, subcmd & 0xFF, chunk_num, 0x0E, 0xA5])
+        + bytes(chunk)
+        + b"\xA5"
+    )
+    return packet.ljust(REPORT_SIZE - 1, b"\x00")
+
+
+def write_keymap(fd, layer: str | int, assignments: Mapping[int, Any]) -> None:
+    """Write one keymap layer using the OEM SetMatrix sequence.
+
+    SAFETY: disabled by default. Requires ``GK65_ALLOW_HARDWARE_WRITE=1`` and
+    an explicit approval for supervised hardware experiments. Every one of the
+    14 chunks must be acknowledged by the device.
     """
     if not _hardware_write_enabled():
         raise RuntimeError(
@@ -463,217 +516,129 @@ def write_keymap(fd, layer: str | int, assignments: dict[int, Any]) -> None:
     else:
         subcmd = int(layer)
 
-    total_records = 126
-    matrix = bytearray(total_records * 6)
-    for idx, value in (assignments or {}).items():
-        i = int(idx)
-        if not 0 <= i < total_records:
-            continue
-        if isinstance(value, Mapping):
-            t = int(value.get("type", 0x02)) & 0xFF
-            code = int(value.get("code", 0)) & 0xFF
-            flags = int(value.get("flags", 0)) & 0xFF
-        elif value is None:
-            t, code, flags = 0x02, 0x00, 0x00
-        else:
-            t, code, flags = 0x02, int(value) & 0xFF, 0x00
-        off = i * 6
-        matrix[off:off+6] = bytes([t, code, flags, 0x00, 0x00, 0x00])
-
-    chunk_size = 54
-    chunks = [bytes(matrix[i:i+chunk_size]) for i in range(0, len(matrix), chunk_size)]
-    while len(chunks) < 14:
-        chunks.append(b"\x00" * chunk_size)
-    chunks = chunks[:14]
-
+    payload = build_matrix_payload(assignments)
+    chunks = [
+        payload[i:i + MATRIX_CHUNK_DATA]
+        for i in range(0, len(payload), MATRIX_CHUNK_DATA)
+    ]
     for chunk_num, chunk in enumerate(chunks, start=1):
-        data = bytes([MATRIX_READ_CMD, 0x02, subcmd, chunk_num, 0x0E, 0xA5]) + bytes(chunk)
-        write_raw(fd, REPORT_ID_CONFIG, data)
-        select.select([], [], [], 0.01)
+        write_raw(
+            fd, REPORT_ID_CONFIG,
+            build_matrix_chunk_packet(subcmd, chunk_num, chunk),
+        )
+        if read_reports_blocking(fd, timeout_ms=500) is None:
+            raise RuntimeError(
+                f"GK65 did not acknowledge matrix chunk {chunk_num}/{len(chunks)}"
+            )
 
 
 def read_macros(fd) -> list[dict[str, Any]]:
-    """Read macros from device.
+    """Read macros from the device.
 
-    Protocol: Report ID 0x01, command 0xAC (MACRO_READ), subcommand 0x00.
-    
-    Returns: List of macro dictionaries with "id", "name", and "steps" fields.
-    
-    Response format (based on documentation):
-    - Length byte
-    - Macro count
-    - Macro headers
-    
-    SAFETY: Requires GK65_ALLOW_HARDWARE_WRITE=1 environment variable.
+    Not supported: the OEM application has no macro read-back path and no
+    read command is confirmed for this firmware. Returning an empty list
+    would falsely look like "no macros", so this raises instead.
+    """
+    raise RuntimeError(
+        "Reading macros from the GK65 is not supported: no read-back command "
+        "is confirmed for this firmware. Macros are kept in local layouts."
+    )
+
+
+def allocate_macro(fd, macro_id: int = 0, size: int = 0) -> int:
+    """Allocate macro storage: ``A7 <id> <len_hi> <len_lo>``.
+
+    Packet layout confirmed from OemDrv.exe fcn.004381c0 (``len = size + 5``).
+    The device must acknowledge the request; silence is treated as failure.
+    The response status semantics are not fully confirmed.
+
+    SAFETY: requires ``GK65_ALLOW_HARDWARE_WRITE=1``.
     """
     if not _hardware_write_enabled():
         raise RuntimeError(
             "Hardware operations require GK65_ALLOW_HARDWARE_WRITE=1 environment variable."
         )
-
-    # Send MACRO_READ command: Report ID 0x01, command 0xAC, subcommand 0x00
-    payload = bytes([MACRO_READ_CMD, 0x00])
+    length = (int(size) + 5) & 0xFFFF
+    payload = bytes([
+        MACRO_ALLOCATE_CMD,
+        macro_id & 0xFF,
+        (length >> 8) & 0xFF,
+        length & 0xFF,
+    ])
     write_raw(fd, REPORT_ID_MACRO, payload)
-
-    # Wait for response (timeout 500ms)
-    import select
-    readable, writable, exceptional = select.select([], [], [], 0.5)
-    if not readable:
-        return []
-
-    try:
-        response = os.read(fd, 256)  # Read more bytes to capture full response
-        if not response:
-            return []
-        
-        # Parse response according to documentation
-        # Format: [length][macro_count][reserved][macro headers...]
-        data = bytearray(response)
-        macros = []
-        
-        if len(data) >= 3:
-            # Skip length byte (data[0]) and macro count (data[1]), reserved (data[2])
-            offset = 3
-            
-            while offset + 4 <= len(data):
-                # Each macro header appears to be at least 4 bytes
-                # We need to determine the exact structure from hardware testing
-                # For now, assume a simple format and return empty list
-                # Actual parsing will depend on observed response format
-                break
-        
-        return macros
-    except Exception:
-        return []
-
-
-def allocate_macro(fd) -> int:
-    """Allocate a new macro slot.
-
-    Protocol: Report ID 0x01, command 0xA7 (MACRO_ALLOCATE).
-    
-    Returns: Macro ID assigned by device (default is 0), or -1 on error.
-    
-    Note: Based on hardware testing, MACRO_ALLOCATE is a fire-and-forget command
-    that does not return an immediate response. The macro ID is assumed to be 0
-    (first available slot) unless otherwise determined by subsequent operations.
-    
-    SAFETY: Requires GK65_ALLOW_HARDWARE_WRITE=1 environment variable.
-    """
-    if not _hardware_write_enabled():
-        raise RuntimeError(
-            "Hardware operations require GK65_ALLOW_HARDWARE_WRITE=1 environment variable."
-        )
-
-    # Send MACRO_ALLOCATE command: Report ID 0x01, command 0xA7
-    payload = bytes([MACRO_ALLOCATE_CMD, 0x00])
-    write_raw(fd, REPORT_ID_MACRO, payload)
-
-    # Based on hardware testing, MACRO_ALLOCATE is fire-and-forget with no immediate response.
-    # The macro ID is assumed to be 0 (first available slot).
-    # If a different ID is needed, it may be determined by subsequent read_macros() call.
-    return 0
+    if read_reports_blocking(fd, timeout_ms=500) is None:
+        raise RuntimeError("GK65 did not acknowledge macro allocation")
+    return macro_id & 0xFF
 
 
 def save_macro(fd, macro_id: int) -> bool:
-    """Save a macro by ID.
+    """Commit macro storage with ``AA 00`` (OemDrv.exe fcn.00438260).
 
-    Protocol: Report ID 0x01, command 0xAA (MACRO_SAVE).
-    
-    Returns: True on success, False on error.
-    
-    SAFETY: Requires GK65_ALLOW_HARDWARE_WRITE=1 environment variable.
+    The OEM commit packet does not carry the macro id; the parameter is kept
+    for API compatibility. Returns True only when the device acknowledges the
+    request.
+
+    SAFETY: requires ``GK65_ALLOW_HARDWARE_WRITE=1``.
     """
     if not _hardware_write_enabled():
         raise RuntimeError(
             "Hardware operations require GK65_ALLOW_HARDWARE_WRITE=1 environment variable."
         )
-
-    # Send MACRO_SAVE command: Report ID 0x01, command 0xAA, macro_id
-    payload = bytes([MACRO_SAVE_CMD, macro_id & 0xFF])
-    write_raw(fd, REPORT_ID_MACRO, payload)
-
-    # Wait for response (timeout 500ms)
-    import select
-    readable, _, _ = select.select([fd], [], [], 0.5)
-    
-    try:
-        if not readable:
-            return True  # No error response means success
-        
-        response = os.read(fd, 64)
-        # Check for error responses - assuming 0xFF or similar indicates error
-        return response[0] != 0xFF if len(response) > 0 else True
-    except Exception:
-        return False
+    write_raw(fd, REPORT_ID_MACRO, bytes([MACRO_SAVE_CMD, 0x00]))
+    return read_reports_blocking(fd, timeout_ms=500) is not None
 
 
 def clear_macro(fd, macro_id: int) -> bool:
-    """Clear/delete a macro by ID.
+    """Clear a macro slot.
 
-    Protocol: Report ID 0x01, command 0xAB (MACRO_CLEAR).
-    
-    Returns: True on success, False on error.
-    
-    SAFETY: Requires GK65_ALLOW_HARDWARE_WRITE=1 environment variable.
+    Not supported: command ``0xAB`` is unverified for this firmware and does
+    not appear in the analysed OEM code paths. Refusing is safer than sending
+    an unknown command to the keyboard.
+    """
+    raise RuntimeError(
+        "Clearing macros on the GK65 is not supported: no verified clear "
+        "command exists for this firmware."
+    )
+
+
+def upload_macro(fd, macro_id: int, data: bytes) -> None:
+    """Upload raw macro bytes in chunks of at most 57 bytes.
+
+    Packet layout confirmed from OemDrv.exe fcn.00438030::
+
+        A8 <id> 00 <chunk 1..N> <total chunks> <chunk length> <data...>
+
+    The encoding of ``data`` (macro steps) is not understood yet; callers must
+    supply already-encoded bytes. Each chunk must be acknowledged.
+
+    SAFETY: requires ``GK65_ALLOW_HARDWARE_WRITE=1``.
     """
     if not _hardware_write_enabled():
         raise RuntimeError(
             "Hardware operations require GK65_ALLOW_HARDWARE_WRITE=1 environment variable."
         )
-
-    # Send MACRO_CLEAR command: Report ID 0x01, command 0xAB, macro_id
-    payload = bytes([MACRO_CLEAR_CMD, macro_id & 0xFF])
-    write_raw(fd, REPORT_ID_MACRO, payload)
-
-    # Wait for response (timeout 500ms)
-    import select
-    readable, _, _ = select.select([fd], [], [], 0.5)
-    
-    try:
-        if not readable:
-            return True  # No error response means success
-        
-        response = os.read(fd, 64)
-        # Check for error responses - assuming 0xFF or similar indicates error
-        return response[0] != 0xFF if len(response) > 0 else True
-    except Exception:
-        return False
+    data = bytes(data)
+    total = max(1, (len(data) + 56) // 57)
+    for n in range(total):
+        chunk = data[n * 57:(n + 1) * 57]
+        packet = bytes([
+            MACRO_UPLOAD_CMD, macro_id & 0xFF, 0x00, n + 1, total, len(chunk),
+        ]) + chunk
+        write_raw(fd, REPORT_ID_MACRO, packet)
+        if read_reports_blocking(fd, timeout_ms=500) is None:
+            raise RuntimeError(f"GK65 did not acknowledge macro chunk {n + 1}/{total}")
 
 
 def write_macros(fd, macros: list[dict[str, Any]]) -> None:
-    """Write macros to device.
+    """Encode and upload the application macro model to the device.
 
-    Protocol: Report ID 0x01, command 0xAE (MACRO_UPLOAD).
-    
-    Macro format expected: list of dicts with "id", "name", and "steps" fields.
-    Steps are lists of {"type": "key", "keycode": N} entries.
-    
-    This function uploads macro data to the device. The actual format needs
-    to be determined based on macro structure. For now, it sends each macro
-    individually using MACRO_UPLOAD_CMD.
-    
-    SAFETY: Requires GK65_ALLOW_HARDWARE_WRITE=1 environment variable.
+    Not implemented: the firmware's macro step encoding is unknown.
+    Use :func:`upload_macro` with raw bytes for supervised experiments.
     """
-    if not _hardware_write_enabled():
-        raise RuntimeError(
-            "Hardware operations require GK65_ALLOW_HARDWARE_WRITE=1 environment variable."
-        )
-
-    # Upload each macro individually
-    for macro in macros:
-        macro_id = macro.get("id", 0)
-        name = macro.get("name", "")
-        steps = macro.get("steps", [])
-        
-        # Build upload payload - format needs to be determined
-        # For now, send a basic upload command with macro ID
-        payload = bytes([MACRO_UPLOAD_CMD, macro_id & 0xFF])
-        write_raw(fd, REPORT_ID_MACRO, payload)
-
-        # Wait for device acknowledgment
-        import select
-        readable, _, _ = select.select([], [], 0.2)
+    raise NotImplementedError(
+        "Macro encoding for the GK65 is not implemented yet; "
+        "the OEM macro data format has not been decoded."
+    )
 
 
 def read_lighting(fd) -> dict[str, Any] | None:

@@ -1,5 +1,11 @@
 # Hardware Investigation (2026-12-07)
 
+> **Addendum (2026-12-08):** the permission problem described below was
+> resolved by the host configuration. `/dev/hidraw3` and `/dev/hidraw4` are now
+> `crw-rw---- nobody:nobody` and the local user is a member of group `nobody`,
+> so both nodes can be opened. A read-only open and a 1-second non-blocking
+> read were verified. The historical findings below are retained unchanged.
+
 ## Environment / device
 
 - Physical GK65 detected on this Linux host.

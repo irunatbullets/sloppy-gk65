@@ -47,13 +47,16 @@ rz-bin -i <dll_path> > imports.txt
 rz-bin -S "UsbHid" <dll_path> > strings.txt
 ```
 
-### Export Analysis
+### Exports
+The DLL exports exactly three functions:
+- `appUpdateFirmware`
+- `chipGoToBootFirmware`
+- `userSetCfgFilePath`
 
-Each DLL variant has unique exports. Common export patterns:
-- HID communication functions
-- Keyboard configuration handlers
-- Matrix query handlers
-- Macro management functions
+It is the firmware-update DLL. It does **not** export HID communication,
+matrix query or macro management functions - the main application
+(`OemDrv.exe`) performs HID I/O itself (imports `HID.DLL` and
+`KERNEL32.dll` `ReadFile`/`WriteFile`).
 
 ### Import Analysis
 
@@ -115,19 +118,19 @@ Function addresses vary between DLL variants but serve the same purpose:
 
 ### Key Observations
 
-1. **Report Framing**: The DLL uses specific framing for HID reports
-2. **Command Bytes**: Distinct command bytes for different operations
-3. **Report IDs**: Separate report IDs for config, macros, etc.
-4. **Buffer Sizes**: Fixed buffer sizes for keymap data
+1. The DLL handles firmware updates only (three exports, all
+   firmware/path related).
+2. The configuration protocol is implemented in `OemDrv.exe`, which drives
+   the HID device directly.
+3. The vendor config interface uses report ID `0x04` with 63-byte payloads
+   (confirmed from the HID report descriptor and disassembly).
 
 ## Analysis Files
 
-All raw analysis output is available in `/tmp/gk65-analysis/dll-analysis/`:
-
-- `exports.txt` - All exported functions
-- `imports.txt` - All imported functions
-- `strings.txt` - All extracted strings
-- `<variant>/*.txt` - Variant-specific analysis
+All raw analysis output is available in
+`docs/reverse-engineering/dll-analysis/`: `exports.txt` (all exported
+functions), `rizin-imports-*.txt`, `rizin-strings-*.txt` and the per-variant
+analysis files.
 
 ## Next Investigation Steps
 

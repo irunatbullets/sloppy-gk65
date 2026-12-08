@@ -48,3 +48,10 @@ Observed node permissions:
 - Provide read/write access to the GK65 vendor interface hidraw node (the one enumerated as `role=config`, currently `/dev/hidraw4`) inside this runtime, then rerun:
   - `PYTHONPATH=src python3 -m gk65 --backend hardware --list-devices`
   - a real passive/read smoke test (no config writes) before any write-path testing.
+
+## 2026-12-08 - Update on device permissions
+
+The 2026-12-07 finding that `/dev/hidraw3` and `/dev/hidraw4` were
+permission-denied no longer applies. Both nodes are now `crw-rw----
+nobody:nobody` and the local user is in group `nobody`; read-only access was
+verified. Reports were also opened read-only with no data while idle.

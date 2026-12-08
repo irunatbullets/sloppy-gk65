@@ -16,7 +16,7 @@ few), or **unknown**.
 
 | Item | Value | Confidence |
 | --- | --- | --- |
-| HID report ID | `0x04` | Confirmed (existing code + disassembly at `0x4371e0`) |
+| HID report ID | `0x04` on the vendor config interface | Confirmed (descriptor + disassembly at `0x4371e0`) |
 | Report size | 64 bytes | Confirmed |
 | Payload size | 63 bytes | Confirmed |
 | Vendor interface | `/dev/hidraw*` | Confirmed by existing transport code; exact node is system-dependent |
@@ -24,18 +24,23 @@ few), or **unknown**.
 | Chunked write helper | `0x437460`, maximum `0x3f` (63) data bytes | Confirmed |
 | Command retries | `0x437cd0`, up to 3 attempts waiting for a response | Confirmed |
 
-The native application never opens a device node. It only uses the mock
-backend. The framing helpers are used to encode payloads for tests and future
-opt-in hardware support.
+The hardware backend opens the vendor interface when explicitly selected
+(`GK65_BACKEND=hardware`). The default backend is the in-memory mock. Hardware
+keymap/macro/lighting **reads** are not confirmed and are refused by the code;
+hardware writes are gated behind `GK65_ALLOW_HARDWARE_WRITE=1`.
+
+The original Windows application is **write-only**: it has no code path that
+reads the keymap, macros or lighting back from the device. The only query it
+sends is `A0 02 00 01`, whose short response is not a keymap dump.
 
 ## Command summary
 
 | Command prefix | Meaning | Confidence |
 | --- | --- | --- |
-| `A0 02 00 01` | Matrix query, response is 3 bytes | Observed; untested on hardware |
-| `A0 02 03` | Reset matrix | Confirmed in disassembly; destructive |
-| `A0 02 04 <chunk>` | Write base key matrix | Confirmed in disassembly; destructive |
-| `A0 02 05 <chunk>` | Write Fn key matrix | Confirmed in disassembly; destructive |
+| `A0 02 00 01` | Matrix query; short status response, not a keymap dump | Observed on hardware (2026-12-07) |
+| `A0 02 03` | Reset matrix | Confirmed in disassembly; exact effect unconfirmed |
+| `A0 02 04 <chunk>` | Write base key matrix | Confirmed in disassembly (writes configuration) |
+| `A0 02 05 <chunk>` | Write Fn key matrix | Confirmed in disassembly (writes configuration) |
 | `A7 ...` | Allocate macro storage | Confirmed shape, argument meaning partly probable |
 | `A8 ...` | Upload macro data | Confirmed shape, byte layout partly probable |
 | `AA 00` | Save / commit (macro or settings context) | Observed; exact semantics unknown |
@@ -63,19 +68,23 @@ Relevant functions:
 Packet shape, per static inspection:
 
 ```
-A0 02 <04|05> <chunk 1..14> 0E A5 <up to 54 data bytes>
+A0 02 <04|05> <chunk 1..14> 0E A5 <54 data bytes> A5 00 00
 ```
 
 * 14 chunks.
 * 54 data bytes per chunk.
 * 14 × 54 = 756 bytes total.
-* 756 / 6 = 126 six-byte key records. The `[FN]` parser also accepts up to
-  126 records with stride `0x38` in its own structure, so 126 matrix slots is
-  **probable**.
-* The six data bytes are most likely the same `type, code, flags` function
-  record used by `Cfg.ini`, but the exact byte order inside the 756-byte
-  matrix payload is **unknown**; do not send it.
-* Write order of records versus matrix index is **unknown**.
+* 756 / 6 = 126 six-byte key records (the OEM parser validates
+  `matrix_index < 126`).
+* The trailing `A5` at byte offset 60 is part of the OEM packet and was
+  missing from the initial Python implementation.
+* Each chunk must be acknowledged by the device before the next is sent.
+* The six data bytes are the `type, code, flags` function record followed by
+  three zero bytes, stored at offset `matrix_index * 6`. Record order inside
+  the payload follows the matrix index, confirmed by the `Cfg.ini` indices
+  (21, 22, 23, ...) and the parser's `< 126` bound.
+* The effect of the final `A0 02 03` (`ResetMatrix`) is **unknown**; it is
+  not sent by the current implementation.
 
 ## Key function records
 
@@ -170,8 +179,8 @@ Observed command shapes:
 * `0x438440` — `AE 07`.
 
 The exact macro step encoding, id allocation rules and acknowledgement semantics
-remain **unknown**. The native app stores macros as JSON and only writes them to
-the mock backend.
+remain **unknown**. The native app stores macros as JSON; upload of macro data
+to the hardware is not implemented.
 
 ## LED / RGB
 
