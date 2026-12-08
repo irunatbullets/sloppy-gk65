@@ -85,11 +85,18 @@ The OEM binary contains two dialects for this command:
 * `CDevKB` (`0x437f50`): `A0 02 <04|05> <chunk> 0E A5 <data> A5 00 00`.
 * `CDevLWKB` (`0x43a0f0`): `A0 02 04 <chunk> 0E <layer> <data> A5 00 00`.
 
-This GK65 firmware follows the **`CDevLWKB`** dialect: the layer byte must be
-at offset 5. Packets in the `CDevKB` form are acknowledged for the base layer
-but the Fn layer is silently ignored, which is why Fn writes appeared
-unsupported for so long. After the layer byte moved to offset 5, both layers
-acknowledged all 14 chunks.
+This GK65 firmware needs the layer byte at offset 5, but not as a plain layer
+number:
+
+* Base layer: `A5` at offset 5 (the `CDevKB` form) -- verified working.
+* Fn layer: `02` at offset 5 (the `CDevLWKB` form) -- the only form that is
+  acknowledged.
+* Sending `01` at offset 5 (the `CDevLWKB` value for base) made the unit stop
+  responding to key presses and re-enumerate; the factory base matrix had to
+  be rewritten afterwards. It must not be sent.
+
+So byte 5 is not simply "1 = base, 2 = Fn" on this firmware. `02` selects the
+Fn matrix, `A5` is the normal base marker, and `01` is unsafe/unknown.
 * The six data bytes are ``<matrix index> <type> <code> <flags> 00 00`` at
   offset ``matrix_index * 6``. The OEM matrix builders (`0x43bac0` base,
   `0x43bb80` Fn) write the index to byte 0 and the 32-bit function value to
