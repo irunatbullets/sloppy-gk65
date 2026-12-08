@@ -364,11 +364,15 @@ class JsonLayoutStore(JsonProfileStore):
         migrating = False
         if not path.exists():
             # Migration from the old data directory (~/.local/share/gk65).
-            for candidate in (legacy_layouts_path(), legacy_profile_path()):
-                if candidate.exists():
-                    path = candidate
-                    migrating = True
-                    break
+            # The marker stops old data being re-imported after the user
+            # deliberately deletes the config directory.
+            marker = _legacy_data_home() / ".migrated-to-config"
+            if not marker.exists():
+                for candidate in (legacy_layouts_path(), legacy_profile_path()):
+                    if candidate.exists():
+                        path = candidate
+                        migrating = True
+                        break
         if not path.exists():
             return None
         try:
@@ -411,6 +415,16 @@ class JsonLayoutStore(JsonProfileStore):
             ))
         if migrating:
             self.save_collection(collection)
+            try:
+                marker = _legacy_data_home() / ".migrated-to-config"
+                marker.parent.mkdir(parents=True, exist_ok=True)
+                marker.write_text(
+                    "Migrated to $XDG_CONFIG_HOME/gk65. "
+                    "Delete this file to allow re-import.\n",
+                    encoding="utf-8",
+                )
+            except OSError:
+                pass
         return collection
 
     def save_collection(self, collection: LayoutCollection) -> None:

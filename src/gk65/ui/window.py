@@ -79,6 +79,8 @@ class MainWindow(Adw.ApplicationWindow):
         if not self._controller.connected:
             self._controller.connect()
         self._refresh_all()
+        self._setup_hotplug_monitor()
+        self.connect("destroy", self._on_window_destroy)
 
     # ------------------------------------------------------------------
     # Construction
@@ -125,10 +127,88 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _build_banner(self) -> None:
         self._banner = Adw.Banner(title="Please plug in your keyboard")
-        self._banner.connect(
-            "button-clicked", lambda *_args: self._on_new_layout(None)
-        )
+        self._banner.connect("button-clicked", self._on_banner_button)
         self._toolbar.add_top_bar(self._banner)
+
+    def _on_banner_button(self, *_args) -> None:
+        if not self._keyboard_ready():
+            self._reconnect_device()
+        else:
+            self._on_new_layout(None)
+
+    def _keyboard_ready(self) -> bool:
+        explicit_mock = os.environ.get("GK65_BACKEND", "").strip().lower() == "mock"
+        return self._controller.connected and (
+            not self._controller.is_mock or explicit_mock
+        )
+
+    def _reconnect_device(self) -> None:
+        """Close and reopen the device, e.g. after the keyboard was plugged in."""
+        if self._controller.connected:
+            self._controller.disconnect()
+        try:
+            connected = self._controller.connect()
+        except Exception:
+            connected = False
+        self._toast(
+            "Keyboard connected" if connected else "Keyboard not found - is it plugged in?",
+            "info" if connected else "error",
+        )
+        self._refresh_all()
+
+    def _setup_hotplug_monitor(self) -> None:
+        """Watch /sys/class/hidraw so plugging the keyboard updates the UI."""
+        self._hidraw_monitor = None
+        if (
+            self._controller.is_mock
+            and os.environ.get("GK65_BACKEND", "").strip().lower() == "mock"
+        ):
+            return
+        try:
+            directory = Gio.File.new_for_path("/sys/class/hidraw")
+            monitor = directory.monitor_directory(
+                Gio.FileMonitorFlags.NONE, None
+            )
+        except Exception:
+            return
+        monitor.connect("changed", self._on_hidraw_changed)
+        self._hidraw_monitor = monitor
+
+    def _on_hidraw_changed(self, _monitor, _file, _other, event_type) -> None:
+        if event_type in (
+            Gio.FileMonitorEvent.CREATED,
+            Gio.FileMonitorEvent.DELETED,
+            Gio.FileMonitorEvent.MOVED_IN,
+            Gio.FileMonitorEvent.MOVED_OUT,
+        ):
+            self._sync_device_presence()
+
+    def _sync_device_presence(self) -> None:
+        if self._hidraw_monitor is None:
+            return
+        from ..transport import enumerate_devices
+
+        try:
+            present = bool(enumerate_devices())
+        except Exception:
+            present = False
+        if present and not self._controller.connected:
+            self._controller.connect()
+        elif present and self._controller.connected:
+            pass
+        elif not present and self._controller.connected:
+            if not self._controller.is_mock:
+                self._controller.disconnect()
+        self._refresh_all()
+
+    def _on_window_destroy(self, _widget) -> None:
+        if getattr(self, "_hidraw_monitor", None) is not None:
+            self._hidraw_monitor.cancel()
+            self._hidraw_monitor = None
+        try:
+            self._unsubscribe()
+        except Exception:
+            pass
 
     def _build_profile_controls(self) -> Gtk.Widget:
         bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
@@ -615,17 +695,15 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _refresh_availability(self) -> None:
         """Enable the workbench only with a keyboard and an editable profile."""
-        explicit_mock = os.environ.get("GK65_BACKEND", "").strip().lower() == "mock"
-        keyboard_ready = self._controller.connected and (
-            not self._controller.is_mock or explicit_mock
-        )
+        keyboard_ready = self._keyboard_ready()
         locked = self._controller.active_layout_locked
         self._editable = keyboard_ready and not locked
         self._view_stack.set_sensitive(self._editable)
-        self._apply_button.set_sensitive(self._editable)
+        # The read-only Default profile can still be (re)applied to the keyboard.
+        self._apply_button.set_sensitive(keyboard_ready)
         if not keyboard_ready:
             self._banner.set_title("Please plug in your keyboard")
-            self._banner.set_button_label(None)
+            self._banner.set_button_label("Reconnect")
             self._banner.set_revealed(True)
         elif locked:
             self._banner.set_title(

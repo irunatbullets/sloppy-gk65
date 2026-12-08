@@ -47,6 +47,28 @@ def test_old_data_directory_is_migrated_to_config(tmp_path, monkeypatch):
     assert (config / "gk65" / "layouts.json").exists()
 
 
+def test_legacy_data_is_not_reimported_after_config_reset(tmp_path, monkeypatch):
+    import shutil
+
+    config = tmp_path / "config"
+    data = tmp_path / "data"
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(config))
+    monkeypatch.setenv("XDG_DATA_HOME", str(data))
+    monkeypatch.delenv("GK65_LAYOUTS_PATH", raising=False)
+    old = data / "gk65" / "layouts.json"
+    old.parent.mkdir(parents=True)
+    old.write_text(json.dumps({
+        "version": 2,
+        "active_index": 0,
+        "layouts": [{"name": "Old Profile", "overrides": {}, "macros": []}],
+    }))
+
+    assert JsonLayoutStore().load_collection() is not None
+    shutil.rmtree(config)
+    # After a deliberate reset the old data directory must not be imported again.
+    assert JsonLayoutStore().load_collection() is None
+
+
 def test_profile_round_trip(tmp_path):
     path = tmp_path / "nested" / "profile.json"
     store = JsonProfileStore(path)

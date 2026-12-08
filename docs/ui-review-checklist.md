@@ -26,17 +26,20 @@ matched against libadwaita at import level only in the development environment
       customize the keyboard." with a **New Profile** button.
 - [ ] The work area (keys, macros, lighting editor) is disabled while Default
       is active; the keyboard board is not clickable.
+- [ ] Send Layout to Keyboard is still enabled on Default (it can be written
+      to the keyboard, it just cannot be edited).
 - [ ] Creating a profile (banner button or `+`) unlocks the work area and makes
       the new profile active.
 - [ ] Restarting the app reopens the last active profile.
 
 ## Keyboard unavailable
 
-- [ ] Unplug the keyboard and start the app: a banner says "Please plug in your
-      keyboard" and the work area plus Send are disabled.
-- [ ] Plug it in and restart: with the keyboard detected the banner goes away
-      (backend is chosen automatically). With `GK65_BACKEND=mock` the
-      simulated device keeps the app usable.
+- [ ] Unplug the keyboard while the app is open: the banner appears with a
+      **Reconnect** button and the work area plus Send are disabled.
+- [ ] Plug it back in: the app reconnects automatically (or the Reconnect
+      button does it) and the banner goes away.
+- [ ] Start the app with the keyboard unplugged: same banner, no crash.
+- [ ] With `GK65_BACKEND=mock` the simulated device keeps the app usable.
 
 ## Keys page
 

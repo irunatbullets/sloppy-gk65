@@ -54,15 +54,12 @@ class Gk65Application(Adw.Application):
             import os
             backend_name = os.environ.get("GK65_BACKEND", "").strip().lower()
             if not backend_name:
-                # Prefer the real keyboard when it is present. Without one the
-                # window shows a "please plug in your keyboard" state; set
-                # GK65_BACKEND=mock to work with the simulated device instead.
-                from ..transport import enumerate_devices
-
-                try:
-                    backend_name = "hardware" if enumerate_devices() else "mock"
-                except Exception:
-                    backend_name = "mock"
+                # Prefer the real keyboard. With none attached the hardware
+                # backend simply fails to connect and the window shows a
+                # "please plug in your keyboard" state with a reconnect
+                # button. Set GK65_BACKEND=mock to work with the simulated
+                # device instead.
+                backend_name = "hardware"
             if backend_name == "hardware":
                 from ..backend import HardwareKeyboardBackend
                 device_path = os.environ.get("GK65_DEVICE_PATH")

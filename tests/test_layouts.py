@@ -105,6 +105,9 @@ def test_read_only_default_profile_guards_edits():
     assert app.create_macro() is None
     assert not app.rename_active_layout("Nope")
     assert not app.delete_active_layout()
+    # The read-only profile can still be applied to the keyboard.
+    assert app.apply()
+    assert app.active_layout_locked
     # Creating a profile unlocks editing.
     assert app.create_layout("Mine")
     assert not app.active_layout_locked

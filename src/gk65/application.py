@@ -189,6 +189,7 @@ class AppController:
             fn_overrides=self.keymap.fn_to_dict(),
             lighting=self.lighting.to_dict(),
             name=(name if name is not None else slot.name),
+            locked=slot.locked,
         )
 
     def _apply_slot_to_editor(self, slot: LayoutSlot) -> None:
@@ -968,8 +969,8 @@ class AppController:
         verified by the device's chunk acknowledgements alone (the firmware
         has no configuration read-back).
         """
-        if not self._require_editable():
-            return False
+        # The read-only Default profile can still be (re)applied to the
+        # keyboard; only editing it is refused.
         if not self.connected and not self.connect():
             return False
         if not getattr(self.backend.info, "is_mock", True):
