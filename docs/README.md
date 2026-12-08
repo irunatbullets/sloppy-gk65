@@ -13,6 +13,7 @@ Index of project documentation.
 ## Development
 
 - [toolchain.md](development/toolchain.md) - environment and toolchain assessment
+- [build-and-run.md](development/build-and-run.md) - how to run, test and build the AppImage
 
 ## Reverse engineering
 

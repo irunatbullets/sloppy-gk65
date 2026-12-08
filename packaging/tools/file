@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Minimal replacement for file(1), used only when the host has no `file`.
+
+appimagetool uses `file` to identify the architecture of ELF files.
+"""
+
+import sys
+
+
+def describe(path: str) -> str:
+    try:
+        with open(path, "rb") as handle:
+            data = handle.read(20)
+    except OSError as exc:
+        return f"cannot open `{path}' ({exc.strerror})"
+    if data[:4] == b"\x7fELF":
+        bits = 64 if data[4] == 2 else 32
+        endian = "LSB" if data[5] == 1 else "MSB"
+        order = "little" if data[5] == 1 else "big"
+        machine = int.from_bytes(data[18:20], order)
+        name = {
+            3: "Intel 80386",
+            40: "ARM",
+            62: "x86-64",
+            183: "ARM aarch64",
+            243: "RISC-V",
+        }.get(machine, f"machine {machine}")
+        return f"ELF {bits}-bit {endian} executable, {name}"
+    if data[:2] == b"#!":
+        return "a /bin/sh script, ASCII text executable"
+    if data[:8] == b"!<arch>\n":
+        return "current ar archive"
+    return "data"
+
+
+def main() -> int:
+    for path in (arg for arg in sys.argv[1:] if not arg.startswith("-")):
+        print(f"{path}: {describe(path)}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

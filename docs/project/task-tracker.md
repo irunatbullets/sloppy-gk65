@@ -13,7 +13,9 @@ Statuses: `TODO` · `IN PROGRESS` · `BLOCKED` · `VERIFICATION REQUIRED` · `CO
 | T7 | GTK4 application | IN PROGRESS | App runs from source tree; UI reflects real backend state | `src/gk65/ui/` |
 | T8 | Hardware backend integration | IN PROGRESS | Connect/read/write through `HardwareKeyboardBackend` verified | `src/gk65/backend.py` |
 | T9 | Test suite | COMPLETE | `pytest` green; 133 passed, 6 hardware tests skipped | run 2026-12-08 |
-| T10 | AppImage packaging | TODO | AppImage builds, launches and talks to hardware | none yet |
+| T10 | AppImage packaging | VERIFICATION REQUIRED | AppImage builds, launches and talks to hardware | CLI verified; GUI launch needs a real display |
+| T11 | Macro screen: remove extra minimize/maximize/close buttons | TODO | Macro page shows no window-control buttons | user report 2026-12-08 |
+| T12 | Make current keyboard configuration obvious in the UI | TODO | After "read", every key clearly shows its assigned function | user report 2026-12-08 |
 
 ## Notes
 
