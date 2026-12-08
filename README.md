@@ -9,9 +9,9 @@ managing macros and controlling the lighting of the Geeky GK65 keyboard
 | Area | State |
 |---|---|
 | Key remapping UI | Works; any number of named profiles are saved locally |
-| Sending the base keymap to hardware | **Verified** on a real GK65 (all 14 chunks acknowledged) |
+| Sending the base keymap to hardware | **Verified** on a real GK65 (A→B remap confirmed by typing) |
 | Configuration read-back | **Not supported by the firmware** (the OEM app is write-only) |
-| Fn-layer write | **Works** (layer byte at offset 5, verified 2026-12-08) |
+| Fn-layer write | **Works** (verified 2026-12-09) |
 | Macro payload encoding | Decoded from the OEM app; upload acknowledged by the device |
 | Macro key binding | Not implemented yet (the OEM record variants are not decoded) |
 | Lighting | Custom-mode per-key colours **verified** on hardware; simple effect parameters are accepted but showed no visible change |

@@ -82,30 +82,13 @@ def test_apply_sends_keymap_layers_to_real_hardware_when_enabled(monkeypatch):
     assert "read-back" in app.status
 
 
-def test_fn_layer_is_not_sent_by_default(monkeypatch):
+def test_fn_layer_is_sent_when_modified(monkeypatch):
     monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
-    monkeypatch.delenv("GK65_EXPERIMENTAL_FN_WRITE", raising=False)
     backend = FakeHardwareBackend()
     app = AppController(
         layout=gk65_layout(), backend=backend, store=MemoryLayoutStore()
     )
     assert app.assign_key(56, 0x42, layer="fn")  # Fn+End -> B
-    assert app.apply()
-    assert backend.writes == [
-        ("lighting",),
-        ("keymap", "base", 68),
-    ]
-    assert "experimental" in app.status
-
-
-def test_fn_layer_is_sent_with_experimental_opt_in(monkeypatch):
-    monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
-    monkeypatch.setenv("GK65_EXPERIMENTAL_FN_WRITE", "1")
-    backend = FakeHardwareBackend()
-    app = AppController(
-        layout=gk65_layout(), backend=backend, store=MemoryLayoutStore()
-    )
-    assert app.assign_key(56, 0x42, layer="fn")
     assert app.apply()
     assert backend.writes == [
         ("lighting",),

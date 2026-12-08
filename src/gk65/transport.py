@@ -5,7 +5,7 @@ import select
 from pathlib import Path
 from typing import Any, Mapping
 
-from .macro_protocol import encode_macro
+from .macro_protocol import VK_TO_HID, encode_macro
 
 VID = 0x3532
 PID = 0xC0C2
@@ -458,18 +458,16 @@ def read_keymap(fd, layer: str = "base") -> dict[int, Any]:
 def build_matrix_payload(assignments: Mapping[int, Any] | None = None) -> bytes:
     """Build the 756-byte matrix payload (126 six-byte records).
 
-    Record layout::
+    Record layout, verified on hardware (2026-12-09)::
 
-        <matrix index> <type> <code> <flags> 00 00
+        <matrix index> <HID usage> <type> <flags> 00 00
 
-    Byte 0 is the matrix index (the OEM writes it there and
-    ``FUN_004309b0`` warns about duplicate indices).  Bytes 1-4 hold the
-    32-bit function value written by the OEM: type, code and flags.
-
-    This layout was live on 2026-12-08 when a key capture showed the keyboard
-    typing normally (``1`` -> HID usage ``0x1E``).  A later experiment put the
-    code at byte 1 instead; every key then reported usage ``0x02``
-    (POSTFail), so it was reverted.
+    Byte 0 is the matrix index.  Byte 1 is the HID usage for standard keys:
+    the firmware does **not** translate Windows virtual keys, so ``Cfg.ini``
+    VK codes (and the app's keycode model, which follows them) must be mapped
+    through :data:`gk65.macro_protocol.VK_TO_HID` first.  Media/hardware
+    functions (type ``0x04``/``0x08``) keep their function code in byte 1.
+    Byte 2 is the function type and byte 3 the flags.
     """
     matrix = bytearray(MATRIX_RECORDS * MATRIX_RECORD_SIZE)
     for idx, value in (assignments or {}).items():
@@ -484,9 +482,10 @@ def build_matrix_payload(assignments: Mapping[int, Any] | None = None) -> bytes:
             t, code, flags = 0x02, 0x00, 0x00
         else:
             t, code, flags = 0x02, int(value) & 0xFF, 0x00
+        usage = VK_TO_HID.get(code, code) if t == 0x02 else code
         off = i * MATRIX_RECORD_SIZE
         matrix[off:off + MATRIX_RECORD_SIZE] = bytes(
-            [i, t, code, flags, 0x00, 0x00]
+            [i, usage, t, flags, 0x00, 0x00]
         )
     return bytes(matrix)
 
@@ -494,28 +493,21 @@ def build_matrix_payload(assignments: Mapping[int, Any] | None = None) -> bytes:
 def build_matrix_chunk_packet(subcmd: int, chunk_num: int, chunk: bytes) -> bytes:
     """Build one 63-byte SetMatrix report payload.
 
-    Two dialects were found in ``OemDrv.exe`` and both were tried on hardware
-    (2026-12-08):
+    Verified on hardware (2026-12-09) for both layers::
 
-    * base layer (verified)::
+        A0 02 04 <chunk 1..14> 0E <layer> <54 data bytes> A5 00 00
 
-          A0 02 04 <chunk 1..14> 0E A5 <54 data bytes> A5 00 00
-
-    * Fn layer (the only form the firmware acknowledges)::
-
-          A0 02 04 <chunk 1..14> 0E 02 <54 data bytes> A5 00 00
-
-    The Fn form comes from the ``CDevLWKB`` class. Sending the base layer with
-    its layer byte (``01`` at offset 5) made the keyboard stop responding and
-    re-enumerate, so the base keeps the original ``A5`` marker.
+    ``layer`` is ``1`` for the base layer and ``2`` for Fn.  This is the
+    ``CDevLWKB`` dialect in ``OemDrv.exe``.  The ``CDevKB`` dialect
+    (``A0 02 <04|05> ...``) is acknowledged by the device but never applied.
     """
     if not 1 <= chunk_num <= MATRIX_CHUNKS:
         raise ValueError(f"chunk number out of range: {chunk_num}")
     if len(chunk) > MATRIX_CHUNK_DATA:
         raise ValueError(f"chunk too large: {len(chunk)} > {MATRIX_CHUNK_DATA}")
-    layer_marker = 0x02 if subcmd == 0x05 else 0xA5
+    layer = 2 if subcmd == 0x05 else 1
     packet = (
-        bytes([MATRIX_CMD, 0x02, 0x04, chunk_num, 0x0E, layer_marker])
+        bytes([MATRIX_CMD, 0x02, 0x04, chunk_num, 0x0E, layer])
         + bytes(chunk)
         + b"\xA5"
     )

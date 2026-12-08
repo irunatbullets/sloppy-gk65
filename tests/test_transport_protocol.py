@@ -21,8 +21,9 @@ def test_matrix_payload_record_at_matrix_index_times_six():
         21: 0x1B,
         22: {"type": 0x04, "code": 0x22, "flags": 0x00},
     })
-    assert payload[21 * 6:21 * 6 + 6] == bytes([21, 0x02, 0x1B, 0x00, 0, 0])
-    assert payload[22 * 6:22 * 6 + 6] == bytes([22, 0x04, 0x22, 0x00, 0, 0])
+    # VK Esc (0x1B) is converted to HID usage 0x29; media codes are kept as-is.
+    assert payload[21 * 6:21 * 6 + 6] == bytes([21, 0x29, 0x02, 0x00, 0, 0])
+    assert payload[22 * 6:22 * 6 + 6] == bytes([22, 0x22, 0x04, 0x00, 0, 0])
     # untouched slots stay zero
     assert payload[0:6] == bytes(6)
 
@@ -36,7 +37,7 @@ def test_matrix_chunk_packet_layout():
     chunk = bytes(range(54))
     packet = transport.build_matrix_chunk_packet(0x04, 1, chunk)
     assert len(packet) == 63
-    assert packet[:6] == bytes([0xA0, 0x02, 0x04, 0x01, 0x0E, 0xA5])
+    assert packet[:6] == bytes([0xA0, 0x02, 0x04, 0x01, 0x0E, 0x01])
     assert packet[6:60] == chunk
     assert packet[60] == 0xA5
     assert packet[61:] == b"\x00\x00"
@@ -45,7 +46,7 @@ def test_matrix_chunk_packet_layout():
 def test_matrix_chunk_packet_fn_layer():
     packet = transport.build_matrix_chunk_packet(0x05, 14, bytes(54))
     assert packet[2] == 0x04  # command family stays 04
-    assert packet[5] == 0x02  # Fn layer marker
+    assert packet[5] == 0x02  # Fn layer
     assert packet[3] == 14
 
 
@@ -94,7 +95,7 @@ def test_write_keymap_sends_fourteen_acked_chunks(monkeypatch):
         assert rid == transport.REPORT_ID_CONFIG
         assert packet[:4] == bytes([0xA0, 0x02, 0x04, chunk_number])
         assert packet[4] == 0x0E
-        assert packet[5] == 0xA5  # base marker
+        assert packet[5] == 0x01  # base layer
         assert packet[60] == 0xA5
         assert packet[61:] == b"\x00\x00"
     reassembled = b"".join(packet[6:60] for _, packet in sent)

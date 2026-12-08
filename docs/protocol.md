@@ -55,99 +55,67 @@ corroborates the two matrix write paths.
 
 ## Key matrix write
 
-Relevant functions:
+Two matrix implementations exist in the OEM binary:
 
-* `0x437e70` — matrix query.
-* `0x437ef0` — matrix reset (`A0 02 03`).
-* `0x437f50` — matrix write helper. Argument 1 selects sub-command `0x04`
-  (base) or `0x05` (Fn).
-* `0x439066` — calls the helper for the base layer.
-* `0x4390d3` — calls the helper for the Fn layer, only when the global at
-  `0x5e6ea0` is non-zero.
+* `CDevKB` (`0x437f50`): `A0 02 <04|05> <chunk> 0E A5 <data> A5 00 00`.
+* `CDevLWKB` (`0x43a0f0`): `A0 02 04 <chunk> 0E <layer> <data> A5 00 00`.
 
-Packet shape, **verified on hardware for both layers (2026-12-08)**:
+The GK65 firmware only **applies** writes in the `CDevLWKB` form. The
+`CDevKB` form is acknowledged and echoed but changes nothing (proven on
+hardware: a write setting A to B was accepted, yet A still typed `a`).
+
+Packet shape, verified on hardware for both layers (2026-12-09):
 
 ```
 A0 02 04 <chunk 1..14> 0E <layer> <54 data bytes> A5 00 00
 ```
 
 * `<layer>` is `1` for the base layer and `2` for the Fn layer.
-* 14 chunks.
-* 54 data bytes per chunk.
-* 14 × 54 = 756 bytes total.
-* 756 / 6 = 126 six-byte key records (the OEM parser validates
-  `matrix_index < 126`).
-* The trailing `A5` at byte offset 60 is part of the OEM packet.
+* 14 chunks of 54 data bytes = 756 bytes = 126 six-byte records.
+* The trailing `A5` at byte offset 60 is part of the packet.
 * Each chunk must be acknowledged by the device before the next is sent.
 
-The OEM binary contains two dialects for this command:
-
-* `CDevKB` (`0x437f50`): `A0 02 <04|05> <chunk> 0E A5 <data> A5 00 00`.
-* `CDevLWKB` (`0x43a0f0`): `A0 02 04 <chunk> 0E <layer> <data> A5 00 00`.
-
-This GK65 firmware needs the layer byte at offset 5, but not as a plain layer
-number:
-
-* Base layer: `A5` at offset 5 (the `CDevKB` form) -- verified working.
-* Fn layer: `02` at offset 5 (the `CDevLWKB` form) -- the only form that is
-  acknowledged.
-* Sending `01` at offset 5 (the `CDevLWKB` value for base) made the unit stop
-  responding to key presses and re-enumerate; the factory base matrix had to
-  be rewritten afterwards. It must not be sent.
-
-So byte 5 is not simply "1 = base, 2 = Fn" on this firmware. `02` selects the
-Fn matrix, `A5` is the normal base marker, and `01` is unsafe/unknown.
-* The six data bytes are ``<matrix index> <type> <code> <flags> 00 00`` at
-  offset ``matrix_index * 6``. The OEM matrix builders (`0x43bac0` base,
-  `0x43bb80` Fn) write the index to byte 0 and the 32-bit function value to
-  bytes 1-4; `FUN_004309b0` compares byte 0 across key entries and warns
-  "Key%d and Key%d has the same matrix index", which confirms byte 0 is the
-  index. Macro key records use function type `0xF0`-`0xF3` with the macro id
-  as the code byte.
-* The effect of the final `A0 02 03` (`ResetMatrix`) is **unknown**; it is
-  not sent by the current implementation.
-
-### Verified on hardware (2026-12-08)
-
-The base-layer sequence was sent to a real GK65 (`3532:c0c2`, vendor interface
-`/dev/hidraw4`) with the factory matrix rebuilt from `Cfg.ini` (byte-identical
-756-byte payload). All 14 chunks were acknowledged. Each acknowledgement echoes
-the request:
-
-> **Correction (2026-12-08, later session):** that payload used the record
-> layout `type, code, flags, 0, 0, 0`. Ghidra shows the OEM writes
-> `<index> <type> <code> <flags> 0 0` instead. The chunks were acknowledged at
-> the command level, but the records written were probably wrong; the factory
-> layout should be re-applied with the corrected builder.
+Each six-byte record is:
 
 ```
-04 a0 02 04 <chunk> 0e <layer> <54 data bytes> a5 00 00
+<matrix index> <HID usage> <type> <flags> 00 00
 ```
 
-The Fn matrix write is **acknowledged** when the marker at offset 5 is `02`
-(all 14 Fn chunks), but its effect is **unconfirmed**: a test write setting
-Fn+1 to `VK_A` produced no visible change, and the keyboard later had to be
-recovered. The app therefore sends the Fn layer only when
-`GK65_EXPERIMENTAL_FN_WRITE=1` is set.
+* Byte 0 is the matrix index (confirmed by the working A to B write and by
+  the duplicate-index warning in `FUN_004309b0`).
+* Byte 1 is the HID usage for standard keys. The firmware does **not**
+  translate Windows virtual keys, so the VK codes used by `Cfg.ini` and the
+  native app must be converted first (for example VK `0x1B` Esc becomes HID
+  `0x29`, VK `0x41` A becomes HID `0x04`).
+* Byte 2 is the function type (`0x02` standard, `0x04` media, `0x08`
+  hardware). Media and hardware functions keep their function code in byte 1.
+* Byte 3 is the flags byte.
 
-Attempting the base layer with `01` at offset 5 made the unit stop responding
-and re-enumerate. It was recovered with `A0 02 03` followed by rewriting both
-layers with the proven layout and factory data (the user confirmed the
-keyboard works again).
+### Verified on hardware (2026-12-09)
 
-`A0 02 03` is acknowledged by the device; its effect is still unknown.
+* Base write with A set to B: pressing A typed `b`. The factory layout was
+  restored afterwards.
+* Fn write with code-first records: Fn+1 produced HID usage `0x41`, exactly
+  the raw byte written. This proves the Fn table is written and that byte 1
+  is the key/usage value, not a translated virtual key.
+* An earlier write with invalid records (function type in the usage byte)
+  made the keyboard unresponsive and it re-enumerated. A power cycle
+  recovered it with its stored configuration intact; the crash is attributed
+  to the invalid records, not to the layer marker.
+
+`A0 02 03` (`ResetMatrix`) is acknowledged by the device; its effect is still
+unknown.
 
 Ghidra decompilation of `CDevKB::ApplySetting` (`0x438920`) shows the OEM
-order: base matrix write, `Sleep(50)`, Fn matrix write only when the
-`HasFN` global (`0x5e6ea0`) is non-zero, `Sleep(50)`, and `ResetMatrix`
-(`A0 02 03`) only at the very end and only when a separate flag (`0x100`) is
-requested. The Fn payload is built in a second 756-byte buffer, independent of
-the base payload.
+order: base matrix write, `Sleep(50)`, Fn matrix write only when the `HasFN`
+global (`0x5e6ea0`) is non-zero, `Sleep(50)`, and `ResetMatrix` (`A0 02 03`)
+only at the very end and only when a separate flag (`0x100`) is requested.
+The Fn payload is built in a second 756-byte buffer, independent of the base
+payload.
 
-Static analysis of `0x430e50` shows that for keys without an `[FN]` entry the
-OEM copies the base record before writing the Fn matrix, so inheritance is the
-OEM behaviour. That payload could not be verified on hardware because the
-device rejects the write. No read-back exists to check the result.
+For keys without an `[FN]` entry the OEM inherits the base record
+(`0x430e50`), so the native app writes the effective Fn function for every
+physical key.
 
 ## Key function records
 
@@ -209,24 +177,25 @@ Examples:
 into `0x5e6ea0`; `0x43185d` reads `NotToSetFN` into `0x5e6ea4`. The write path
 only sends `A0 02 05` when `HasFN != 0`.
 
-### Probably user-editable
+### User-editable (confirmed on hardware, 2026-12-09)
 
 The original UI contains strings such as `CKeyFunPickDlg m_bEnableFN=%d`,
 `Invaild Fn key, Key[%d]: dwFunID=%x, stCombo=%x`, and text resources for a
-single key (`Enkel knapp`), `FN`, and function selection. Together with the
-per-key `[FN]` configuration and the Fn matrix write path, this makes
-user-editable Fn assignments **probable (strong)**, but the exact click-by-click
-workflow was not reconstructed.
+single key (`Enkel knapp`), `FN`, and function selection. The Fn matrix can be
+written from Linux with the `CDevLWKB` packet form (see "Key matrix write"),
+and a test write was observed in the keyboard's HID output.
 
 ### Unknown
 
 * Whether a combination such as Fn+key can be assigned independently from the
   Fn layer function itself (the data model suggests one function per physical
   key on the Fn layer, not a second combo table).
-* Whether the firmware or the host handles Fn at runtime.
 * The exact UI rules for disallowing certain Fn assignments (`NotToSetFN`).
 * The meaning of the 95-entry special-case table at `0x4310ec` used for some
   `type == 0x02` Fn records.
+
+The Fn layer is resolved inside the keyboard firmware: a host capture shows
+Fn+1 producing a plain F1 usage, so host software never sees the Fn key.
 
 ## Macros
 
