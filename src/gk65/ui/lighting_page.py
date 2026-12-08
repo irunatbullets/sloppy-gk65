@@ -36,6 +36,7 @@ class LightingPage(Gtk.Box):
         self._on_toast = on_toast
         self._refreshing = False
         self._preset_buttons: dict[int, Gtk.ToggleButton] = {}
+        self._selected_index: int | None = None
 
         scrolled = Gtk.ScrolledWindow()
         scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
@@ -67,7 +68,7 @@ class LightingPage(Gtk.Box):
         preview_frame.add_css_class("card")
         preview_frame.add_css_class("keyboard-frame")
         self._preview = KeyboardBoard(
-            controller, None, preview="lighting"
+            controller, self._on_key_selected, preview="lighting"
         )
         preview_frame.set_child(self._preview)
         box.append(preview_frame)
@@ -79,6 +80,7 @@ class LightingPage(Gtk.Box):
 
         box.append(self._build_presets())
         box.append(self._build_controls())
+        box.append(self._build_per_key_editor())
 
         reset_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         reset_button = Gtk.Button(label="Restore Stock Lighting")
@@ -195,6 +197,47 @@ class LightingPage(Gtk.Box):
 
         return group
 
+    def _build_per_key_editor(self) -> Gtk.Widget:
+        group = Adw.PreferencesGroup()
+        group.set_title("Per-key colours")
+        group.set_description(
+            "Click a key on the board, then choose its colour. These are sent "
+            "as the Custom lighting effect; the keyboard must be in Custom "
+            "mode to show them."
+        )
+
+        self._selected_row = Adw.ActionRow(
+            title="Selected key",
+            subtitle="No key selected",
+        )
+        self._key_color_button = Gtk.ColorDialogButton()
+        dialog = Gtk.ColorDialog()
+        dialog.set_with_alpha(False)
+        dialog.set_title("Key colour")
+        self._key_color_button.set_dialog(dialog)
+        self._key_color_button.set_valign(Gtk.Align.CENTER)
+        self._key_color_button.set_sensitive(False)
+        self._key_color_button.connect("notify::rgba", self._on_key_color_changed)
+        self._selected_row.add_suffix(self._key_color_button)
+        group.add(self._selected_row)
+
+        actions = Adw.ActionRow(title="Colour assignments")
+        self._key_color_count = Gtk.Label(label="0 keys")
+        self._key_color_count.add_css_class("dim-label")
+        actions.add_suffix(self._key_color_count)
+        button_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        button_box.set_valign(Gtk.Align.CENTER)
+        self._remove_key_color_button = Gtk.Button(label="Remove key")
+        self._remove_key_color_button.connect("clicked", self._on_remove_key_color)
+        self._clear_key_colors_button = Gtk.Button(label="Clear all")
+        self._clear_key_colors_button.connect("clicked", self._on_clear_key_colors)
+        button_box.append(self._remove_key_color_button)
+        button_box.append(self._clear_key_colors_button)
+        actions.add_suffix(button_box)
+        group.add(actions)
+
+        return group
+
     # ------------------------------------------------------------------
     # Refresh
     # ------------------------------------------------------------------
@@ -216,10 +259,53 @@ class LightingPage(Gtk.Box):
             for mode, button in self._preset_buttons.items():
                 button.set_active(mode == lighting.effect)
             self._summary.set_text(lighting.summary())
+            self._refresh_key_editor(lighting)
             self._update_sensitivity()
             self._preview.refresh()
         finally:
             self._refreshing = False
+
+    def _refresh_key_editor(self, lighting) -> None:
+        selected = self._selected_index
+        if selected is None:
+            self._selected_row.set_title("Selected key")
+            self._selected_row.set_subtitle("No key selected")
+            self._key_color_button.set_sensitive(False)
+            self._preview.set_highlight(None)
+        else:
+            key = next(
+                (
+                    item
+                    for item in self._controller.layout
+                    if item.matrix_index == selected
+                ),
+                None,
+            )
+            label = key.short_label if key is not None else f"#{selected}"
+            self._selected_row.set_title(f"Selected key: {label}")
+            self._selected_row.set_subtitle(
+                "Custom colour"
+                if selected in lighting.key_colors
+                else "Using the static colour"
+            )
+            rgba = Gdk.RGBA()
+            red, green, blue = lighting.key_colors.get(selected, lighting.color)
+            rgba.red, rgba.green, rgba.blue = (
+                red / 255,
+                green / 255,
+                blue / 255,
+            )
+            rgba.alpha = 1.0
+            self._key_color_button.set_rgba(rgba)
+            self._key_color_button.set_sensitive(True)
+            self._preview.set_highlight(selected)
+
+        count = len(lighting.key_colors)
+        self._key_color_count.set_text(f"{count} key" + ("" if count == 1 else "s"))
+        self._remove_key_color_button.set_sensitive(
+            selected is not None and selected in lighting.key_colors
+        )
+        self._clear_key_colors_button.set_sensitive(count > 0)
 
     def _update_sensitivity(self) -> None:
         lighting = self._controller.lighting
@@ -287,6 +373,36 @@ class LightingPage(Gtk.Box):
             if self._on_toast:
                 self._on_toast("Lighting restored to stock settings", "info")
             self.refresh()
+
+    def _on_key_selected(self, matrix_index: int) -> None:
+        self._selected_index = matrix_index
+        self.refresh()
+
+    def _on_key_color_changed(
+        self, button: Gtk.ColorDialogButton, _pspec: object
+    ) -> None:
+        if self._refreshing or self._selected_index is None:
+            return
+        rgba = button.get_rgba()
+        self._controller.set_lighting_key_color(
+            self._selected_index,
+            (
+                round(rgba.red * 255),
+                round(rgba.green * 255),
+                round(rgba.blue * 255),
+            ),
+        )
+        self.refresh()
+
+    def _on_remove_key_color(self, _button: Gtk.Button) -> None:
+        if self._selected_index is None:
+            return
+        self._controller.remove_lighting_key_color(self._selected_index)
+        self.refresh()
+
+    def _on_clear_key_colors(self, _button: Gtk.Button) -> None:
+        self._controller.clear_lighting_key_colors()
+        self.refresh()
 
     def _on_destroy(self, _widget: Gtk.Widget) -> None:
         try:

@@ -504,6 +504,24 @@ class AppController:
     def set_lighting_color(self, color: tuple[int, int, int] | str) -> bool:
         return self._mutate_lighting(lambda lighting: lighting.set_color(color))
 
+    def set_lighting_key_color(
+        self, index: int, color: tuple[int, int, int] | str
+    ) -> bool:
+        return self._mutate_lighting(
+            lambda lighting: lighting.set_key_color(index, color)
+        )
+
+    def remove_lighting_key_color(self, index: int) -> bool:
+        return self._mutate_lighting(
+            lambda lighting: lighting.remove_key_color(index)
+        )
+
+    def clear_lighting_key_colors(self) -> bool:
+        if not self.lighting.key_colors:
+            self._set_status("No per-key colours to clear", "info")
+            return False
+        return self._mutate_lighting(lambda lighting: lighting.clear_key_colors())
+
     def reset_lighting(self) -> bool:
         if not self.lighting.is_modified:
             self._set_status("Lighting already at stock settings", "info")

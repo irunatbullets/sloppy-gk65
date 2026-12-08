@@ -72,6 +72,17 @@ def test_reset_lighting(controller):
     assert not controller.lighting.is_modified
 
 
+def test_per_key_lighting_colors(controller):
+    assert controller.set_lighting_key_color(64, (0, 255, 0))
+    assert controller.lighting.key_colors == {64: (0, 255, 0)}
+    assert controller.pending
+    assert controller.remove_lighting_key_color(64)
+    assert controller.lighting.key_colors == {}
+    assert controller.set_lighting_key_color(44, (255, 0, 0))
+    assert controller.clear_lighting_key_colors()
+    assert controller.lighting.key_colors == {}
+
+
 def test_reset_all_remaps_covers_both_layers(controller):
     controller.assign_key(21, 0x41, LAYER_BASE)
     controller.assign_key(64, KeyFunction(FUNCTION_HARDWARE, 0x04), LAYER_FN)

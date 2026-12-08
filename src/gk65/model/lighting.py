@@ -272,6 +272,13 @@ class LightingState:
     def clear_key_colors(self) -> None:
         self.key_colors.clear()
 
+    def remove_key_color(self, index: int) -> bool:
+        try:
+            del self.key_colors[int(index)]
+        except (KeyError, TypeError, ValueError):
+            return False
+        return True
+
     @property
     def is_modified(self) -> bool:
         return self.to_dict() != LightingState(**STOCK_LIGHTING).to_dict()

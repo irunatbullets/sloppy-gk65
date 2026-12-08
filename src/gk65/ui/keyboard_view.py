@@ -70,7 +70,7 @@ class KeyboardBoard(Gtk.DrawingArea):
         self.set_draw_func(self._draw)
         self.set_has_tooltip(True)
         self.connect("query-tooltip", self._on_query_tooltip)
-        if preview == "keymap" and on_select is not None:
+        if on_select is not None:
             self.set_cursor(Gdk.Cursor.new_from_name("pointer", None))
             gesture = Gtk.GestureClick.new()
             gesture.set_button(1)
@@ -217,6 +217,9 @@ class KeyboardBoard(Gtk.DrawingArea):
         """Return an RGB colour for one key in the lighting preview."""
         lighting = self._controller.lighting
         effect = lighting.effect
+        override = lighting.key_colors.get(key.matrix_index)
+        if override is not None:
+            return tuple(component / 255 for component in override)
         base_r, base_g, base_b = (component / 255 for component in lighting.color)
 
         hue = None
@@ -261,13 +264,16 @@ class KeyboardBoard(Gtk.DrawingArea):
             _rounded_rectangle(cr, key.x, key.y, key.width, key.height, _RADIUS)
             cr.set_source_rgba(red, green, blue, alpha)
             cr.fill_preserve()
+            selected = key.matrix_index == self._highlight
             cr.set_source_rgba(
                 min(1.0, red + 0.25),
                 min(1.0, green + 0.25),
                 min(1.0, blue + 0.25),
                 0.85 if intensity else 0.2,
             )
-            cr.set_line_width(1.0)
+            cr.set_line_width(2.0 if selected else 1.0)
+            if selected:
+                cr.set_source_rgba(1.0, 1.0, 1.0, 0.95)
             cr.stroke()
 
             label = key.short_label
@@ -361,7 +367,7 @@ class KeyboardBoard(Gtk.DrawingArea):
     def _on_pressed(
         self, _gesture: Gtk.GestureClick, _n_press: int, x: float, y: float
     ) -> None:
-        if self._preview != "keymap" or self._on_select is None:
+        if self._on_select is None:
             return
         key = self.key_at(x, y)
         if key is not None:
