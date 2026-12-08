@@ -2,10 +2,38 @@
 
 > **Correction (2026-12-08):** earlier versions of this file described a Ghidra
 > project, exported symbol tables and completed analysis. None of that
-> happened. Ghidra is not installed in this environment and the described
-> project directory (`/workspace/analysis/ghidra-project/`) does not exist.
+> happened at the time. Ghidra was not installed and the described project
+> directory (`/workspace/analysis/ghidra-project/`) does not exist.
 
-## Actual static-analysis status
+## Ghidra analysis (2026-12-08, later session)
+
+Ghidra 12.2 is now installed under `tools/ghidra` and was used headless. It
+must be launched with `JDK_JAVA_OPTIONS="-Xlog:os+container=off"` in this
+environment: the installed JDK prints container cgroup warnings to stdout,
+which corrupts the path returned inside Ghidra's `launch.sh`. The PE32 binaries
+(`OemDrv.exe`, `UsbHid_v1.2.6.dll`) were imported into a scratch project under
+`/tmp/opencode/ghidra-proj`.
+
+Decompiled and confirmed:
+
+- `0x437f50` `SetMatrix` builds
+  `A0 02 <04|05> <chunk> 0E A5 <54 data bytes> A5 00 00`, 14 chunks,
+  `0x04` for the base layer and `0x05` for the Fn layer.
+- `0x438920` `CDevKB::ApplySetting` writes base, sleeps 50 ms, writes Fn only
+  when `HasFN` (`0x5e6ea0`) is set, sleeps 50 ms, and sends `ResetMatrix`
+  (`A0 02 03`) at the end only with flag `0x100`.
+- `0x438030` `SetMacro`: `A8 <id> 00 <chunk> <total> <len> <data>` in 57-byte
+  chunks, 20 ms between chunks; calls `MallocMacroID` first and sleeps 100 ms.
+- `0x4381c0` `MallocMacroID`: `A7 <id> <len_hi> <len_lo>` with `len = size + 5`;
+  success means response byte `[2] == 1`.
+- `0x438260` commit: `AA 00`.
+- `0x43b740` macro serialiser: 31-byte header `01` + 30 zero bytes, followed by
+  event records (`02`/`03` key down/up, `01` delay, mouse and wheel records).
+  See `docs/protocol.md`.
+- `0x415c30` / `0x417130` / `0x4170b0`: `*.mly` macro file with magic
+  `0xFA3388A0`, 2038 bytes, ROR-2 byte obfuscation.
+
+## Earlier rizin analysis
 
 - Tool used: **rizin** (`/usr/bin/rizin`) and `rz-bin`.
 - Analysed: `original/app/C0C2/OemDrv.exe` (PE32, x86, image base `0x400000`)

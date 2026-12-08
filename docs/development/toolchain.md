@@ -78,6 +78,12 @@ The GK65 is connected: `lsusb` reports `ID 3532:c0c2 RY Micro Geeky GK65 gaming 
 | Xvfb | Headless X (broadwayd already covers headless GTK) | No |
 | libfuse2 | Running AppImages directly on this host (only libfuse3 is installed) | No - workaround exists |
 
+**Update (2026-12-08):** Ghidra 12.2 has since been installed under
+`tools/ghidra`. Headless use requires
+`JDK_JAVA_OPTIONS="-Xlog:os+container=off"` because this JDK prints container
+cgroup warnings to stdout, which corrupts the path detection in Ghidra's
+`launch.sh`. `gh` is still missing.
+
 ## 3. Tools requiring additional permissions
 
 | Tool / operation | Why | Permission |

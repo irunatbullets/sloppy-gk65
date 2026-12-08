@@ -103,6 +103,13 @@ write in the same session, which is the order the OEM uses. This firmware does
 not acknowledge Fn matrix writes even though the OEM code contains the path.
 `A0 02 03` and the macro commands were not sent.
 
+Ghidra decompilation of `CDevKB::ApplySetting` (`0x438920`) confirms the OEM
+order: base matrix write, `Sleep(50)`, Fn matrix write only when the
+`HasFN` global (`0x5e6ea0`) is non-zero, `Sleep(50)`, and `ResetMatrix`
+(`A0 02 03`) only at the very end and only when a separate flag (`0x100`) is
+requested. The Fn payload is built in a second 756-byte buffer, independent of
+the base payload.
+
 Static analysis of `0x430e50` shows that for keys without an `[FN]` entry the
 OEM copies the base record before writing the Fn matrix, so inheritance is the
 OEM behaviour. That payload could not be verified on hardware because the
@@ -189,20 +196,58 @@ workflow was not reconstructed.
 
 ## Macros
 
-Observed command shapes:
+Command shapes (Ghidra decompilation, 2026-12-08):
 
-* `0x4381c0` — `A7` allocate. Arguments include length low/high and `len + 5`;
-  success is tested as response byte `[2] == 1`.
-* `0x438030` — `A8` upload in 57-byte chunks with macro id and chunk counters;
-  the utility sleeps roughly 20 ms between chunks.
-* `0x438260` — `AA 00`.
+* `0x4381c0` (`MallocMacroID`) — `A7 <id> <len_hi> <len_lo>` where
+  `len = macro_byte_length + 5`. The response is read back into the same
+  63-byte buffer; response byte `[2] == 1` means success, anything else logs
+  `MallocMacroID: has no memory`. The OEM sleeps 100 ms after allocation.
+* `0x438030` (`SetMacro`) — `A8` upload in chunks of at most 57 (`0x39`) bytes:
+  `A8 <id> 00 <chunk 1..N> <total chunks> <chunk length> <data...>`. The OEM
+  sleeps 20 ms before each chunk and waits for each acknowledgement.
+* `0x438260` — commit `AA 00`.
 * `0x4384b0` — `A5 01`.
 * `0x4382b0` — `AE 01` followed by four bytes.
 * `0x438440` — `AE 07`.
 
-The exact macro step encoding, id allocation rules and acknowledgement semantics
-remain **unknown**. The native app stores macros as JSON; upload of macro data
-to the hardware is not implemented.
+### Macro payload encoding (`0x43b740`, probable)
+
+`FUN_0043b740` serialises one macro into the exact byte stream uploaded by
+`A8`:
+
+* **31-byte header**: `01` followed by 30 zero bytes. The meaning of the header
+  is unknown; it is reproduced verbatim because the OEM sends it.
+* Then a sequence of short records, one per macro event:
+
+| Bytes | Meaning | Confidence |
+| --- | --- | --- |
+| `02 <hid>` | key down (HID usage) | Probable |
+| `03 <hid>` | key up (HID usage) | Probable |
+| `01 <hi> <lo>` | delay in ms (16-bit big-endian), emitted after an event when its delay field is non-zero | Probable |
+| `04 <1..3>` / `05 <1..3>` | mouse button down/up | Probable (button numbering unconfirmed) |
+| `06 <a_hi> <a_lo> <b_hi> <b_lo>` | mouse movement | Unknown |
+| `08 00` / `09 00` repeated | wheel up/down, one pair per notch | Probable |
+
+Windows virtual-key codes are translated to HID usages through the 105-entry
+pair table at `0x59ceb8`; modifiers map to HID usages `E0`–`E7`
+(e.g. `VK_LSHIFT` → `E1`, `VK_LCONTROL` → `E0`, `VK_LWIN` → `E3`).
+
+Internally each macro step is a 12-byte record
+`{key, flags, delay, value}`; the first record is at macro-object offset
+`0x6a` and the list ends with a zero key.
+
+### OEM macro file (`*.mly`, confirmed)
+
+The original utility also stores macros on disk in fixed-size `0x7F6` (2038)
+byte `.mly` files:
+
+* first dword is the magic `0xFA3388A0`;
+* every byte is rotated right by 2 bits before writing (`0x417130`) and left
+  by 2 bits when reading (`0x4170b0`);
+* bits 30–31 of the dword at offset 8 are cleared on save.
+
+The native app stores macros as JSON; upload of macro data to the hardware is
+not implemented yet.
 
 ## LED / RGB
 
