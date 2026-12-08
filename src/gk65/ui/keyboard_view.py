@@ -217,9 +217,6 @@ class KeyboardBoard(Gtk.DrawingArea):
         """Return an RGB colour for one key in the lighting preview."""
         lighting = self._controller.lighting
         effect = lighting.effect
-        override = lighting.key_colors.get(key.matrix_index)
-        if override is not None:
-            return tuple(component / 255 for component in override)
         base_r, base_g, base_b = (component / 255 for component in lighting.color)
 
         hue = None
@@ -248,17 +245,27 @@ class KeyboardBoard(Gtk.DrawingArea):
         cr.save()
         cr.translate(offset_x, offset_y)
         cr.scale(scale, scale)
+        custom_mode = lighting.effect == 21 or bool(lighting.key_colors)
         for key in self._layout:
-            red, green, blue = self._preview_color(key)
-
-            # Effect-specific masking so the preview changes character between
-            # modes instead of only tinting every key the same colour.
-            if lighting.effect in (5, 12, 20) and (key.matrix_index * 7) % 5:
-                red = green = blue = 0.08
-            elif lighting.effect == 15 and key.row % 2:
-                red = green = blue = 0.12
-            elif lighting.effect == 8 and not lighting.enabled:
+            override = lighting.key_colors.get(key.matrix_index)
+            if override is not None:
+                red, green, blue = (
+                    component / 255 for component in override
+                )
+            elif custom_mode:
+                # Custom lighting only lights the keys that have a colour.
                 red = green = blue = 0.05
+            else:
+                red, green, blue = self._preview_color(key)
+
+                # Effect-specific masking so the preview changes character
+                # between modes instead of only tinting every key the same.
+                if lighting.effect in (5, 12, 20) and (key.matrix_index * 7) % 5:
+                    red = green = blue = 0.08
+                elif lighting.effect == 15 and key.row % 2:
+                    red = green = blue = 0.12
+                elif lighting.effect == 8 and not lighting.enabled:
+                    red = green = blue = 0.05
 
             alpha = 0.92 * intensity if intensity else 0.05
             _rounded_rectangle(cr, key.x, key.y, key.width, key.height, _RADIUS)

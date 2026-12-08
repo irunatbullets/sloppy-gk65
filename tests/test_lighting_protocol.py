@@ -9,13 +9,16 @@ import pytest
 from gk65.lighting_protocol import (
     CMD_LED_PARAMS,
     DEFAULT_PALETTE,
+    PALETTE_NAMES,
     LightingProtocolError,
     build_color_grid_packets,
     build_led_parameters,
     build_side_led,
     chunk_payload,
     colorref,
+    find_palette_index,
     make_led_reports,
+    palette_color,
     palette_index,
     parse_led_ack,
 )
@@ -49,6 +52,15 @@ def test_palette_index_of_stock_red():
 def test_unknown_colour_raises():
     with pytest.raises(LightingProtocolError):
         palette_index((1, 2, 3))
+
+
+def test_palette_helpers():
+    assert palette_color(0) == (255, 0, 0)
+    assert palette_color(1) == (0, 255, 0)
+    assert palette_color(2) == (0, 0, 255)
+    assert find_palette_index((0, 255, 0)) == 1
+    assert find_palette_index((1, 2, 3)) is None
+    assert PALETTE_NAMES[1] == "Green"
 
 
 def test_led_parameters_layout_for_mode_without_colour():
@@ -113,9 +125,10 @@ def test_color_grid_chunks_repeat_header():
     assert data == expected
 
 
-def test_color_grid_requires_colors():
-    with pytest.raises(LightingProtocolError):
-        build_color_grid_packets(LightingState())
+def test_empty_color_grid_is_header_and_terminator():
+    assert build_color_grid_packets(LightingState()) == [
+        bytes([CMD_LED_PARAMS, 0x01, 0x00, 0x00, 19, 4, 9, 0xFF, 0xFF])
+    ]
 
 
 def test_chunking_and_reports():

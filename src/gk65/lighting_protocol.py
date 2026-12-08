@@ -56,6 +56,17 @@ DEFAULT_PALETTE: tuple[int, ...] = (
     0xFFFFFF,  # white
 )
 
+#: User-facing names for :data:`DEFAULT_PALETTE`, in the same order.
+PALETTE_NAMES: tuple[str, ...] = (
+    "Red",
+    "Green",
+    "Blue",
+    "Yellow",
+    "Magenta",
+    "Cyan",
+    "White",
+)
+
 
 class LightingProtocolError(ValueError):
     """Raised when a lighting command cannot be encoded."""
@@ -67,14 +78,39 @@ def colorref(color: tuple[int, int, int]) -> int:
     return red | (green << 8) | (blue << 16)
 
 
-def palette_index(color: tuple[int, int, int]) -> int:
-    """Return the palette index of an exact colour match."""
+def palette_color(index: int) -> tuple[int, int, int]:
+    """Return the ``(r, g, b)`` triple of a palette entry."""
+    if not 0 <= int(index) < len(DEFAULT_PALETTE):
+        raise LightingProtocolError(f"palette index out of range: {index}")
+    value = DEFAULT_PALETTE[int(index)]
+    return (value & 0xFF, (value >> 8) & 0xFF, (value >> 16) & 0xFF)
+
+
+def palette_name(index: int) -> str:
+    """Return the user-facing name of a palette entry."""
+    try:
+        return PALETTE_NAMES[int(index)]
+    except (IndexError, ValueError) as exc:
+        raise LightingProtocolError(f"palette index out of range: {index}") from exc
+
+
+def find_palette_index(color: tuple[int, int, int]) -> int | None:
+    """Return the palette index of an exact colour match, or ``None``."""
     try:
         return DEFAULT_PALETTE.index(colorref(color))
-    except ValueError as exc:
+    except ValueError:
+        return None
+
+
+def palette_index(color: tuple[int, int, int]) -> int:
+    """Return the palette index of an exact colour match."""
+    index = find_palette_index(color)
+    if index is None:
         raise LightingProtocolError(
-            f"colour {tuple(color)!r} is not in the device palette"
-        ) from exc
+            "colour is not available on the device; choose one of: "
+            + ", ".join(PALETTE_NAMES)
+        )
+    return index
 
 
 def build_led_parameters(state: LightingState) -> bytes:
@@ -147,8 +183,6 @@ def build_color_grid_packets(state: LightingState) -> list[bytes]:
     """
     if not isinstance(state, LightingState):
         raise LightingProtocolError("state must be a LightingState")
-    if not state.key_colors:
-        raise LightingProtocolError("no per-key colours to send")
     # LedOpt21 is the Custom effect row.
     custom = LED_OPTIONS[20]
     header = bytes(

@@ -10,9 +10,14 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("Gdk", "4.0")
 
-from gi.repository import Adw, Gdk, Gtk  # noqa: E402
+from gi.repository import Adw, Gtk  # noqa: E402
 
 from ..application import AppController, ChangeEvent  # noqa: E402
+from ..lighting_protocol import (  # noqa: E402
+    PALETTE_NAMES,
+    find_palette_index,
+    palette_color,
+)
 from ..model.lighting import (  # noqa: E402
     DIRECTION_LABELS,
     DIRECTIONS,
@@ -53,19 +58,11 @@ class KeyColorDialog(Adw.Dialog):
             "Sent with the Custom lighting effect; the keyboard must be in "
             "Custom mode to show it."
         )
-        row = Adw.ActionRow(title="Key colour")
-        self._button = Gtk.ColorDialogButton()
-        dialog = Gtk.ColorDialog()
-        dialog.set_with_alpha(False)
-        dialog.set_title(f"Colour for {key_label}")
-        self._button.set_dialog(dialog)
-        self._button.set_valign(Gtk.Align.CENTER)
-        rgba = Gdk.RGBA()
-        red, green, blue = current_color or (255, 0, 0)
-        rgba.red, rgba.green, rgba.blue = red / 255, green / 255, blue / 255
-        rgba.alpha = 1.0
-        self._button.set_rgba(rgba)
-        row.add_suffix(self._button)
+        row = Adw.ComboRow(title="Key colour")
+        row.set_model(Gtk.StringList.new(list(PALETTE_NAMES)))
+        index = find_palette_index(current_color) if current_color else 0
+        row.set_selected(index if index is not None else 0)
+        self._color_row = row
         group.add(row)
         box.append(group)
 
@@ -88,15 +85,9 @@ class KeyColorDialog(Adw.Dialog):
         self.set_child(toolbar)
 
     def _on_apply(self, _button: Gtk.Button) -> None:
-        rgba = self._button.get_rgba()
-        self._on_choice(
-            "color",
-            (
-                round(rgba.red * 255),
-                round(rgba.green * 255),
-                round(rgba.blue * 255),
-            ),
-        )
+        selected = self._color_row.get_selected()
+        if selected != Gtk.INVALID_LIST_POSITION:
+            self._on_choice("color", palette_color(selected))
         self.close()
 
     def _on_remove(self, _button: Gtk.Button) -> None:
@@ -232,20 +223,14 @@ class LightingPage(Gtk.Box):
         self._effect_row.connect("notify::selected", self._on_effect_changed)
         group.add(self._effect_row)
 
-        self._color_button = Gtk.ColorDialogButton()
-        dialog = Gtk.ColorDialog()
-        dialog.set_with_alpha(False)
-        dialog.set_title("Lighting colour")
-        self._color_button.set_dialog(dialog)
-        self._color_button.set_valign(Gtk.Align.CENTER)
-        self._color_button.connect("notify::rgba", self._on_color_changed)
-        color_row = Adw.ActionRow(
+        self._color_combo = Adw.ComboRow(
             title="Static colour",
-            subtitle="Used by effects that support a single colour",
+            subtitle="Only colours the device palette supports are listed",
         )
-        color_row.add_suffix(self._color_button)
-        self._color_row = color_row
-        group.add(color_row)
+        self._color_combo.set_model(Gtk.StringList.new(list(PALETTE_NAMES)))
+        self._color_combo.connect("notify::selected", self._on_color_changed)
+        self._color_row = self._color_combo
+        group.add(self._color_combo)
 
         self._brightness = Gtk.Scale.new_with_range(
             Gtk.Orientation.HORIZONTAL, 0, MAX_BRIGHTNESS, 1
@@ -294,12 +279,10 @@ class LightingPage(Gtk.Box):
             self._brightness.set_value(lighting.brightness)
             self._speed.set_value(lighting.speed)
             self._direction_row.set_selected(DIRECTIONS.index(lighting.direction))
-            rgba = Gdk.RGBA()
-            rgba.red, rgba.green, rgba.blue = (
-                component / 255 for component in lighting.color
+            index = find_palette_index(lighting.color)
+            self._color_combo.set_selected(
+                index if index is not None else Gtk.INVALID_LIST_POSITION
             )
-            rgba.alpha = 1.0
-            self._color_button.set_rgba(rgba)
             for mode, button in self._preset_buttons.items():
                 button.set_active(mode == lighting.effect)
             self._summary.set_text(lighting.summary())
@@ -346,19 +329,13 @@ class LightingPage(Gtk.Box):
             return
         self._controller.set_lighting_effect(row.get_selected() + 1)
 
-    def _on_color_changed(
-        self, button: Gtk.ColorDialogButton, _pspec: object
-    ) -> None:
+    def _on_color_changed(self, row: Adw.ComboRow, _pspec: object) -> None:
         if self._refreshing:
             return
-        rgba = button.get_rgba()
-        self._controller.set_lighting_color(
-            (
-                round(rgba.red * 255),
-                round(rgba.green * 255),
-                round(rgba.blue * 255),
-            )
-        )
+        selected = row.get_selected()
+        if selected == Gtk.INVALID_LIST_POSITION:
+            return
+        self._controller.set_lighting_color(palette_color(selected))
 
     def _on_brightness_changed(self, scale: Gtk.Scale) -> None:
         if self._refreshing:

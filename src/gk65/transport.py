@@ -719,10 +719,13 @@ def write_lighting(fd, lighting: Mapping[str, Any]) -> None:
     from .model.lighting import LightingState
 
     state = LightingState.from_dict(lighting)
-    packets = (
-        build_color_grid_packets(state)
-        if state.key_colors
-        else [build_led_parameters(state)]
-    )
+    if state.key_colors:
+        packets = build_color_grid_packets(state)
+    else:
+        # Also send an empty grid so colours left on the device by an earlier
+        # Custom-mode write are cleared when a profile without key colours is
+        # applied.  (The firmware's exact handling of an empty grid is not
+        # confirmed yet.)
+        packets = [build_led_parameters(state)] + build_color_grid_packets(state)
     for packet in packets:
         write_raw(fd, REPORT_ID_CONFIG, packet)
