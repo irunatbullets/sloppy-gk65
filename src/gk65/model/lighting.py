@@ -24,7 +24,7 @@ the GTK lighting page only.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Mapping
 
 MAX_BRIGHTNESS = 10
@@ -156,6 +156,23 @@ def _check_color(color: Any) -> tuple[int, int, int]:
     return components
 
 
+def _check_key_colors(value: Any) -> dict[int, tuple[int, int, int]]:
+    if value is None:
+        return {}
+    if not isinstance(value, Mapping):
+        raise LightingError("key_colors must be an object of matrix index -> colour")
+    result: dict[int, tuple[int, int, int]] = {}
+    for raw_index, raw_color in value.items():
+        try:
+            index = int(raw_index)
+        except (TypeError, ValueError) as exc:
+            raise LightingError(f"invalid key colour index: {raw_index!r}") from exc
+        if not 0 <= index < 126:
+            raise LightingError(f"key colour index out of range: {index}")
+        result[index] = _check_color(raw_color)
+    return result
+
+
 def hex_color(color: tuple[int, int, int]) -> str:
     return "#{:02X}{:02X}{:02X}".format(*color)
 
@@ -170,6 +187,7 @@ class LightingState:
     speed: int = 4
     direction: str = "forward"
     color: tuple[int, int, int] = (255, 0, 0)
+    key_colors: dict[int, tuple[int, int, int]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         self.validate()
@@ -183,6 +201,7 @@ class LightingState:
         if self.direction not in DIRECTIONS:
             raise LightingError(f"unknown direction: {self.direction!r}")
         self.color = _check_color(self.color)
+        self.key_colors = _check_key_colors(self.key_colors)
 
     @property
     def led_effect(self) -> LedEffect:
@@ -242,6 +261,16 @@ class LightingState:
         self.speed = defaults.speed
         self.direction = defaults.direction
         self.color = defaults.color
+        self.key_colors = {}
+
+    def set_key_color(self, index: int, color: tuple[int, int, int] | str) -> None:
+        if isinstance(color, str):
+            color = parse_hex_color(color)
+        parsed = _check_key_colors({index: color})
+        self.key_colors.update(parsed)
+
+    def clear_key_colors(self) -> None:
+        self.key_colors.clear()
 
     @property
     def is_modified(self) -> bool:
@@ -271,6 +300,10 @@ class LightingState:
             "speed": self.speed,
             "direction": self.direction,
             "color": list(self.color),
+            "key_colors": {
+                str(index): list(color)
+                for index, color in sorted(self.key_colors.items())
+            },
         }
 
     @classmethod
@@ -288,6 +321,7 @@ class LightingState:
             speed = int(data.get("speed", STOCK_LIGHTING["speed"]))
             direction = data.get("direction", STOCK_LIGHTING["direction"])
             raw_color = data.get("color", STOCK_LIGHTING["color"])
+            raw_key_colors = data.get("key_colors", {})
         except (TypeError, ValueError) as exc:
             raise LightingError(f"invalid lighting data: {exc}") from exc
         return cls(
@@ -297,6 +331,7 @@ class LightingState:
             speed=speed,
             direction=direction,
             color=_check_color(raw_color),
+            key_colors=_check_key_colors(raw_key_colors),
         )
 
 

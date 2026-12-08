@@ -4,7 +4,7 @@ Recovered from ``OemDrv.exe`` by Ghidra decompilation (2026-12-08).
 
 Main LED parameters -- ``SetLED`` (``0x4382b0``)::
 
-    AE 01 <nLED> <nSpeed> <nLight> <nColor>
+    AE 01 00 00 <nLED> <nSpeed> <nLight> <nColor>
 
 * ``nLED`` is field 0 of the mode's ``LedOptN`` row in ``Cfg.ini``.
 * ``nSpeed`` and ``nLight`` are the UI speed and brightness bytes.
@@ -86,7 +86,7 @@ def build_led_parameters(state: LightingState) -> bytes:
     if not isinstance(state, LightingState):
         raise LightingProtocolError("state must be a LightingState")
     if not state.enabled or state.effect == 1:
-        return bytes([CMD_LED_PARAMS, SUB_LED_PARAMS, 0x00, 0x00, 0x00, 0x00])
+        return bytes([CMD_LED_PARAMS, SUB_LED_PARAMS, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
 
     option = LED_OPTIONS[state.effect - 1]
     n_led = option[0]
@@ -105,6 +105,8 @@ def build_led_parameters(state: LightingState) -> bytes:
         [
             CMD_LED_PARAMS,
             SUB_LED_PARAMS,
+            0x00,
+            0x00,
             n_led & 0xFF,
             state.speed & 0xFF,
             state.brightness & 0xFF,
@@ -119,6 +121,57 @@ def build_side_led(mode: int, b1: int, b0: int) -> bytes:
         if not 0 <= int(value) <= 0xFF:
             raise LightingProtocolError(f"{name} must fit in one byte")
     return bytes([CMD_LED_PARAMS, SUB_SIDE_LED, mode, b1, b0])
+
+
+#: Bytes of colour data per packet in custom mode (the OEM uses ``0x34``).
+COLOR_GRID_CHUNK = 0x34
+
+#: Set on the key-index byte of every colour-grid entry (``index | 0x80``).
+COLOR_ENTRY_FLAG = 0x80
+
+#: ``nColor`` used by the OEM in game/custom mode.
+CUSTOM_MODE_COLOR = 0xFF
+
+
+def build_color_grid_packets(state: LightingState) -> list[bytes]:
+    """Build the custom-mode ``AE 01`` packets carrying per-key colours.
+
+    Confirmed on hardware (2026-12-08): with the keyboard switched to its
+    Custom lighting effect, sending the 8-byte header followed by
+    ``[matrix index | 0x80][r][g][b]`` entries (terminated by ``0xFF``)
+    changed the colour of the selected keys.  The OEM sends up to 52 colour
+    bytes per packet and repeats the header in every packet.
+
+    The colour byte order is ``r, g, b`` as written by the OEM; a pure green
+    value was verified, so the order is still only probable for mixed colours.
+    """
+    if not isinstance(state, LightingState):
+        raise LightingProtocolError("state must be a LightingState")
+    if not state.key_colors:
+        raise LightingProtocolError("no per-key colours to send")
+    # LedOpt21 is the Custom effect row.
+    custom = LED_OPTIONS[20]
+    header = bytes(
+        [
+            CMD_LED_PARAMS,
+            SUB_LED_PARAMS,
+            0x00,
+            0x00,
+            custom[0] & 0xFF,
+            state.speed & 0xFF,
+            state.brightness & 0xFF,
+            CUSTOM_MODE_COLOR,
+        ]
+    )
+    data = bytearray()
+    for index in sorted(state.key_colors):
+        red, green, blue = state.key_colors[index]
+        data += bytes([index | COLOR_ENTRY_FLAG, red, green, blue])
+    data.append(0xFF)
+    return [
+        header + bytes(data[offset:offset + COLOR_GRID_CHUNK])
+        for offset in range(0, len(data), COLOR_GRID_CHUNK)
+    ]
 
 
 def chunk_payload(payload: bytes, chunk_size: int = CHUNK_SIZE) -> list[bytes]:

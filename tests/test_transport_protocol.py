@@ -227,7 +227,7 @@ def test_write_lighting_sends_ae01_only(monkeypatch):
     assert len(sent) == 1
     rid, packet = sent[0]
     assert rid == transport.REPORT_ID_CONFIG
-    assert packet == bytes([0xAE, 0x01, 0x01, 0x03, 0x07, 0x00])
+    assert packet == bytes([0xAE, 0x01, 0x00, 0x00, 0x01, 0x03, 0x07, 0x00])
     # A5 01 (bootloader-related) and AA 00 (macro reset) are never sent.
     assert all(payload[0] not in (0xA5, 0xAA) for _, payload in sent)
 
@@ -236,3 +236,21 @@ def test_write_lighting_requires_opt_in(monkeypatch):
     monkeypatch.delenv("GK65_ALLOW_HARDWARE_WRITE", raising=False)
     with pytest.raises(RuntimeError, match="GK65_ALLOW_HARDWARE_WRITE"):
         transport.write_lighting(0, {})
+
+
+def test_write_lighting_sends_color_grid_when_key_colors_present(monkeypatch):
+    monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
+    sent = []
+    monkeypatch.setattr(
+        transport,
+        "write_raw",
+        lambda fd, rid, data: sent.append((rid, bytes(data))),
+    )
+    state = LightingState(effect=21)
+    state.set_key_color(64, (0, 255, 0))
+    transport.write_lighting(0, state.to_dict())
+    assert len(sent) == 1
+    rid, packet = sent[0]
+    assert rid == transport.REPORT_ID_CONFIG
+    assert packet[:8] == bytes([0xAE, 0x01, 0x00, 0x00, 19, 4, 9, 0xFF])
+    assert packet[8:] == bytes([0xC0, 0x00, 0xFF, 0x00, 0xFF])

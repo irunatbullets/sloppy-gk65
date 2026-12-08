@@ -715,8 +715,14 @@ def write_lighting(fd, lighting: Mapping[str, Any]) -> None:
             "Refusing to write lighting to real hardware: "
             "Set GK65_ALLOW_HARDWARE_WRITE=1 only for explicitly approved, supervised experiments."
         )
-    from .lighting_protocol import build_led_parameters
+    from .lighting_protocol import build_color_grid_packets, build_led_parameters
     from .model.lighting import LightingState
 
     state = LightingState.from_dict(lighting)
-    write_raw(fd, REPORT_ID_CONFIG, build_led_parameters(state))
+    packets = (
+        build_color_grid_packets(state)
+        if state.key_colors
+        else [build_led_parameters(state)]
+    )
+    for packet in packets:
+        write_raw(fd, REPORT_ID_CONFIG, packet)

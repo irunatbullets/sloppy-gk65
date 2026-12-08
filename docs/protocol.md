@@ -44,7 +44,7 @@ sends is `A0 02 00 01`, whose short response is not a keymap dump.
 | `A7 ...` | Allocate macro storage | Confirmed shape, argument meaning partly probable |
 | `A8 ...` | Upload macro data | Confirmed shape, byte layout partly probable |
 | `AA 00` | Macro storage reset before upload (probable) | Confirmed caller is the macro path; exact effect unknown |
-| `AE 01 ...` | Main LED parameters (`AE 01 <nLED> <nSpeed> <nLight> <nColor>`) | Confirmed in disassembly |
+| `AE 01 ...` | Main LED parameters (`AE 01 00 00 <nLED> <nSpeed> <nLight> <nColor>`) | Confirmed in disassembly |
 | `AE 07 ...` | Side LED parameters (`AE 07 <nMode> <b1> <b0>`) | Confirmed in disassembly; argument meaning unknown |
 | `A5 01` | Bootloader-related command (logs `CDevKB::ToBootloader`) | Confirmed; never send |
 | `B6 03` | Ask trigger configuration | Confirmed request prefix |
@@ -299,7 +299,7 @@ The exact meaning of field 4 values `7` and `8` is **unknown**.
 ### Observed commands (Ghidra decompilation, 2026-12-08)
 
 * `0x4382b0` `SetLED` sends
-  `AE 01 <nLED> <nSpeed> <nLight> <nColor>`:
+  `AE 01 00 00 <nLED> <nSpeed> <nLight> <nColor>`:
   * `nLED` = field 0 of the mode's `LedOptN` row,
   * `nSpeed` = speed byte, `nLight` = brightness byte,
   * `nColor` = **index into the `PickColor` palette**, not RGB. The default
@@ -320,8 +320,22 @@ The exact meaning of field 4 values `7` and `8` is **unknown**.
   `ApplySetting`, and a failure is logged as `FreeMacroID(0) failed`. It is
   therefore treated as a macro-storage reset, not a lighting save.
 
-The application sends only `AE 01` for lighting, and only when the lighting
-was modified and `GK65_ALLOW_HARDWARE_WRITE=1` is set.
+The application sends `AE 01` for lighting (the plain parameter packet, or
+the custom colour grid when per-key colours are set), and only when the
+lighting was modified and `GK65_ALLOW_HARDWARE_WRITE=1` is set.
+
+### Verified on hardware (2026-12-08)
+
+* The keyboard acknowledges `AE 01` packets by echoing them.
+* Changing only the `<nLED> <nSpeed> <nLight> <nColor>` fields produced no
+  visible change on the tested unit.
+* The custom-mode colour payload is confirmed: with the keyboard switched to
+  its Custom lighting effect, the 8-byte header followed by 4-byte entries
+  `[matrix index | 0x80][r][g][b]` and a final `0xFF` turned W/A/S/D green.
+  Up to 52 (`0x34`) colour bytes are sent per packet and the header is
+  repeated at the start of every packet.
+* Software colour changes are only visible while the keyboard is in the
+  Custom lighting effect.
 
 Per-key RGB, zones and profiles are mentioned neither in the captured strings
 nor in the configuration keys inspected, so they are **unknown**, not assumed.

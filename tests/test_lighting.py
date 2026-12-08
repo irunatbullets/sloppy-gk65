@@ -110,6 +110,29 @@ def test_from_dict_defaults_for_partial_data():
     assert lighting.effect == 8
     assert lighting.brightness == 9
     assert lighting.color == (255, 0, 0)
+    assert lighting.key_colors == {}
+
+
+def test_key_colors_round_trip():
+    lighting = LightingState()
+    lighting.set_key_color(44, (0, 255, 0))
+    lighting.set_key_color("64", "#FF0000")
+    restored = LightingState.from_dict(lighting.to_dict())
+    assert restored.key_colors == {44: (0, 255, 0), 64: (255, 0, 0)}
+    assert restored.is_modified
+
+
+def test_key_color_validation():
+    with pytest.raises(LightingError):
+        LightingState(key_colors={126: (0, 0, 0)})
+    with pytest.raises(LightingError):
+        LightingState(key_colors={0: (0, 0)})
+
+
+def test_clear_key_colors():
+    lighting = LightingState(key_colors={1: (1, 2, 3)})
+    lighting.clear_key_colors()
+    assert lighting.key_colors == {}
 
 
 def test_invalid_lighting_data_is_rejected():

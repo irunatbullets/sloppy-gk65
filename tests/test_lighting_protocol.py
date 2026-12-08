@@ -10,6 +10,7 @@ from gk65.lighting_protocol import (
     CMD_LED_PARAMS,
     DEFAULT_PALETTE,
     LightingProtocolError,
+    build_color_grid_packets,
     build_led_parameters,
     build_side_led,
     chunk_payload,
@@ -54,7 +55,7 @@ def test_led_parameters_layout_for_mode_without_colour():
     # Mode 2 (Surfing right): LedOpt2 = (1, 1, 1, 0) -> nLED 1, colour index 0.
     state = LightingState(effect=2, speed=3, brightness=7)
     assert build_led_parameters(state) == bytes(
-        [CMD_LED_PARAMS, 0x01, 0x01, 0x03, 0x07, 0x00]
+        [CMD_LED_PARAMS, 0x01, 0x00, 0x00, 0x01, 0x03, 0x07, 0x00]
     )
 
 
@@ -62,7 +63,7 @@ def test_led_parameters_layout_for_direction_mode():
     # Mode 4 (Lighting by press): LedOpt4 = (3, 1, 1, 8).
     state = LightingState(effect=4, speed=4, brightness=9, direction="forward")
     assert build_led_parameters(state) == bytes(
-        [CMD_LED_PARAMS, 0x01, 0x03, 0x04, 0x09, 0x01]
+        [CMD_LED_PARAMS, 0x01, 0x00, 0x00, 0x03, 0x04, 0x09, 0x01]
     )
     state.set_direction("reverse")
     assert build_led_parameters(state)[-1] == 0x00
@@ -72,7 +73,7 @@ def test_led_parameters_off_when_disabled():
     state = LightingState(effect=4)
     state.set_enabled(False)
     assert build_led_parameters(state) == bytes(
-        [CMD_LED_PARAMS, 0x01, 0x00, 0x00, 0x00, 0x00]
+        [CMD_LED_PARAMS, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]
     )
 
 
@@ -85,6 +86,36 @@ def test_side_led_layout():
     assert build_side_led(4, 2, 1) == bytes([CMD_LED_PARAMS, 0x07, 0x04, 0x02, 0x01])
     with pytest.raises(LightingProtocolError):
         build_side_led(256, 0, 0)
+
+
+def test_color_grid_packet_layout():
+    state = LightingState(effect=21)
+    state.set_key_color(64, (0, 255, 0))
+    packets = build_color_grid_packets(state)
+    assert packets == [
+        bytes(
+            [CMD_LED_PARAMS, 0x01, 0x00, 0x00, 19, 4, 9, 0xFF,
+             0xC0, 0x00, 0xFF, 0x00, 0xFF]
+        )
+    ]
+
+
+def test_color_grid_chunks_repeat_header():
+    state = LightingState(effect=21)
+    for index in range(20):
+        state.set_key_color(index, (1, 2, 3))
+    packets = build_color_grid_packets(state)
+    # 20 entries * 4 + terminator = 81 bytes -> 52 + 29 -> two packets.
+    assert len(packets) == 2
+    assert all(packet[:8] == packets[0][:8] for packet in packets)
+    data = b"".join(packet[8:] for packet in packets)
+    expected = b"".join(bytes([index | 0x80, 1, 2, 3]) for index in range(20)) + b"\xFF"
+    assert data == expected
+
+
+def test_color_grid_requires_colors():
+    with pytest.raises(LightingProtocolError):
+        build_color_grid_packets(LightingState())
 
 
 def test_chunking_and_reports():
