@@ -6,10 +6,10 @@ from gk65.model.layout import gk65_layout
 from gk65.storage import JsonLayoutStore, MemoryLayoutStore
 
 
-def test_four_default_layouts(tmp_path):
+def test_one_default_layout(tmp_path):
     store = JsonLayoutStore(tmp_path / "layouts.json")
     app = AppController(layout=gk65_layout(), backend=MockKeyboardBackend(), store=store)
-    assert len(app.layouts) == 4
+    assert len(app.layouts) == 1
     assert app.active_layout_index == 0
     assert app.layouts[0].name == "Layout 1"
 
@@ -19,30 +19,55 @@ def test_layouts_are_independent_and_persist(tmp_path):
     app = AppController(layout=gk65_layout(), backend=MockKeyboardBackend(), store=store)
     assert app.assign_key(21, 0x41)
     assert app.rename_active_layout("Gaming")
-    assert app.select_layout(1)
+    assert app.create_layout("Second")
+    assert app.active_layout_index == 1
     assert app.keymap.keycode(21) == 0x1B  # default, independent
-    assert app.active_layout_name == "Layout 2"
+    assert app.active_layout_name == "Second"
     assert app.assign_key(21, 0x42)
 
     app2 = AppController(layout=gk65_layout(), backend=MockKeyboardBackend(), store=JsonLayoutStore(tmp_path / "layouts.json"))
-    assert app2.active_layout_name == "Layout 2"
+    assert app2.active_layout_name == "Second"
     assert app2.keymap.keycode(21) == 0x42
     assert app2.select_layout(0)
     assert app2.active_layout_name == "Gaming"
     assert app2.keymap.keycode(21) == 0x41
 
 
+def test_profiles_are_not_limited_to_four(tmp_path):
+    store = JsonLayoutStore(tmp_path / "layouts.json")
+    app = AppController(layout=gk65_layout(), backend=MockKeyboardBackend(), store=store)
+    for n in range(2, 9):
+        assert app.create_layout(f"Profile {n}")
+    assert len(app.layouts) == 8
+    persisted = AppController(layout=gk65_layout(), backend=MockKeyboardBackend(), store=JsonLayoutStore(tmp_path / "layouts.json"))
+    assert [slot.name for slot in persisted.layouts] == ["Layout 1"] + [
+        f"Profile {n}" for n in range(2, 9)
+    ]
+
+
+def test_create_and_delete_profiles(tmp_path):
+    store = JsonLayoutStore(tmp_path / "layouts.json")
+    app = AppController(layout=gk65_layout(), backend=MockKeyboardBackend(), store=store)
+    assert app.create_layout("Minecraft")
+    assert len(app.layouts) == 2
+    assert app.active_layout_name == "Minecraft"
+    assert app.delete_active_layout()
+    assert len(app.layouts) == 1
+    assert not app.delete_active_layout()  # the last profile always remains
+
+
 def test_duplicate_layout(tmp_path):
     store = JsonLayoutStore(tmp_path / "layouts.json")
     app = AppController(layout=gk65_layout(), backend=MockKeyboardBackend(), store=store)
     app.assign_key(21, 0x41)
-    assert app.duplicate_layout(0, 2)
-    assert app.select_layout(2)
+    app.create_layout("Target")
+    assert app.duplicate_layout(0, 1)
+    assert app.select_layout(1)
     assert app.keymap.keycode(21) == 0x41
     # original still independent
     assert app.select_layout(0)
     app.assign_key(21, 0x43)
-    assert app.select_layout(2)
+    assert app.select_layout(1)
     assert app.keymap.keycode(21) == 0x41
 
 

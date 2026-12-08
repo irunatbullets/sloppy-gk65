@@ -73,7 +73,7 @@ class AppController:
         self._status_kind = "info"
         self._last_error: str | None = None
         self._profile_loaded = False
-        # Four local layouts (app-side). The GK65 has one active onboard config.
+        # Local profiles (app-side). The GK65 has one active onboard config.
         self._layouts: LayoutCollection = default_layout_collection()
         self._load_profile()
 
@@ -256,7 +256,7 @@ class AppController:
             self._notify("profile")
             return False
 
-    # Layout management (4 local layouts, single keyboard onboard config)
+    # Layout management (unlimited local profiles, single keyboard onboard config)
     @property
     def layouts(self) -> tuple[LayoutSlot, ...]:
         return tuple(self._layouts.layouts)
@@ -368,6 +368,58 @@ class AppController:
         self._pending = False
         self.save_profile()
         self._set_status(f"Reset {name} to defaults", "info")
+        self._notify("layout")
+        return True
+
+    def create_layout(self, name: str | None = None) -> bool:
+        """Create a new empty profile and make it active."""
+        layouts = list(self._layouts.layouts)
+        default_name = f"Layout {len(layouts) + 1}"
+        cleaned = (name or default_name).strip() or default_name
+        layouts.append(
+            LayoutSlot(
+                overrides={},
+                macros=[],
+                fn_overrides={},
+                lighting=None,
+                name=cleaned,
+            )
+        )
+        new_index = len(layouts) - 1
+        self._layouts = normalise_layout_collection(LayoutCollection(
+            layouts=layouts,
+            active_index=new_index,
+            device_backup=self._layouts.device_backup,
+            backup_taken=self._layouts.backup_taken,
+        ))
+        self._apply_slot_to_editor(self._layouts.get_active())
+        self._pending = False
+        self.save_profile()
+        self._set_status(
+            f"Created profile {self._layouts.get_active().name}", "success"
+        )
+        self._notify("layout")
+        return True
+
+    def delete_active_layout(self) -> bool:
+        """Delete the active profile; at least one profile always remains."""
+        if len(self._layouts.layouts) <= 1:
+            self._set_status("At least one profile must remain", "warning")
+            return False
+        layouts = list(self._layouts.layouts)
+        index = self._layouts.active_index
+        removed = layouts.pop(index)
+        new_index = min(index, len(layouts) - 1)
+        self._layouts = normalise_layout_collection(LayoutCollection(
+            layouts=layouts,
+            active_index=new_index,
+            device_backup=self._layouts.device_backup,
+            backup_taken=self._layouts.backup_taken,
+        ))
+        self._apply_slot_to_editor(self._layouts.get_active())
+        self._pending = False
+        self.save_profile()
+        self._set_status(f"Deleted profile {removed.name}", "info")
         self._notify("layout")
         return True
 

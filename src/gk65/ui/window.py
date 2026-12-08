@@ -130,6 +130,18 @@ class MainWindow(Adw.ApplicationWindow):
         self._layout_dropdown.connect("notify::selected", self._on_layout_selected)
         bar.append(self._layout_dropdown)
 
+        add_btn = Gtk.Button.new_from_icon_name("list-add-symbolic")
+        add_btn.set_tooltip_text("Create a new profile")
+        add_btn.connect("clicked", self._on_new_layout)
+        bar.append(add_btn)
+
+        self._delete_layout_btn = Gtk.Button.new_from_icon_name(
+            "user-trash-symbolic"
+        )
+        self._delete_layout_btn.set_tooltip_text("Delete the current profile")
+        self._delete_layout_btn.connect("clicked", self._on_delete_layout)
+        bar.append(self._delete_layout_btn)
+
         rename_btn = Gtk.Button(label="Rename")
         rename_btn.connect("clicked", self._on_rename_layout)
         bar.append(rename_btn)
@@ -138,7 +150,7 @@ class MainWindow(Adw.ApplicationWindow):
         copy_btn.connect("clicked", self._on_duplicate_layout)
         bar.append(copy_btn)
 
-        reset_layout_btn = Gtk.Button(label="Reset Layout")
+        reset_layout_btn = Gtk.Button(label="Reset Profile")
         reset_layout_btn.connect("clicked", self._on_reset_layout)
         bar.append(reset_layout_btn)
 
@@ -189,8 +201,9 @@ class MainWindow(Adw.ApplicationWindow):
 
         hint = Gtk.Label(
             label=(
-                "Click any key to remap or disable it. Four layouts are saved locally; "
-                "the selected layout is sent to the keyboard's single active onboard configuration."
+                "Click any key to remap or disable it. Any number of profiles are "
+                "saved locally; the selected profile is sent to the keyboard's "
+                "single active onboard configuration."
             )
         )
         hint.set_xalign(0)
@@ -426,6 +439,7 @@ class MainWindow(Adw.ApplicationWindow):
         idx = self._controller.active_layout_index
         if self._layout_dropdown.get_selected() != idx:
             self._layout_dropdown.set_selected(idx)
+        self._delete_layout_btn.set_sensitive(len(self._controller.layouts) > 1)
 
     def _refresh_status(self) -> None:
         kind = self._controller.status_kind
@@ -659,7 +673,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._refresh_all()
 
     def _on_rename_layout(self, _button: Gtk.Button) -> None:
-        dialog = Adw.AlertDialog(heading="Rename Layout", body="Enter a name for the selected layout.")
+        dialog = Adw.AlertDialog(heading="Rename Profile", body="Enter a name for the selected profile.")
         entry = Gtk.Entry(text=self._controller.active_layout_name)
         dialog.set_extra_child(entry)
         dialog.add_response("cancel", "Cancel")
@@ -679,7 +693,7 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _on_duplicate_layout(self, _button: Gtk.Button) -> None:
         names = [s.name for s in self._controller.layouts]
-        dialog = Adw.AlertDialog(heading="Duplicate Layout", body="Copy the selected layout into another slot.")
+        dialog = Adw.AlertDialog(heading="Duplicate Profile", body="Copy the selected profile into another slot.")
         combo = Gtk.DropDown.new_from_strings(names)
         # default target: first different slot
         target = 0
@@ -711,7 +725,7 @@ class MainWindow(Adw.ApplicationWindow):
             body="This clears key remaps, macros, and lighting settings in the selected local layout.",
         )
         dialog.add_response("cancel", "Cancel")
-        dialog.add_response("reset", "Reset Layout")
+        dialog.add_response("reset", "Reset Profile")
         dialog.set_response_appearance("reset", Adw.ResponseAppearance.DESTRUCTIVE)
         dialog.set_default_response("cancel")
         dialog.set_close_response("cancel")
@@ -720,6 +734,53 @@ class MainWindow(Adw.ApplicationWindow):
                 self._controller.reset_active_layout()
                 self._toast(self._controller.status)
                 self._refresh_all()
+        dialog.connect("response", on_response)
+        dialog.present(self)
+
+    def _on_new_layout(self, _button: Gtk.Button) -> None:
+        default_name = f"Layout {len(self._controller.layouts) + 1}"
+        dialog = Adw.AlertDialog(
+            heading="New Profile",
+            body="Name the new profile. It starts empty.",
+        )
+        entry = Gtk.Entry(text=default_name)
+        dialog.set_extra_child(entry)
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("create", "Create")
+        dialog.set_response_appearance("create", Adw.ResponseAppearance.SUGGESTED)
+        dialog.set_default_response("create")
+        dialog.set_close_response("cancel")
+
+        def on_response(_dialog: Adw.AlertDialog, response: str) -> None:
+            if response != "create":
+                return
+            if self._controller.create_layout(entry.get_text()):
+                self._toast(self._controller.status)
+                self._refresh_all()
+            else:
+                self._toast(self._controller.status, "error")
+
+        dialog.connect("response", on_response)
+        dialog.present(self)
+
+    def _on_delete_layout(self, _button: Gtk.Button) -> None:
+        name = self._controller.active_layout_name
+        dialog = Adw.AlertDialog(
+            heading=f"Delete “{name}”?",
+            body="This removes the profile and its keybinds, macros and lighting from disk.",
+        )
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("delete", "Delete Profile")
+        dialog.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
+
+        def on_response(_dialog: Adw.AlertDialog, response: str) -> None:
+            if response == "delete":
+                self._controller.delete_active_layout()
+                self._toast(self._controller.status)
+                self._refresh_all()
+
         dialog.connect("response", on_response)
         dialog.present(self)
 

@@ -7,12 +7,44 @@ from gk65.storage import (
     ProfileData,
     ProfileError,
     JsonProfileStore,
+    JsonLayoutStore,
+    default_layouts_path,
+    default_profile_path,
 )
 
 
 def test_missing_profile_returns_none(tmp_path):
     store = JsonProfileStore(tmp_path / "profile.json")
     assert store.load() is None
+
+
+def test_default_paths_use_xdg_config(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.delenv("GK65_LAYOUTS_PATH", raising=False)
+    monkeypatch.delenv("GK65_PROFILE_PATH", raising=False)
+    assert default_layouts_path() == tmp_path / "gk65" / "layouts.json"
+    assert default_profile_path() == tmp_path / "gk65" / "profile.json"
+
+
+def test_old_data_directory_is_migrated_to_config(tmp_path, monkeypatch):
+    config = tmp_path / "config"
+    data = tmp_path / "data"
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(config))
+    monkeypatch.setenv("XDG_DATA_HOME", str(data))
+    monkeypatch.delenv("GK65_LAYOUTS_PATH", raising=False)
+    old = data / "gk65" / "layouts.json"
+    old.parent.mkdir(parents=True)
+    old.write_text(json.dumps({
+        "version": 2,
+        "active_index": 0,
+        "layouts": [{"name": "Old Profile", "overrides": {}, "macros": []}],
+    }))
+
+    collection = JsonLayoutStore().load_collection()
+
+    assert collection is not None
+    assert collection.layouts[0].name == "Old Profile"
+    assert (config / "gk65" / "layouts.json").exists()
 
 
 def test_profile_round_trip(tmp_path):

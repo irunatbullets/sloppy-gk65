@@ -7,9 +7,9 @@ is written here.
 Schema notes
 ------------
 * ``version`` 1 (legacy): single profile document.
-* ``version`` 2: four independent local layouts plus metadata.  The GK65 has
-  only one onboard active configuration; "layouts" are application-side presets
-  that can be selected and sent to the keyboard.
+* ``version`` 2: any number of independent local profiles plus metadata.  The
+  GK65 has only one onboard active configuration; "layouts" are
+  application-side presets that can be selected and sent to the keyboard.
 * ``overrides`` is the legacy flat base-layer map of ``matrix -> code`` (or
   ``null`` for a disabled key).
 * ``fn_overrides`` is the typed Fn-layer map of
@@ -29,7 +29,10 @@ from .model.keymap import FUNCTION_TYPES
 
 PROFILE_VERSION = 1
 LAYOUT_STORE_VERSION = 2
-DEFAULT_LAYOUT_COUNT = 4
+INITIAL_LAYOUT_COUNT = 1
+
+# Backwards-compatible alias; profiles are no longer capped.
+DEFAULT_LAYOUT_COUNT = INITIAL_LAYOUT_COUNT
 
 
 class ProfileError(ValueError):
@@ -85,24 +88,46 @@ class LayoutStore(Protocol):
     def save_collection(self, collection: LayoutCollection) -> None: ...
 
 
+def _config_home() -> Path:
+    override = os.environ.get("XDG_CONFIG_HOME")
+    base = Path(override).expanduser() if override else Path.home() / ".config"
+    return base / "gk65"
+
+
+def _legacy_data_home() -> Path:
+    override = os.environ.get("XDG_DATA_HOME")
+    base = Path(override).expanduser() if override else Path.home() / ".local" / "share"
+    return base / "gk65"
+
+
 def default_profile_path() -> Path:
     """Return the per-user profile path, respecting XDG conventions."""
     override = os.environ.get("GK65_PROFILE_PATH")
     if override:
         return Path(override).expanduser()
-    data_home = os.environ.get("XDG_DATA_HOME")
-    base = Path(data_home).expanduser() if data_home else Path.home() / ".local" / "share"
-    return base / "gk65" / "profile.json"
+    return _config_home() / "profile.json"
 
 
 def default_layouts_path() -> Path:
-    """Return the per-user layouts path, respecting XDG conventions."""
+    """Return the per-user layouts path, respecting XDG conventions.
+
+    Profiles live under ``$XDG_CONFIG_HOME/gk65`` (``~/.config/gk65`` by
+    default) so they can be kept in dotfiles.
+    """
     override = os.environ.get("GK65_LAYOUTS_PATH")
     if override:
         return Path(override).expanduser()
-    data_home = os.environ.get("XDG_DATA_HOME")
-    base = Path(data_home).expanduser() if data_home else Path.home() / ".local" / "share"
-    return base / "gk65" / "layouts.json"
+    return _config_home() / "layouts.json"
+
+
+def legacy_layouts_path() -> Path:
+    """Old data-directory location, read once for migration."""
+    return _legacy_data_home() / "layouts.json"
+
+
+def legacy_profile_path() -> Path:
+    """Old single-profile location, read once for migration."""
+    return _legacy_data_home() / "profile.json"
 
 
 def _parse_code(raw_code: Any, matrix_index: int) -> int | None:
@@ -206,7 +231,7 @@ def _layout_to_payload(layout: LayoutSlot) -> dict[str, Any]:
 def default_layout_collection() -> LayoutCollection:
     layouts = [
         LayoutSlot(overrides={}, macros=[], name=f"Layout {i + 1}")
-        for i in range(DEFAULT_LAYOUT_COUNT)
+        for i in range(INITIAL_LAYOUT_COUNT)
     ]
     return LayoutCollection(layouts=layouts, active_index=0, device_backup=None, backup_taken=False)
 
@@ -218,13 +243,8 @@ def normalise_layout_collection(collection: LayoutCollection | None) -> LayoutCo
     layouts = list(collection.layouts)
     if not layouts:
         layouts = base.layouts
-    while len(layouts) < DEFAULT_LAYOUT_COUNT:
-        n = len(layouts) + 1
-        layouts.append(LayoutSlot(overrides={}, macros=[], name=f"Layout {n}"))
-    if len(layouts) > DEFAULT_LAYOUT_COUNT:
-        layouts = layouts[:DEFAULT_LAYOUT_COUNT]
-    fixed: list[LayoutSlot] = []
     seen: set[str] = set()
+    fixed: list[LayoutSlot] = []
     for i, slot in enumerate(layouts, start=1):
         name = slot.name.strip() or f"Layout {i}"
         candidate = name
@@ -314,33 +334,25 @@ class JsonProfileStore:
 
 
 class JsonLayoutStore(JsonProfileStore):
-    """JSON store for four local layouts plus device backup metadata."""
+    """JSON store for any number of local profiles plus device backup metadata."""
 
     def __init__(self, path: Path | str | None = None) -> None:
         super().__init__(path or default_layouts_path())
 
     def load_collection(self) -> LayoutCollection | None:
-        if not self.path.exists():
-            # Migration: old single-profile file.
-            legacy_path = default_profile_path()
-            if legacy_path.exists():
-                try:
-                    legacy = JsonProfileStore(legacy_path).load()
-                except ProfileError:
-                    legacy = None
-                if legacy is not None:
-                    col = default_layout_collection()
-                    col.layouts[0] = LayoutSlot(
-                        overrides=legacy.overrides,
-                        macros=legacy.macros,
-                        fn_overrides=legacy.fn_overrides,
-                        lighting=legacy.lighting,
-                        name=legacy.name or "Layout 1",
-                    )
-                    return normalise_layout_collection(col)
+        path = self.path
+        migrating = False
+        if not path.exists():
+            # Migration from the old data directory (~/.local/share/gk65).
+            for candidate in (legacy_layouts_path(), legacy_profile_path()):
+                if candidate.exists():
+                    path = candidate
+                    migrating = True
+                    break
+        if not path.exists():
             return None
         try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
+            data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
             raise ProfileError(f"could not read layouts: {exc}") from exc
         if not isinstance(data, dict):
@@ -351,31 +363,35 @@ class JsonLayoutStore(JsonProfileStore):
             slot = _parse_profile_data(data)
             col = default_layout_collection()
             col.layouts[0] = slot
-            return normalise_layout_collection(col)
-        if version != LAYOUT_STORE_VERSION:
+            collection = normalise_layout_collection(col)
+        elif version != LAYOUT_STORE_VERSION:
             raise ProfileError(f"unsupported layouts version: {version!r}")
-        raw_layouts = data.get("layouts", [])
-        if not isinstance(raw_layouts, list):
-            raise ProfileError("layouts must be a list")
-        layouts: list[LayoutSlot] = []
-        for i, item in enumerate(raw_layouts):
-            if not isinstance(item, dict):
-                raise ProfileError("layout must be an object")
-            layouts.append(_parse_profile_data(item, default_name=f"Layout {i + 1}"))
-        active_index = int(data.get("active_index", 0))
-        backup = None
-        raw_backup = data.get("device_backup")
-        if raw_backup is not None:
-            if not isinstance(raw_backup, dict):
-                raise ProfileError("device_backup must be an object")
-            backup = _parse_profile_data(raw_backup, default_name="Original device backup")
-        backup_taken = bool(data.get("backup_taken", False))
-        return normalise_layout_collection(LayoutCollection(
-            layouts=layouts,
-            active_index=active_index,
-            device_backup=backup,
-            backup_taken=backup_taken,
-        ))
+        else:
+            raw_layouts = data.get("layouts", [])
+            if not isinstance(raw_layouts, list):
+                raise ProfileError("layouts must be a list")
+            layouts: list[LayoutSlot] = []
+            for i, item in enumerate(raw_layouts):
+                if not isinstance(item, dict):
+                    raise ProfileError("layout must be an object")
+                layouts.append(_parse_profile_data(item, default_name=f"Layout {i + 1}"))
+            active_index = int(data.get("active_index", 0))
+            backup = None
+            raw_backup = data.get("device_backup")
+            if raw_backup is not None:
+                if not isinstance(raw_backup, dict):
+                    raise ProfileError("device_backup must be an object")
+                backup = _parse_profile_data(raw_backup, default_name="Original device backup")
+            backup_taken = bool(data.get("backup_taken", False))
+            collection = normalise_layout_collection(LayoutCollection(
+                layouts=layouts,
+                active_index=active_index,
+                device_backup=backup,
+                backup_taken=backup_taken,
+            ))
+        if migrating:
+            self.save_collection(collection)
+        return collection
 
     def save_collection(self, collection: LayoutCollection) -> None:
         collection = normalise_layout_collection(collection)
