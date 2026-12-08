@@ -1035,11 +1035,10 @@ class AppController:
 
         The GK65 has no configuration read-back, so no backup or read-back
         verification is attempted. Success means every packet was accepted by
-        the transport. The base layer is always sent; the Fn layer is never
-        sent to hardware because this firmware does not acknowledge it (Fn
-        edits stay local); lighting is sent only when it was modified.
-        Macros are not sent: their payload is decoded, but binding a macro to
-        a key is not implemented.
+        the transport. The base layer is always sent; the Fn layer is sent
+        only when it has local edits; lighting is sent only when it was
+        modified. Macros are not sent: their payload is decoded, but binding
+        a macro to a key is not implemented.
         """
         if not self.save_profile():
             return False
@@ -1047,6 +1046,8 @@ class AppController:
             (LAYER_BASE, self.keymap.function_assignments(LAYER_BASE))
         ]
         fn_edited = self.keymap.layer_modified_count(LAYER_FN) > 0
+        if fn_edited:
+            layers.append((LAYER_FN, self.keymap.function_assignments(LAYER_FN)))
         written: list[str] = []
         current = "lighting"
         _LOG.info(
@@ -1080,15 +1081,10 @@ class AppController:
         self._pending = False
         self._last_error = None
         self.save_profile()
-        note = (
-            " Fn edits stay local: this firmware does not acknowledge Fn writes."
-            if fn_edited
-            else ""
-        )
         self._set_status(
             f"Sent {self.active_layout_name} to {self.device_name}: "
             f"{', '.join(written)} acknowledged by the device "
-            "(no read-back verification is possible)." + note,
+            "(no read-back verification is possible).",
             "success",
         )
         self._notify("apply")

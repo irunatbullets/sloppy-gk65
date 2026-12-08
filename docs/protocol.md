@@ -65,20 +65,31 @@ Relevant functions:
 * `0x4390d3` — calls the helper for the Fn layer, only when the global at
   `0x5e6ea0` is non-zero.
 
-Packet shape, per static inspection:
+Packet shape, **verified on hardware for both layers (2026-12-08)**:
 
 ```
-A0 02 <04|05> <chunk 1..14> 0E A5 <54 data bytes> A5 00 00
+A0 02 04 <chunk 1..14> 0E <layer> <54 data bytes> A5 00 00
 ```
 
+* `<layer>` is `1` for the base layer and `2` for the Fn layer.
 * 14 chunks.
 * 54 data bytes per chunk.
 * 14 × 54 = 756 bytes total.
 * 756 / 6 = 126 six-byte key records (the OEM parser validates
   `matrix_index < 126`).
-* The trailing `A5` at byte offset 60 is part of the OEM packet and was
-  missing from the initial Python implementation.
+* The trailing `A5` at byte offset 60 is part of the OEM packet.
 * Each chunk must be acknowledged by the device before the next is sent.
+
+The OEM binary contains two dialects for this command:
+
+* `CDevKB` (`0x437f50`): `A0 02 <04|05> <chunk> 0E A5 <data> A5 00 00`.
+* `CDevLWKB` (`0x43a0f0`): `A0 02 04 <chunk> 0E <layer> <data> A5 00 00`.
+
+This GK65 firmware follows the **`CDevLWKB`** dialect: the layer byte must be
+at offset 5. Packets in the `CDevKB` form are acknowledged for the base layer
+but the Fn layer is silently ignored, which is why Fn writes appeared
+unsupported for so long. After the layer byte moved to offset 5, both layers
+acknowledged all 14 chunks.
 * The six data bytes are ``<matrix index> <type> <code> <flags> 00 00`` at
   offset ``matrix_index * 6``. The OEM matrix builders (`0x43bac0` base,
   `0x43bb80` Fn) write the index to byte 0 and the 32-bit function value to
@@ -103,18 +114,17 @@ the request:
 > layout should be re-applied with the corrected builder.
 
 ```
-04 a0 02 04 <chunk> 0e a5 <54 data bytes> a5 00 00
+04 a0 02 04 <chunk> 0e <layer> <54 data bytes> a5 00 00
 ```
 
-The Fn matrix write (`A0 02 05`) was attempted separately and received **no
-response at all** (500 ms and 3 s timeouts), including after a verified base
-write in the same session, which is the order the OEM uses. This firmware does
-not acknowledge Fn matrix writes even though the OEM code contains the path.
-`A0 02 03` itself *is* acknowledged by the device, but sending it before the
-Fn write did not change the result (tried 2026-12-08; the factory base matrix
-was restored afterwards).
+The Fn matrix write is **supported** by this firmware. Earlier attempts sent
+`A0 02 <05>` in the `CDevKB` dialect and received no response at all. Using the
+`CDevLWKB` dialect (layer byte at offset 5, value `2`) all 14 Fn chunks were
+acknowledged. A test write setting Fn+1 to `VK_A` was performed the same way.
 
-Ghidra decompilation of `CDevKB::ApplySetting` (`0x438920`) confirms the OEM
+`A0 02 03` is acknowledged by the device; its effect is still unknown.
+
+Ghidra decompilation of `CDevKB::ApplySetting` (`0x438920`) shows the OEM
 order: base matrix write, `Sleep(50)`, Fn matrix write only when the
 `HasFN` global (`0x5e6ea0`) is non-zero, `Sleep(50)`, and `ResetMatrix`
 (`A0 02 03`) only at the very end and only when a separate flag (`0x100`) is

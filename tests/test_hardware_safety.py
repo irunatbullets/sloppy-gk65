@@ -82,7 +82,7 @@ def test_apply_sends_keymap_layers_to_real_hardware_when_enabled(monkeypatch):
     assert "read-back" in app.status
 
 
-def test_fn_edits_are_not_sent_to_hardware(monkeypatch):
+def test_apply_sends_fn_layer_when_modified(monkeypatch):
     monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
     backend = FakeHardwareBackend()
     app = AppController(
@@ -90,13 +90,11 @@ def test_fn_edits_are_not_sent_to_hardware(monkeypatch):
     )
     assert app.assign_key(56, 0x42, layer="fn")  # Fn+End -> B
     assert app.apply()
-    # The Fn matrix write is not acknowledged by this firmware, so it is not
-    # attempted; the edit is kept locally.
     assert backend.writes == [
         ("lighting",),
         ("keymap", "base", 68),
+        ("keymap", "fn", 68),
     ]
-    assert "Fn edits stay local" in app.status
 
 
 def test_apply_sends_lighting_before_keymap_when_modified(monkeypatch):

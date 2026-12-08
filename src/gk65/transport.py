@@ -491,16 +491,22 @@ def build_matrix_payload(assignments: Mapping[int, Any] | None = None) -> bytes:
 def build_matrix_chunk_packet(subcmd: int, chunk_num: int, chunk: bytes) -> bytes:
     """Build one 63-byte SetMatrix report payload.
 
-    Confirmed layout from OemDrv.exe fcn.00437f50::
+    Confirmed on hardware (2026-12-08) for both layers::
 
-        A0 02 <04 base|05 fn> <chunk 1..14> 0E A5 <54 data bytes> A5 00 00
+        A0 02 04 <chunk 1..14> 0E <layer> <54 data bytes> A5 00 00
+
+    ``layer`` is ``1`` for the base layer and ``2`` for Fn.  This is the
+    ``CDevLWKB`` dialect in ``OemDrv.exe`` (layer at byte 5).  The other OEM
+    class (``CDevKB``) puts ``04``/``05`` at byte 2 and ``A5`` at byte 5;
+    this firmware does not acknowledge the Fn layer in that form.
     """
     if not 1 <= chunk_num <= MATRIX_CHUNKS:
         raise ValueError(f"chunk number out of range: {chunk_num}")
     if len(chunk) > MATRIX_CHUNK_DATA:
         raise ValueError(f"chunk too large: {len(chunk)} > {MATRIX_CHUNK_DATA}")
+    layer = 2 if subcmd == 0x05 else 1
     packet = (
-        bytes([MATRIX_CMD, 0x02, subcmd & 0xFF, chunk_num, 0x0E, 0xA5])
+        bytes([MATRIX_CMD, 0x02, 0x04, chunk_num, 0x0E, layer])
         + bytes(chunk)
         + b"\xA5"
     )
