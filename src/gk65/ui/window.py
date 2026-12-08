@@ -47,6 +47,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._selected_macro_id: str | None = None
         self._refreshing_macros = False
         self._refreshing_layer = False
+        self._refreshing_profile = False
         self._last_toast: str | None = None
 
         self.set_default_size(1_080, 780)
@@ -647,17 +648,21 @@ class MainWindow(Adw.ApplicationWindow):
             self._refreshing_layer = False
 
     def _refresh_layout_controls(self) -> None:
-        # Rebuild model only when needed.
-        names = [slot.name for slot in self._controller.layouts]
-        # simple rebuild
-        if getattr(self, "_layout_names_cache", None) != names:
-            # Gtk.StringList has no clear; rebuild
-            self._layout_model = Gtk.StringList.new(names)
-            self._layout_dropdown.set_model(self._layout_model)
-            self._layout_names_cache = list(names)
-        idx = self._controller.active_layout_index
-        if self._layout_dropdown.get_selected() != idx:
-            self._layout_dropdown.set_selected(idx)
+        self._refreshing_profile = True
+        try:
+            # Rebuild model only when needed.
+            names = [slot.name for slot in self._controller.layouts]
+            # simple rebuild
+            if getattr(self, "_layout_names_cache", None) != names:
+                # Gtk.StringList has no clear; rebuild
+                self._layout_model = Gtk.StringList.new(names)
+                self._layout_dropdown.set_model(self._layout_model)
+                self._layout_names_cache = list(names)
+            idx = self._controller.active_layout_index
+            if self._layout_dropdown.get_selected() != idx:
+                self._layout_dropdown.set_selected(idx)
+        finally:
+            self._refreshing_profile = False
         locked = self._controller.active_layout_locked
         self._delete_layout_btn.set_sensitive(
             len(self._controller.layouts) > 1 and not locked
@@ -939,6 +944,8 @@ class MainWindow(Adw.ApplicationWindow):
             self._toast(self._controller.status, "error")
 
     def _on_layout_selected(self, dropdown: Gtk.DropDown, _pspec: object) -> None:
+        if self._refreshing_profile:
+            return
         idx = dropdown.get_selected()
         if idx == Gtk.INVALID_LIST_POSITION:
             return
