@@ -75,6 +75,19 @@ PYTHONPATH=src python3 -m gk65                # INFO: connects, sends, errors
 GK65_DEBUG=1 PYTHONPATH=src python3 -m gk65   # DEBUG: adds full tracebacks
 ```
 
+Full app against the real keyboard, with debug output and hardware writes
+enabled:
+
+```bash
+GK65_DEBUG=1 GK65_ALLOW_HARDWARE_WRITE=1 PYTHONPATH=src python3 -m gk65 --backend hardware
+```
+
+Same with the simulated device (no keyboard attached):
+
+```bash
+GK65_DEBUG=1 GK65_BACKEND=mock PYTHONPATH=src python3 -m gk65
+```
+
 - `GK65_DEBUG=1` raises the log level to `DEBUG` (hardware failures then include
   the Python traceback).
 - The in-app **Settings → Debug logging** switch changes the level at runtime.
