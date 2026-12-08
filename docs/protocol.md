@@ -97,12 +97,16 @@ the request:
 04 a0 02 04 <chunk> 0e a5 <54 data bytes> a5 00 00
 ```
 
-The Fn layer (`A0 02 05`), `A0 02 03` and the macro commands were **not** sent.
+The Fn matrix write (`A0 02 05`) was attempted separately and received **no
+response at all** (500 ms and 3 s timeouts), including after a verified base
+write in the same session, which is the order the OEM uses. This firmware does
+not acknowledge Fn matrix writes even though the OEM code contains the path.
+`A0 02 03` and the macro commands were not sent.
 
-The payload for Fn keys not listed in `[FN]` is still a hypothesis (the OEM may
-write zeros or inherited base functions), so Fn writes remain a supervised
-experiment (`--send-default-layout --layer fn`). No read-back exists to check
-the result.
+Static analysis of `0x430e50` shows that for keys without an `[FN]` entry the
+OEM copies the base record before writing the Fn matrix, so inheritance is the
+OEM behaviour. That payload could not be verified on hardware because the
+device rejects the write. No read-back exists to check the result.
 
 ## Key function records
 
@@ -255,9 +259,11 @@ nor in the configuration keys inspected, so they are **unknown**, not assumed.
 
 ## Safety
 
-* Do not send `A0 02 03`, `A0 02 04`, `A0 02 05`, `A7`, `A8`, `AE`, `AA` or
-  `A5` to a physical keyboard from this project without captured evidence and
-  an explicit hardware opt-in.
+* `A0 02 04` (base matrix write) is verified on hardware; keep the explicit
+  `GK65_ALLOW_HARDWARE_WRITE=1` opt-in.
+* Do not send `A0 02 03`, `A0 02 05`, `A7`, `A8`, `AE`, `AA` or `A5` to a
+  physical keyboard without captured evidence and an explicit hardware opt-in.
+  `A0 02 05` was tried and is not acknowledged by this firmware.
 * Never invoke firmware update, bootloader or reset paths.
 * Keep transport tests read-only.
-* The native app is mock-only by design in this revision.
+* The default backend is the mock; hardware writes are opt-in.

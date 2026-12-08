@@ -1,28 +1,26 @@
 # Next Session Handover
 
-- **Updated:** 2026-12-08 (hardware write session)
-- **Current state:** Base-layer keymap write verified on the real GK65 (14/14
-  chunks acknowledged). Hardware apply path in the app no longer requires an
-  impossible read-back backup.
-- **Last completed milestone:** Hardware keymap write of the factory default
-  base layer.
+- **Updated:** 2026-12-08 (Fn, UI and packaging session)
+- **Current state:** Base-layer keymap write verified on hardware; the Fn
+  matrix write is not acknowledged by this firmware; key chooser fixed; CI
+  workflow added.
+- **Last completed milestone:** Hardware base-layer write and AppImage CI.
 - **Outstanding problems:**
-  - GitHub push still fails from this shell: no SSH key/agent
-    (`Permission denied (publickey)`). Local commits only.
+  - Fn matrix writes (`A0 02 05`) get no response from the device, so Fn
+    remaps cannot be sent even though the OEM code contains the path.
   - The OEM application is write-only; no configuration read-back exists.
-  - Fn-layer write is not verified: the payload for keys not listed in the
-    OEM `[FN]` section is a hypothesis, and a wrong write cannot be undone.
-  - Macro payload encoding is not decoded.
+  - Macro payload encoding is not decoded. The user can provide a macro file
+    saved by the OEM app.
   - The AppImage GUI launch was not verified (headless environment).
-- **Relevant files:** `src/gk65/transport.py` (`write_keymap`),
-  `src/gk65/backend.py` (`HardwareKeyboardBackend.last_write_acks`),
-  `src/gk65/application.py` (`_apply_to_hardware`), `src/gk65/__main__.py`
-  (`--send-default-layout`), `docs/protocol.md`.
-- **Tests performed:** `python3 -m pytest -q` → 155 passed, 6 skipped.
-- **Hardware performed:** `GK65_ALLOW_HARDWARE_WRITE=1 python3 -m gk65
-  --send-default-layout --layer base` on `/dev/hidraw4`; all 14 chunks
-  acknowledged.
-- **Pushed:** No (from this shell).
-- **Next recommended action:** ask the user to confirm all keys still type
-  correctly, then decide whether to attempt the Fn layer with a supervised
-  experiment.
+  - The new GitHub Actions workflow has not run yet.
+- **Relevant files:** `src/gk65/transport.py`, `src/gk65/backend.py`,
+  `src/gk65/application.py`, `src/gk65/ui/key_chooser.py`, `README.md`,
+  `.github/workflows/appimage.yml`, `docs/protocol.md`.
+- **Tests performed:** `python3 -m pytest -q` → 157 passed, 6 skipped.
+- **Hardware performed:**
+  - Base matrix write: 14/14 chunks acknowledged.
+  - Fn matrix write: no acknowledgement (not applied).
+- **Pushed:** Yes, `main` is up to date with `origin/main` (as of `9b9d706`).
+- **Next recommended action:** decode the macro payload once a sample macro
+  file from the OEM app is available; otherwise continue closing the feature
+  gap with the original application.

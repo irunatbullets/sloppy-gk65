@@ -16,6 +16,8 @@ Statuses: `TODO` · `IN PROGRESS` · `BLOCKED` · `VERIFICATION REQUIRED` · `CO
 | T10 | AppImage packaging | VERIFICATION REQUIRED | AppImage builds, launches and talks to hardware | CLI verified; GUI launch needs a real display |
 | T11 | Macro screen: remove extra minimize/maximize/close buttons | VERIFICATION REQUIRED | Macro page shows no window-control buttons | nested header bars now disable title buttons |
 | T12 | Make current keyboard configuration obvious in the UI | VERIFICATION REQUIRED | After "read", every key clearly shows its assigned function | per-key assignment list + read button honesty |
+| T13 | Key chooser popup: rows could not be selected | COMPLETE | Clicking a key in the chooser assigns it | `Adw.ActionRow` now activatable; regression test |
+| T14 | GitHub Actions AppImage workflow | VERIFICATION REQUIRED | Workflow builds and publishes an AppImage per version | `.github/workflows/appimage.yml`; needs a tag push to run |
 
 ## Notes
 
