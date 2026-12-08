@@ -21,6 +21,25 @@
   font-weight: 600;
 }
 
+.palette-swatch {
+  min-width: 0;
+  min-height: 0;
+  padding: 4px;
+}
+
+.palette-swatch .swatch {
+  border-radius: 6px;
+  border: 1px solid alpha(currentColor, 0.25);
+}
+
+.swatch-red { background-color: #ff0000; }
+.swatch-green { background-color: #00ff00; }
+.swatch-blue { background-color: #0000ff; }
+.swatch-yellow { background-color: #ffff00; }
+.swatch-magenta { background-color: #ff00ff; }
+.swatch-cyan { background-color: #00ffff; }
+.swatch-white { background-color: #ffffff; }
+
 .status-badge {
   padding: 2px 8px;
   border-radius: 999px;

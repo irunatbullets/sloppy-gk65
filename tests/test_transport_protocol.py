@@ -212,7 +212,7 @@ def test_allocate_macro_fails_without_ack(monkeypatch):
         transport.allocate_macro(0)
 
 
-def test_write_lighting_sends_parameters_then_empty_grid(monkeypatch):
+def test_write_lighting_sends_ae01_for_non_custom_effects(monkeypatch):
     monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
     sent = []
     monkeypatch.setattr(
@@ -224,13 +224,27 @@ def test_write_lighting_sends_parameters_then_empty_grid(monkeypatch):
     state = LightingState(effect=2, speed=3, brightness=7)
     transport.write_lighting(0, state.to_dict())
 
-    assert len(sent) == 2
+    assert len(sent) == 1
     assert sent[0][1] == bytes([0xAE, 0x01, 0x00, 0x00, 0x01, 0x03, 0x07, 0x00])
-    # Empty colour grid clears leftovers from an earlier Custom-mode write.
-    assert sent[1][1][:8] == bytes([0xAE, 0x01, 0x00, 0x00, 19, 3, 7, 0xFF])
-    assert sent[1][1][8:] == b"\xFF"
     # A5 01 (bootloader-related) and AA 00 (macro reset) are never sent.
     assert all(payload[0] not in (0xA5, 0xAA) for _, payload in sent)
+
+
+def test_write_lighting_sends_empty_grid_in_custom_mode(monkeypatch):
+    monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
+    sent = []
+    monkeypatch.setattr(
+        transport,
+        "write_raw",
+        lambda fd, rid, data: sent.append((rid, bytes(data))),
+    )
+
+    transport.write_lighting(0, LightingState(effect=21, speed=4, brightness=9).to_dict())
+
+    assert len(sent) == 1
+    assert sent[0][1] == bytes(
+        [0xAE, 0x01, 0x00, 0x00, 19, 4, 9, 0xFF, 0xFF]
+    )
 
 
 def test_write_lighting_requires_opt_in(monkeypatch):

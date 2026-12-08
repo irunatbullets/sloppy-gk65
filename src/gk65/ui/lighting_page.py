@@ -27,6 +27,80 @@ from ..model.lighting import (  # noqa: E402
 )
 from .keyboard_view import KeyboardBoard  # noqa: E402
 
+#: CSS classes carrying the device palette colours (see style.css).
+_PALETTE_CSS_CLASSES = (
+    "swatch-red",
+    "swatch-green",
+    "swatch-blue",
+    "swatch-yellow",
+    "swatch-magenta",
+    "swatch-cyan",
+    "swatch-white",
+)
+
+
+class PaletteSelector(Gtk.Box):
+    """A row of colour swatches limited to the device palette."""
+
+    def __init__(
+        self,
+        selected: int = 0,
+        on_selected: Callable[[int], None] | None = None,
+    ) -> None:
+        super().__init__(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+        self._on_selected = on_selected
+        self._buttons: list[Gtk.ToggleButton] = []
+        self._updating = False
+        group: Gtk.ToggleButton | None = None
+        for index, (name, css) in enumerate(zip(PALETTE_NAMES, _PALETTE_CSS_CLASSES)):
+            button = Gtk.ToggleButton()
+            button.add_css_class("palette-swatch")
+            if group is None:
+                group = button
+            else:
+                button.set_group(group)
+            button.set_tooltip_text(name)
+            swatch = Gtk.Box()
+            swatch.set_size_request(18, 18)
+            swatch.add_css_class("swatch")
+            swatch.add_css_class(css)
+            button.set_child(swatch)
+            button.connect("toggled", self._on_toggled, index)
+            self.append(button)
+            self._buttons.append(button)
+        self.set_selected(selected)
+
+    def _on_toggled(self, button: Gtk.ToggleButton, index: int) -> None:
+        if self._updating or not button.get_active():
+            return
+        if self._on_selected is not None:
+            self._on_selected(index)
+
+    def get_selected(self) -> int:
+        for index, button in enumerate(self._buttons):
+            if button.get_active():
+                return index
+        return -1
+
+    def set_selected(self, index: int) -> None:
+        if not 0 <= index < len(self._buttons):
+            return
+        if self._buttons[index].get_active():
+            return
+        self._updating = True
+        try:
+            self._buttons[index].set_active(True)
+        finally:
+            self._updating = False
+
+    def clear(self) -> None:
+        self._updating = True
+        try:
+            for button in self._buttons:
+                button.set_active(False)
+        finally:
+            self._updating = False
+
 
 class KeyColorDialog(Adw.Dialog):
     """Popup for choosing (or removing) one key's custom colour."""
@@ -58,11 +132,13 @@ class KeyColorDialog(Adw.Dialog):
             "Sent with the Custom lighting effect; the keyboard must be in "
             "Custom mode to show it."
         )
-        row = Adw.ComboRow(title="Key colour")
-        row.set_model(Gtk.StringList.new(list(PALETTE_NAMES)))
+        row = Adw.ActionRow(title="Key colour")
         index = find_palette_index(current_color) if current_color else 0
-        row.set_selected(index if index is not None else 0)
-        self._color_row = row
+        self._color_selector = PaletteSelector(
+            selected=index if index is not None else 0
+        )
+        self._color_selector.set_valign(Gtk.Align.CENTER)
+        row.add_suffix(self._color_selector)
         group.add(row)
         box.append(group)
 
@@ -85,8 +161,8 @@ class KeyColorDialog(Adw.Dialog):
         self.set_child(toolbar)
 
     def _on_apply(self, _button: Gtk.Button) -> None:
-        selected = self._color_row.get_selected()
-        if selected != Gtk.INVALID_LIST_POSITION:
+        selected = self._color_selector.get_selected()
+        if selected >= 0:
             self._on_choice("color", palette_color(selected))
         self.close()
 
@@ -223,14 +299,17 @@ class LightingPage(Gtk.Box):
         self._effect_row.connect("notify::selected", self._on_effect_changed)
         group.add(self._effect_row)
 
-        self._color_combo = Adw.ComboRow(
-            title="Static colour",
-            subtitle="Only colours the device palette supports are listed",
+        self._color_selector = PaletteSelector(
+            selected=0, on_selected=self._on_palette_selected
         )
-        self._color_combo.set_model(Gtk.StringList.new(list(PALETTE_NAMES)))
-        self._color_combo.connect("notify::selected", self._on_color_changed)
-        self._color_row = self._color_combo
-        group.add(self._color_combo)
+        self._color_selector.set_valign(Gtk.Align.CENTER)
+        color_row = Adw.ActionRow(
+            title="Static colour",
+            subtitle="Only colours the device palette supports are shown",
+        )
+        color_row.add_suffix(self._color_selector)
+        self._color_row = color_row
+        group.add(color_row)
 
         self._brightness = Gtk.Scale.new_with_range(
             Gtk.Orientation.HORIZONTAL, 0, MAX_BRIGHTNESS, 1
@@ -280,9 +359,10 @@ class LightingPage(Gtk.Box):
             self._speed.set_value(lighting.speed)
             self._direction_row.set_selected(DIRECTIONS.index(lighting.direction))
             index = find_palette_index(lighting.color)
-            self._color_combo.set_selected(
-                index if index is not None else Gtk.INVALID_LIST_POSITION
-            )
+            if index is None:
+                self._color_selector.clear()
+            else:
+                self._color_selector.set_selected(index)
             for mode, button in self._preset_buttons.items():
                 button.set_active(mode == lighting.effect)
             self._summary.set_text(lighting.summary())
@@ -329,13 +409,10 @@ class LightingPage(Gtk.Box):
             return
         self._controller.set_lighting_effect(row.get_selected() + 1)
 
-    def _on_color_changed(self, row: Adw.ComboRow, _pspec: object) -> None:
+    def _on_palette_selected(self, index: int) -> None:
         if self._refreshing:
             return
-        selected = row.get_selected()
-        if selected == Gtk.INVALID_LIST_POSITION:
-            return
-        self._controller.set_lighting_color(palette_color(selected))
+        self._controller.set_lighting_color(palette_color(index))
 
     def _on_brightness_changed(self, scale: Gtk.Scale) -> None:
         if self._refreshing:
@@ -359,6 +436,13 @@ class LightingPage(Gtk.Box):
             self.refresh()
 
     def _on_key_selected(self, matrix_index: int) -> None:
+        if self._controller.lighting.effect != 21:
+            if self._on_toast:
+                self._on_toast(
+                    "Per-key colours are only used by the Custom effect",
+                    "info",
+                )
+            return
         physical = self._controller.layout.get(matrix_index)
         label = physical.label if physical is not None else f"Key {matrix_index}"
         self._preview.set_highlight(matrix_index)

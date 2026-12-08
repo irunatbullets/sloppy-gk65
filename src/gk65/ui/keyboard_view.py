@@ -245,10 +245,10 @@ class KeyboardBoard(Gtk.DrawingArea):
         cr.save()
         cr.translate(offset_x, offset_y)
         cr.scale(scale, scale)
-        custom_mode = lighting.effect == 21 or bool(lighting.key_colors)
+        custom_mode = lighting.effect == 21
         for key in self._layout:
             override = lighting.key_colors.get(key.matrix_index)
-            if override is not None:
+            if custom_mode and override is not None:
                 red, green, blue = (
                     component / 255 for component in override
                 )
