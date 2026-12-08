@@ -86,6 +86,24 @@ A0 02 <04|05> <chunk 1..14> 0E A5 <54 data bytes> A5 00 00
 * The effect of the final `A0 02 03` (`ResetMatrix`) is **unknown**; it is
   not sent by the current implementation.
 
+### Verified on hardware (2026-12-08)
+
+The base-layer sequence was sent to a real GK65 (`3532:c0c2`, vendor interface
+`/dev/hidraw4`) with the factory matrix rebuilt from `Cfg.ini` (byte-identical
+756-byte payload). All 14 chunks were acknowledged. Each acknowledgement echoes
+the request:
+
+```
+04 a0 02 04 <chunk> 0e a5 <54 data bytes> a5 00 00
+```
+
+The Fn layer (`A0 02 05`), `A0 02 03` and the macro commands were **not** sent.
+
+The payload for Fn keys not listed in `[FN]` is still a hypothesis (the OEM may
+write zeros or inherited base functions), so Fn writes remain a supervised
+experiment (`--send-default-layout --layer fn`). No read-back exists to check
+the result.
+
 ## Key function records
 
 `Cfg.ini` `[KEY]` records have the form:

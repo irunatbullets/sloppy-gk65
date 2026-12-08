@@ -48,8 +48,7 @@ class FakeHardwareBackend(HardwareKeyboardBackend):
         raise RuntimeError("lighting not confirmed")
 
     def write_keymap(self, assignments, layer="base"):
-        self.writes.append(("keymap", layer))
-        raise AssertionError("should not be called when guard blocks")
+        self.writes.append(("keymap", layer, len(assignments)))
 
     def write_macros(self, macros):
         self.writes.append(("macros",))
@@ -68,6 +67,20 @@ def test_apply_blocked_for_real_hardware_without_explicit_enable(monkeypatch):
     assert not app.apply()
     assert "Refusing to write" in (app.last_error or "")
     assert backend.writes == []
+
+
+def test_apply_sends_keymap_layers_to_real_hardware_when_enabled(monkeypatch):
+    monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
+    backend = FakeHardwareBackend()
+    app = AppController(
+        layout=gk65_layout(), backend=backend, store=MemoryLayoutStore()
+    )
+    assert app.apply()
+    # Base layer only; the Fn payload is not confirmed. No lighting or
+    # macro writes.
+    assert backend.writes == [("keymap", "base", 68)]
+    assert "acknowledged" in app.status
+    assert "read-back" in app.status
 
 
 def test_read_from_real_hardware_is_not_faked(monkeypatch):

@@ -22,9 +22,17 @@ python3 -m gk65 --device /dev/hidraw4   # explicit vendor config interface
 python3 -m gk65 --probe                # read-only matrix query
 ```
 
-The default backend is the in-memory mock. Hardware writes additionally
-require `GK65_ALLOW_HARDWARE_WRITE=1` and explicit approval, because the write
-sequence has not been verified on hardware.
+Send the built-in factory layout (base layer verified on hardware):
+
+```bash
+GK65_ALLOW_HARDWARE_WRITE=1 python3 -m gk65 --send-default-layout
+GK65_ALLOW_HARDWARE_WRITE=1 python3 -m gk65 --send-default-layout --layer both
+```
+
+The default backend is the in-memory mock. Hardware writes require
+`GK65_ALLOW_HARDWARE_WRITE=1`. The base-layer write was verified on a real GK65
+(2026-12-08: all 14 chunks acknowledged); the Fn layer and macro payloads have
+not been verified, and the firmware offers no configuration read-back.
 
 ## Tests
 

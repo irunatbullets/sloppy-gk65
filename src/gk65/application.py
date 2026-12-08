@@ -766,20 +766,28 @@ class AppController:
         return True, "verified"
 
     def apply(self) -> bool:
-        """Send selected local layout to the keyboard and verify by read-back."""
+        """Send the selected local layout to the keyboard.
+
+        On the mock backend every layer is written and read back for
+        verification. On real hardware only the keymap layers are sent,
+        because lighting and macro encodings are unconfirmed; the result is
+        verified by the device's chunk acknowledgements alone (the firmware
+        has no configuration read-back).
+        """
         if not self.connected and not self.connect():
             return False
-        # Safety: block real-hardware writes until protocol is confirmed.
         if not getattr(self.backend.info, "is_mock", True):
             import os
             if os.environ.get("GK65_ALLOW_HARDWARE_WRITE", "").strip() != "1":
                 self._last_error = (
-                    "Refusing to write to real GK65 hardware: keymap/macro/lighting write protocol is not verified. "
-                    "Layouts were saved locally only. Set GK65_ALLOW_HARDWARE_WRITE=1 only for explicitly approved supervised tests."
+                    "Refusing to write to real GK65 hardware: set "
+                    "GK65_ALLOW_HARDWARE_WRITE=1 only for explicitly approved "
+                    "supervised tests. Layouts were saved locally only."
                 )
                 self._set_status(self._last_error, "error")
                 self._notify("apply")
                 return False
+            return self._apply_to_hardware()
         if not self.save_profile():
             return False
         if not self.ensure_device_backup():
@@ -817,6 +825,49 @@ class AppController:
         self.save_profile()
         self._set_status(
             f"Applied {self.active_layout_name} to {self.device_name} ({msg})",
+            "success",
+        )
+        self._notify("apply")
+        return True
+
+    def _apply_to_hardware(self) -> bool:
+        """Write the active layout to a real keyboard (write-only protocol).
+
+        The GK65 has no configuration read-back, so no backup or read-back
+        verification is attempted. Success means every matrix chunk was
+        acknowledged by the device. Only the base layer is sent: the Fn
+        payload for keys not listed in the OEM ``[FN]`` section is still a
+        hypothesis, and a wrong write cannot be undone. Lighting and macros
+        are not sent because their encodings are unconfirmed.
+        """
+        if not self.save_profile():
+            return False
+        layers: list[tuple[str, dict]] = [
+            (LAYER_BASE, self.keymap.assignments(LAYER_BASE))
+        ]
+        written: list[str] = []
+        layer = LAYER_BASE
+        try:
+            for layer, assignments in layers:
+                self.backend.write_keymap(assignments, layer)
+                written.append(layer)
+        except Exception as exc:
+            sent = ", ".join(written) if written else "none"
+            self._last_error = (
+                f"Hardware write failed on layer {layer}: {exc} "
+                f"(layers sent before failure: {sent})"
+            )
+            self._set_status(self._last_error, "error")
+            self._notify("apply")
+            return False
+
+        self._pending = False
+        self._last_error = None
+        self.save_profile()
+        self._set_status(
+            f"Sent {self.active_layout_name} to {self.device_name}: "
+            f"{', '.join(written)} layer(s) acknowledged by the device "
+            "(no read-back verification is possible)",
             "success",
         )
         self._notify("apply")

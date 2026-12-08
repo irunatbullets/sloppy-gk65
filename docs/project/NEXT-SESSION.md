@@ -1,26 +1,28 @@
 # Next Session Handover
 
-- **Updated:** 2026-12-08T08:00:00+01:00
-- **Current state:** Toolchain assessed, docs corrected, HID write framing
-  fixed from static analysis, AppImage built and CLI-tested.
-- **Last completed milestone:** AppImage packaging (T10, CLI verified).
-- **Current task:** UI fixes reported by the user (T11, T12).
+- **Updated:** 2026-12-08 (hardware write session)
+- **Current state:** Base-layer keymap write verified on the real GK65 (14/14
+  chunks acknowledged). Hardware apply path in the app no longer requires an
+  impossible read-back backup.
+- **Last completed milestone:** Hardware keymap write of the factory default
+  base layer.
 - **Outstanding problems:**
   - GitHub push still fails from this shell: no SSH key/agent
-    (`Permission denied (publickey)`), even though `origin/main` locally
-    matches the latest commit.
+    (`Permission denied (publickey)`). Local commits only.
   - The OEM application is write-only; no configuration read-back exists.
-  - The keymap write sequence is not verified on hardware.
+  - Fn-layer write is not verified: the payload for keys not listed in the
+    OEM `[FN]` section is a hypothesis, and a wrong write cannot be undone.
   - Macro payload encoding is not decoded.
   - The AppImage GUI launch was not verified (headless environment).
-- **Relevant files:** `docs/development/toolchain.md`,
-  `docs/development/build-and-run.md`, `docs/protocol.md`,
-  `src/gk65/transport.py`, `src/gk65/ui/window.py`,
-  `packaging/build-appimage.sh`.
-- **Tests performed:** `python3 -m pytest -q` → 149 passed, 6 skipped.
-  AppImage `--version` and `--list-devices` executed successfully.
-- **Last local commit:** see `git log -1`.
+- **Relevant files:** `src/gk65/transport.py` (`write_keymap`),
+  `src/gk65/backend.py` (`HardwareKeyboardBackend.last_write_acks`),
+  `src/gk65/application.py` (`_apply_to_hardware`), `src/gk65/__main__.py`
+  (`--send-default-layout`), `docs/protocol.md`.
+- **Tests performed:** `python3 -m pytest -q` → 155 passed, 6 skipped.
+- **Hardware performed:** `GK65_ALLOW_HARDWARE_WRITE=1 python3 -m gk65
+  --send-default-layout --layer base` on `/dev/hidraw4`; all 14 chunks
+  acknowledged.
 - **Pushed:** No (from this shell).
-- **Next recommended action:** fix the macro-page window buttons and the
-  current-configuration display, then verify the AppImage window on a real
-  desktop.
+- **Next recommended action:** ask the user to confirm all keys still type
+  correctly, then decide whether to attempt the Fn layer with a supervised
+  experiment.

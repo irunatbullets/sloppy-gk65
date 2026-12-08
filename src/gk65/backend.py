@@ -380,7 +380,16 @@ class HardwareKeyboardBackend(KeyboardBackend):
         self._transport = transport.HidTransport(device_path=device_path)
         self._connected = False
         self._info: DeviceInfo | None = None
+        self._last_write_acks: dict[str, list[bytes]] = {}
         # Do not open the device during construction. connect() does that.
+
+    @property
+    def last_write_acks(self) -> dict[str, tuple[bytes, ...]]:
+        """Per-layer matrix chunk acknowledgements from the last write."""
+        return {
+            layer: tuple(reports)
+            for layer, reports in self._last_write_acks.items()
+        }
 
     @property
     def _fd(self) -> int | None:
@@ -488,8 +497,12 @@ class HardwareKeyboardBackend(KeyboardBackend):
 
         # Send keymap using the transport layer
         try:
-            transport.write_keymap(self._fd, layer, validated)
+            self._last_write_acks[layer] = transport.write_keymap(
+                self._fd, layer, validated
+            )
         except OSError as exc:
+            raise BackendError(f"Failed to write keymap: {exc}") from exc
+        except RuntimeError as exc:
             raise BackendError(f"Failed to write keymap: {exc}") from exc
 
     def read_macros(self) -> list[dict[str, Any]]:

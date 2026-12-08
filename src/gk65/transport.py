@@ -497,8 +497,12 @@ def build_matrix_chunk_packet(subcmd: int, chunk_num: int, chunk: bytes) -> byte
     return packet.ljust(REPORT_SIZE - 1, b"\x00")
 
 
-def write_keymap(fd, layer: str | int, assignments: Mapping[int, Any]) -> None:
+def write_keymap(fd, layer: str | int, assignments: Mapping[int, Any]) -> list[bytes]:
     """Write one keymap layer using the OEM SetMatrix sequence.
+
+    Returns the acknowledgement report for each of the 14 chunks. The GK65
+    has no configuration read-back, so these acknowledgements are the only
+    evidence the device accepted the data.
 
     SAFETY: disabled by default. Requires ``GK65_ALLOW_HARDWARE_WRITE=1`` and
     an explicit approval for supervised hardware experiments. Every one of the
@@ -521,15 +525,19 @@ def write_keymap(fd, layer: str | int, assignments: Mapping[int, Any]) -> None:
         payload[i:i + MATRIX_CHUNK_DATA]
         for i in range(0, len(payload), MATRIX_CHUNK_DATA)
     ]
+    acks: list[bytes] = []
     for chunk_num, chunk in enumerate(chunks, start=1):
         write_raw(
             fd, REPORT_ID_CONFIG,
             build_matrix_chunk_packet(subcmd, chunk_num, chunk),
         )
-        if read_reports_blocking(fd, timeout_ms=500) is None:
+        ack = read_reports_blocking(fd, timeout_ms=500)
+        if ack is None:
             raise RuntimeError(
                 f"GK65 did not acknowledge matrix chunk {chunk_num}/{len(chunks)}"
             )
+        acks.append(ack)
+    return acks
 
 
 def read_macros(fd) -> list[dict[str, Any]]:

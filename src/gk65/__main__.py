@@ -41,6 +41,21 @@ def _parse_args(argv: list[str]) -> tuple[argparse.Namespace, list[str]]:
         help="connect to the selected GK65 and perform a safe read-only HID probe (no config writes)",
     )
     parser.add_argument(
+        "--send-default-layout",
+        action="store_true",
+        help=(
+            "send the built-in factory layout to the GK65 and exit "
+            "(requires GK65_ALLOW_HARDWARE_WRITE=1; the device acknowledges "
+            "each chunk but cannot be read back)"
+        ),
+    )
+    parser.add_argument(
+        "--layer",
+        choices=["base", "fn", "both"],
+        default="base",
+        help="layer(s) for --send-default-layout (default: base)",
+    )
+    parser.add_argument(
         "--smoke-test",
         action="store_true",
         help="start the window and quit automatically (for CI/display checks)",
@@ -75,6 +90,47 @@ def main(argv: list[str] | None = None) -> int:
                 f"name={d['hid_name']!r} phys={d['hid_phys']!r}"
             )
         return 0
+
+    if args.send_default_layout:
+        from .backend import HardwareKeyboardBackend
+        from .model.keymap import Keymap
+        from .model.layout import gk65_layout
+
+        device_path = args.device or os.environ.get("GK65_DEVICE_PATH")
+        backend = HardwareKeyboardBackend(device_path=device_path)
+        try:
+            info = backend.connect()
+            print(
+                f"Connected to {info.name} "
+                f"({info.vendor_id:04x}:{info.product_id:04x}) "
+                f"at {backend._transport.selected_path}"
+            )
+            keymap = Keymap(gk65_layout())
+            layers = ["base", "fn"] if args.layer == "both" else [args.layer]
+            for layer in layers:
+                values = (
+                    keymap.assignments(layer)
+                    if layer == "base"
+                    else keymap.function_assignments(layer)
+                )
+                backend.write_keymap(values, layer)
+                acks = backend.last_write_acks.get(layer, ())
+                print(f"{layer}: {len(acks)} chunk acknowledgement(s)")
+                for number, ack in enumerate(acks, start=1):
+                    print(f"  {number:02d}: {ack.hex(' ')}")
+            print(
+                "Done. The GK65 has no configuration read-back; "
+                "verify the keys manually."
+            )
+            return 0
+        except Exception as exc:
+            print(f"Send failed: {exc}")
+            return 1
+        finally:
+            try:
+                backend.disconnect()
+            except Exception:
+                pass
 
     if args.probe:
         from .backend import HardwareKeyboardBackend
