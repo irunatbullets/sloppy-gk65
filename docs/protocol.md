@@ -110,7 +110,9 @@ The Fn matrix write (`A0 02 05`) was attempted separately and received **no
 response at all** (500 ms and 3 s timeouts), including after a verified base
 write in the same session, which is the order the OEM uses. This firmware does
 not acknowledge Fn matrix writes even though the OEM code contains the path.
-`A0 02 03` and the macro commands were not sent.
+`A0 02 03` itself *is* acknowledged by the device, but sending it before the
+Fn write did not change the result (tried 2026-12-08; the factory base matrix
+was restored afterwards).
 
 Ghidra decompilation of `CDevKB::ApplySetting` (`0x438920`) confirms the OEM
 order: base matrix write, `Sleep(50)`, Fn matrix write only when the
