@@ -15,5 +15,9 @@
   `docs/project/task-tracker.md`, `src/gk65/transport.py`,
   `src/gk65/backend.py`, `docs/reverse-engineering/hid-read-protocol.md`.
 - **Tests performed:** `python3 -m pytest -q` → 133 passed, 6 skipped.
+- **Last local commit:** `2c9a8d7` (docs: toolchain assessment and project
+  documentation foundation).
+- **Pushed:** No. `git push origin main` failed with
+  `Permission denied (publickey)`.
 - **Next recommended action:** provide GitHub SSH access, then approve the
   next milestone (protocol investigation or packaging spike).
