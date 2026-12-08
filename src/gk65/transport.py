@@ -456,11 +456,17 @@ def read_keymap(fd, layer: str = "base") -> dict[int, Any]:
 
 
 def build_matrix_payload(assignments: Mapping[int, Any] | None = None) -> bytes:
-    """Build the 756-byte matrix payload (126 six-byte function records).
+    """Build the 756-byte matrix payload (126 six-byte records).
 
-    The record layout ``(type, code, flags, 0, 0, 0)`` at offset
-    ``matrix_index * 6`` is inferred from Cfg.ini and the OEM parser, which
-    validates the index against 126 slots (OemDrv.exe 0x431f7f).
+    Record layout confirmed from the OEM matrix builders (``0x43bac0`` and
+    ``0x43bb80``)::
+
+        <matrix index> <type> <code> <flags> 00 00
+
+    The OEM writes the matrix index to byte 0 of the record at offset
+    ``matrix_index * 6`` and the 32-bit function value ``(type, code, flags)``
+    at bytes 1-4.  ``FUN_004309b0`` also compares field 0 across key entries and
+    reports "has the same matrix index", which confirms byte 0 is the index.
     """
     matrix = bytearray(MATRIX_RECORDS * MATRIX_RECORD_SIZE)
     for idx, value in (assignments or {}).items():
@@ -476,7 +482,9 @@ def build_matrix_payload(assignments: Mapping[int, Any] | None = None) -> bytes:
         else:
             t, code, flags = 0x02, int(value) & 0xFF, 0x00
         off = i * MATRIX_RECORD_SIZE
-        matrix[off:off + MATRIX_RECORD_SIZE] = bytes([t, code, flags, 0x00, 0x00, 0x00])
+        matrix[off:off + MATRIX_RECORD_SIZE] = bytes(
+            [i, t, code, flags, 0x00, 0x00]
+        )
     return bytes(matrix)
 
 

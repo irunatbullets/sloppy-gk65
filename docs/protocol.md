@@ -79,10 +79,13 @@ A0 02 <04|05> <chunk 1..14> 0E A5 <54 data bytes> A5 00 00
 * The trailing `A5` at byte offset 60 is part of the OEM packet and was
   missing from the initial Python implementation.
 * Each chunk must be acknowledged by the device before the next is sent.
-* The six data bytes are the `type, code, flags` function record followed by
-  three zero bytes, stored at offset `matrix_index * 6`. Record order inside
-  the payload follows the matrix index, confirmed by the `Cfg.ini` indices
-  (21, 22, 23, ...) and the parser's `< 126` bound.
+* The six data bytes are ``<matrix index> <type> <code> <flags> 00 00`` at
+  offset ``matrix_index * 6``. The OEM matrix builders (`0x43bac0` base,
+  `0x43bb80` Fn) write the index to byte 0 and the 32-bit function value to
+  bytes 1-4; `FUN_004309b0` compares byte 0 across key entries and warns
+  "Key%d and Key%d has the same matrix index", which confirms byte 0 is the
+  index. Macro key records use function type `0xF0`-`0xF3` with the macro id
+  as the code byte.
 * The effect of the final `A0 02 03` (`ResetMatrix`) is **unknown**; it is
   not sent by the current implementation.
 
@@ -92,6 +95,12 @@ The base-layer sequence was sent to a real GK65 (`3532:c0c2`, vendor interface
 `/dev/hidraw4`) with the factory matrix rebuilt from `Cfg.ini` (byte-identical
 756-byte payload). All 14 chunks were acknowledged. Each acknowledgement echoes
 the request:
+
+> **Correction (2026-12-08, later session):** that payload used the record
+> layout `type, code, flags, 0, 0, 0`. Ghidra shows the OEM writes
+> `<index> <type> <code> <flags> 0 0` instead. The chunks were acknowledged at
+> the command level, but the records written were probably wrong; the factory
+> layout should be re-applied with the corrected builder.
 
 ```
 04 a0 02 04 <chunk> 0e a5 <54 data bytes> a5 00 00

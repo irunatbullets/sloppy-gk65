@@ -21,8 +21,8 @@ def test_matrix_payload_record_at_matrix_index_times_six():
         21: 0x1B,
         22: {"type": 0x04, "code": 0x22, "flags": 0x00},
     })
-    assert payload[21 * 6:21 * 6 + 6] == bytes([0x02, 0x1B, 0x00, 0, 0, 0])
-    assert payload[22 * 6:22 * 6 + 6] == bytes([0x04, 0x22, 0x00, 0, 0, 0])
+    assert payload[21 * 6:21 * 6 + 6] == bytes([21, 0x02, 0x1B, 0x00, 0, 0])
+    assert payload[22 * 6:22 * 6 + 6] == bytes([22, 0x04, 0x22, 0x00, 0, 0])
     # untouched slots stay zero
     assert payload[0:6] == bytes(6)
 
