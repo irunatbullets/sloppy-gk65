@@ -11,3 +11,7 @@ docs/reverse-engineering/dll-analysis/rdata_*
 docs/reverse-engineering/dll-analysis/*.bin
 docs/reverse-engineering/dll-analysis/*.hex
 docs/reverse-engineering/dll-analysis/all_strings.txt
+
+# Editor swap files
+*.swp
+*~
