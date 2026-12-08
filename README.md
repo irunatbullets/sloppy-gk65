@@ -1,18 +1,21 @@
 # GK65 Native
 
-A native Linux application (Python, GTK4, libadwaita) for remapping keys and
-managing macros on the Geeky GK65 keyboard (USB `3532:c0c2`).
+A native Linux application (Python, GTK4, libadwaita) for remapping keys,
+managing macros and controlling the lighting of the Geeky GK65 keyboard
+(USB `3532:c0c2`).
 
 ## Status
 
 | Area | State |
 |---|---|
-| Key remapping UI | Works against the mock device; layout profiles are saved locally |
+| Key remapping UI | Works; any number of named profiles are saved locally |
 | Sending the base keymap to hardware | **Verified** on a real GK65 (all 14 chunks acknowledged) |
 | Configuration read-back | **Not supported by the firmware** (the OEM app is write-only) |
 | Fn-layer write | **Not acknowledged** by this firmware (verified 2026-12-08) |
-| Macro editor | Works locally; upload encoding is not decoded yet |
-| Lighting | Out of scope in this revision |
+| Macro payload encoding | Decoded from the OEM app; upload acknowledged by the device |
+| Macro key binding | Not implemented yet (the OEM record variants are not decoded) |
+| Lighting | Custom-mode per-key colours **verified** on hardware; simple effect parameters are accepted but showed no visible change |
+| Side LED | Command shape decoded; argument meaning unknown |
 
 ## Requirements
 
@@ -24,14 +27,20 @@ managing macros on the Geeky GK65 keyboard (USB `3532:c0c2`).
 ## Run from the source tree
 
 ```bash
-PYTHONPATH=src python3 -m gk65                    # mock device (default)
-PYTHONPATH=src python3 -m gk65 --backend hardware # real GK65
+PYTHONPATH=src python3 -m gk65                    # auto: real keyboard if present
+PYTHONPATH=src python3 -m gk65 --backend hardware # force the real GK65
+PYTHONPATH=src python3 -m gk65 --backend mock     # force the simulated device
 PYTHONPATH=src python3 -m gk65 --list-devices     # show HID interfaces
 PYTHONPATH=src python3 -m gk65 --probe            # read-only hardware probe
 ```
 
-The default backend is an in-memory mock, so the app is safe to run without a
-keyboard attached.
+The app prefers the real keyboard when it is attached. Without one it shows a
+"Please plug in your keyboard" state; set `GK65_BACKEND=mock` (or pass
+`--backend mock`) to keep working with the simulated device.
+
+Profiles are stored in `$XDG_CONFIG_HOME/gk65/` (`~/.config/gk65/` by default)
+as `layouts.json`, so the file can be kept in dotfiles. Data from the old
+`~/.local/share/gk65/` location is migrated automatically.
 
 ## Send a layout to the keyboard
 
@@ -41,9 +50,11 @@ Writes to real hardware require an explicit opt-in:
 GK65_ALLOW_HARDWARE_WRITE=1 PYTHONPATH=src python3 -m gk65 --backend hardware
 ```
 
-Then use **Send Layout to Keyboard** in the window. Only the base layer is
-written automatically; the Fn layer is sent only when it has local edits (this
-firmware does not acknowledge Fn writes).
+Then use **Send Layout to Keyboard** (or `Ctrl+S`) in the window. Sending also
+saves the active profile first. The base layer is always written; the Fn layer
+is sent only when it has local edits (this firmware does not acknowledge Fn
+writes). Lighting is sent when the effect is Custom, and macros are uploaded
+from the macro page.
 
 The factory layout can also be sent from the command line:
 
@@ -52,8 +63,33 @@ GK65_ALLOW_HARDWARE_WRITE=1 PYTHONPATH=src python3 -m gk65 --send-default-layout
 ```
 
 There is **no read-back** from this keyboard: the device acknowledges each
-matrix chunk but cannot report its configuration. A wrong write cannot be
-undone from Linux; the OEM Windows utility is the recovery path.
+packet but cannot report its configuration. A wrong write cannot be undone
+from Linux; the OEM Windows utility is the recovery path.
+
+## Debugging in the terminal
+
+The app logs to stderr when started from a terminal:
+
+```bash
+PYTHONPATH=src python3 -m gk65                # INFO: connects, sends, errors
+GK65_DEBUG=1 PYTHONPATH=src python3 -m gk65   # DEBUG: adds full tracebacks
+```
+
+- `GK65_DEBUG=1` raises the log level to `DEBUG` (hardware failures then include
+  the Python traceback).
+- The in-app **Settings → Debug logging** switch changes the level at runtime.
+- Errors are always logged with their real message, e.g.
+  `ERROR gk65.application: hardware write failed on base: ...`, so they can be
+  copied from the terminal.
+
+Other useful environment variables:
+
+| Variable | Effect |
+|---|---|
+| `GK65_BACKEND=mock\|hardware` | Force a backend instead of auto-detection |
+| `GK65_DEVICE_PATH=/dev/hidraw4` | Use a specific hidraw node |
+| `GK65_LAYOUTS_PATH=/path/layouts.json` | Use a specific profile store |
+| `GK65_ALLOW_HARDWARE_WRITE=1` | Allow writes to the physical keyboard |
 
 ## Tests
 
@@ -72,8 +108,8 @@ packaging/build-appimage.sh
 ```
 
 The GitHub Actions workflow (`.github/workflows/appimage.yml`) builds an
-AppImage for every `v*` tag and publishes it as a release asset; it can also be
-run manually.
+AppImage for every `v*` tag, publishes it as a release asset and writes
+automatically generated release notes; it can also be run manually.
 
 ## Documentation
 
@@ -81,3 +117,4 @@ run manually.
 - `docs/protocol.md` - HID protocol findings and confidence levels
 - `docs/reverse-engineering/` - static analysis of the OEM Windows application
 - `docs/journal/` - dated engineering journal
+- `docs/ui-review-checklist.md` - what to check in the alternative UI branch
