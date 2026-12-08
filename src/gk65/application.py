@@ -343,6 +343,19 @@ class AppController:
         return self._layouts.get_active().name
 
     @property
+    def active_layout_locked(self) -> bool:
+        return bool(self._layouts.get_active().locked)
+
+    def _require_editable(self) -> bool:
+        if self.active_layout_locked:
+            self._set_status(
+                "The default profile is read-only. Create a profile to customize.",
+                "warning",
+            )
+            return False
+        return True
+
+    @property
     def device_backup(self) -> LayoutSlot | None:
         return self._layouts.device_backup
 
@@ -373,6 +386,8 @@ class AppController:
         return True
 
     def rename_active_layout(self, name: str) -> bool:
+        if not self._require_editable():
+            return False
         name = name.strip()
         if not name:
             self._set_status("Layout name must not be empty", "warning")
@@ -429,6 +444,8 @@ class AppController:
         return True
 
     def reset_active_layout(self) -> bool:
+        if not self._require_editable():
+            return False
         layouts = list(self._layouts.layouts)
         idx = self._layouts.active_index
         name = layouts[idx].name
@@ -476,6 +493,9 @@ class AppController:
 
     def delete_active_layout(self) -> bool:
         """Delete the active profile; at least one profile always remains."""
+        if self.active_layout_locked:
+            self._set_status("The default profile cannot be deleted", "warning")
+            return False
         if len(self._layouts.layouts) <= 1:
             self._set_status("At least one profile must remain", "warning")
             return False
@@ -533,6 +553,8 @@ class AppController:
         keycode: int | KeyFunction,
         layer: str | None = None,
     ) -> bool:
+        if not self._require_editable():
+            return False
         target_layer = self._resolve_layer(layer)
         try:
             self.keymap.set_key(matrix_index, keycode, target_layer)
@@ -554,6 +576,8 @@ class AppController:
     def disable_key(
         self, matrix_index: int, layer: str | None = None
     ) -> bool:
+        if not self._require_editable():
+            return False
         target_layer = self._resolve_layer(layer)
         try:
             self.keymap.disable(matrix_index, target_layer)
@@ -569,6 +593,8 @@ class AppController:
         return True
 
     def reset_key(self, matrix_index: int, layer: str | None = None) -> bool:
+        if not self._require_editable():
+            return False
         target_layer = self._resolve_layer(layer)
         try:
             self.keymap.reset_key(matrix_index, target_layer)
@@ -584,6 +610,8 @@ class AppController:
         return True
 
     def reset_all_remaps(self) -> None:
+        if not self._require_editable():
+            return
         if not self.keymap.is_modified:
             self._set_status("No remaps to reset", "info")
             return
@@ -596,6 +624,8 @@ class AppController:
     # Lighting
     # ------------------------------------------------------------------
     def _mutate_lighting(self, operation: Callable[[LightingState], None]) -> bool:
+        if not self._require_editable():
+            return False
         try:
             operation(self.lighting)
         except LightingError as exc:
@@ -668,6 +698,8 @@ class AppController:
     # Macros
     # ------------------------------------------------------------------
     def create_macro(self, name: str | None = None) -> Macro | None:
+        if not self._require_editable():
+            return None
         try:
             macro = self.macros.create(name)
         except MacroError as exc:
@@ -680,6 +712,8 @@ class AppController:
         return macro
 
     def delete_macro(self, macro_id: str) -> bool:
+        if not self._require_editable():
+            return False
         try:
             macro = self.macros.get(macro_id)
             self.macros.remove(macro_id)
@@ -934,6 +968,8 @@ class AppController:
         verified by the device's chunk acknowledgements alone (the firmware
         has no configuration read-back).
         """
+        if not self._require_editable():
+            return False
         if not self.connected and not self.connect():
             return False
         if not getattr(self.backend.info, "is_mock", True):

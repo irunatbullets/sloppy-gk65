@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 import gi
 
 gi.require_version("Gtk", "4.0")
@@ -59,6 +61,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._view_stack.set_hexpand(True)
 
         self._build_header()
+        self._build_banner()
         self._build_status_bar()
         self._build_keys_page()
         self._build_macros_page()
@@ -119,6 +122,13 @@ class MainWindow(Adw.ApplicationWindow):
         header.pack_end(menu_button)
 
         self._toolbar.add_top_bar(header)
+
+    def _build_banner(self) -> None:
+        self._banner = Adw.Banner(title="Please plug in your keyboard")
+        self._banner.connect(
+            "button-clicked", lambda *_args: self._on_new_layout(None)
+        )
+        self._toolbar.add_top_bar(self._banner)
 
     def _build_profile_controls(self) -> Gtk.Widget:
         bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
@@ -583,7 +593,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._profile_badge.set_text(" · ".join(parts))
 
         pending = self._controller.pending
-        self._apply_button.set_sensitive(True)
+        self._refresh_availability()
         self._apply_button.set_label(
             "Send Layout to Keyboard" + (" •" if pending else "")
         )
@@ -592,14 +602,39 @@ class MainWindow(Adw.ApplicationWindow):
             + "Save the selected local profile and send it to the keyboard "
             "(hardware writes require explicit approval; read-back is not supported)"
         )
-        self._reset_button.set_sensitive(self._controller.keymap.is_modified)
-        self._undo_button.set_sensitive(self._controller.can_undo)
-        self._redo_button.set_sensitive(self._controller.can_redo)
+        self._reset_button.set_sensitive(
+            self._editable and self._controller.keymap.is_modified
+        )
+        self._undo_button.set_sensitive(self._editable and self._controller.can_undo)
+        self._redo_button.set_sensitive(self._editable and self._controller.can_redo)
         if hasattr(self, "_settings_device_row"):
             self._settings_device_row.set_subtitle(self._controller.device_name)
             self._settings_backend_row.set_subtitle(
                 "mock (simulated)" if self._controller.is_mock else "hardware"
             )
+
+    def _refresh_availability(self) -> None:
+        """Enable the workbench only with a keyboard and an editable profile."""
+        explicit_mock = os.environ.get("GK65_BACKEND", "").strip().lower() == "mock"
+        keyboard_ready = self._controller.connected and (
+            not self._controller.is_mock or explicit_mock
+        )
+        locked = self._controller.active_layout_locked
+        self._editable = keyboard_ready and not locked
+        self._view_stack.set_sensitive(self._editable)
+        self._apply_button.set_sensitive(self._editable)
+        if not keyboard_ready:
+            self._banner.set_title("Please plug in your keyboard")
+            self._banner.set_button_label(None)
+            self._banner.set_revealed(True)
+        elif locked:
+            self._banner.set_title(
+                "The default profile is read-only. Create a profile to customize the keyboard."
+            )
+            self._banner.set_button_label("New Profile")
+            self._banner.set_revealed(True)
+        else:
+            self._banner.set_revealed(False)
 
     def _refresh_key_summary(self) -> None:
         keymap = self._controller.keymap

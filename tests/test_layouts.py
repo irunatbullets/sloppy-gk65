@@ -90,6 +90,38 @@ def test_read_from_device_loads_into_active_layout():
     assert app.device_backup is not None
 
 
+def test_read_only_default_profile_guards_edits():
+    from gk65.storage import read_only_default_collection
+
+    app = AppController(
+        layout=gk65_layout(),
+        backend=MockKeyboardBackend(),
+        store=MemoryLayoutStore(read_only_default_collection()),
+    )
+    assert app.active_layout_locked
+    assert app.active_layout_name == "Default"
+    assert not app.assign_key(21, 0x41)
+    assert not app.set_lighting_effect(8)
+    assert app.create_macro() is None
+    assert not app.rename_active_layout("Nope")
+    assert not app.delete_active_layout()
+    # Creating a profile unlocks editing.
+    assert app.create_layout("Mine")
+    assert not app.active_layout_locked
+    assert app.assign_key(21, 0x41)
+
+
+def test_locked_flag_persists(tmp_path):
+    from gk65.storage import read_only_default_collection
+
+    path = tmp_path / "layouts.json"
+    JsonLayoutStore(path).save_collection(read_only_default_collection())
+    loaded = JsonLayoutStore(path).load_collection()
+    assert loaded is not None
+    assert loaded.layouts[0].locked
+    assert loaded.layouts[0].name == "Default"
+
+
 def test_apply_backs_up_and_verifies():
     backend = MockKeyboardBackend(initial_keymap={21: 0x1B})
     app = AppController(layout=gk65_layout(), backend=backend, store=MemoryLayoutStore())

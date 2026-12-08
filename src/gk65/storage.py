@@ -48,6 +48,7 @@ class ProfileData:
     fn_overrides: dict[int, dict[str, int] | None] = field(default_factory=dict)
     lighting: dict[str, Any] | None = None
     name: str = "Layout 1"
+    locked: bool = False
 
 
 # Backwards-compatible name used by the 4-layout store.
@@ -210,6 +211,7 @@ def _parse_profile_data(data: Mapping[str, Any], *, default_name: str = "Layout 
         fn_overrides=fn_overrides,
         lighting=raw_lighting,
         name=name,
+        locked=bool(data.get("locked", False)),
     )
 
 
@@ -225,6 +227,8 @@ def _layout_to_payload(layout: LayoutSlot) -> dict[str, Any]:
         }
     if layout.lighting is not None:
         payload["lighting"] = dict(layout.lighting)
+    if layout.locked:
+        payload["locked"] = True
     return payload
 
 
@@ -234,6 +238,21 @@ def default_layout_collection() -> LayoutCollection:
         for i in range(INITIAL_LAYOUT_COUNT)
     ]
     return LayoutCollection(layouts=layouts, active_index=0, device_backup=None, backup_taken=False)
+
+
+def read_only_default_collection() -> LayoutCollection:
+    """Collection a fresh installation starts with: one read-only profile.
+
+    The application seeds this on first launch; the core default above stays
+    editable so programmatic use and tests are not forced into the locked
+    state.
+    """
+    return LayoutCollection(
+        layouts=[LayoutSlot(overrides={}, macros=[], name="Default", locked=True)],
+        active_index=0,
+        device_backup=None,
+        backup_taken=False,
+    )
 
 
 def normalise_layout_collection(collection: LayoutCollection | None) -> LayoutCollection:
@@ -259,6 +278,7 @@ def normalise_layout_collection(collection: LayoutCollection | None) -> LayoutCo
             fn_overrides=dict(slot.fn_overrides),
             lighting=json.loads(json.dumps(slot.lighting)) if slot.lighting is not None else None,
             name=candidate,
+            locked=slot.locked,
         ))
     active = min(max(collection.active_index, 0), len(fixed) - 1)
     backup = collection.device_backup

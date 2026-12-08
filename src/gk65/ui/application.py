@@ -52,7 +52,17 @@ class Gk65Application(Adw.Application):
     def do_activate(self) -> None:
         if self._window is None:
             import os
-            backend_name = os.environ.get("GK65_BACKEND", "mock").strip().lower()
+            backend_name = os.environ.get("GK65_BACKEND", "").strip().lower()
+            if not backend_name:
+                # Prefer the real keyboard when it is present. Without one the
+                # window shows a "please plug in your keyboard" state; set
+                # GK65_BACKEND=mock to work with the simulated device instead.
+                from ..transport import enumerate_devices
+
+                try:
+                    backend_name = "hardware" if enumerate_devices() else "mock"
+                except Exception:
+                    backend_name = "mock"
             if backend_name == "hardware":
                 from ..backend import HardwareKeyboardBackend
                 device_path = os.environ.get("GK65_DEVICE_PATH")
@@ -60,7 +70,18 @@ class Gk65Application(Adw.Application):
             else:
                 from ..backend import MockKeyboardBackend
                 backend = MockKeyboardBackend()
-            self.controller = AppController(store=JsonLayoutStore(), backend=backend)
+            store = JsonLayoutStore()
+            # A fresh installation starts with one read-only profile; the user
+            # creates a profile to customize the keyboard.
+            try:
+                fresh = store.load_collection() is None
+            except Exception:
+                fresh = False
+            if fresh:
+                from ..storage import read_only_default_collection
+
+                store.save_collection(read_only_default_collection())
+            self.controller = AppController(store=store, backend=backend)
             if backend_name != "hardware":
                 from ..model.keymap import LAYER_BASE, LAYER_FN
 
