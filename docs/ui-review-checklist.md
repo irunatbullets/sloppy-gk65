@@ -39,8 +39,9 @@ and I will work through whatever you wrote.
 - [ ] Send Layout to Keyboard is still enabled on Default (it can be written
       to the keyboard, it just cannot be edited).
   - Notes:
-- [ ] Creating a profile (banner button or `+`) unlocks the work area and makes
-      the new profile active.
+- [ ] Creating a profile (banner button or `+`) unlocks the work area, makes
+      the new profile active and the dropdown shows it (it must not jump back
+      to the first profile).
   - Notes:
 - [ ] Restarting the app reopens the last active profile.
   - Notes:
