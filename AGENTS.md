@@ -48,7 +48,11 @@ The application should support:
 
 ## Scope
 
-Concentrate on key remapping and macros. Do not implement lighting controls, firmware management or unrelated features unless explicitly requested.
+The goal is feature parity with the original Windows application (or better)
+on Linux: key remapping, macros, lighting controls and their configuration UI.
+
+Firmware management stays out of scope: never implement firmware update,
+bootloader, reset or recovery operations.
 
 ## Working Style
 

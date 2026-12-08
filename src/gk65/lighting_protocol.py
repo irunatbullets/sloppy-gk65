@@ -1,81 +1,124 @@
-"""Hypothetical RGB command builders for the GK65.
+"""Lighting command builders for the GK65.
+
+Recovered from ``OemDrv.exe`` by Ghidra decompilation (2026-12-08).
+
+Main LED parameters -- ``SetLED`` (``0x4382b0``)::
+
+    AE 01 <nLED> <nSpeed> <nLight> <nColor>
+
+* ``nLED`` is field 0 of the mode's ``LedOptN`` row in ``Cfg.ini``.
+* ``nSpeed`` and ``nLight`` are the UI speed and brightness bytes.
+* ``nColor`` is an index into the ``PickColor`` palette, not an RGB value.
+  The default palette (used when ``Cfg.ini`` has no ``PickColor``) is
+  red, green, blue, yellow, magenta, cyan, white in Windows ``COLORREF``
+  order (``0x00BBGGRR``).
+* For modes whose ``LedOptN`` field 3 is ``0`` the OEM replaces the index with
+  ``NoColorVal[mode]`` (absent from the shipped ``Cfg.ini``, so ``0``).
+  For field 3 values ``8``/``9`` it sends ``index + 1`` when the per-mode
+  direction value is ``0`` and ``0`` otherwise; the direction interpretation
+  is **probable**.
+
+Side LED -- ``SetSideLED`` (``0x438440``)::
+
+    AE 07 <nMode> <b1> <b0>
+
+The two data bytes come from runtime per-mode state whose meaning is not
+decoded yet, so the application does not send this command.
 
 .. warning::
-   Everything in this module is **unverified**.  The byte layout is inferred
-   from static inspection of the original Windows utility (``AE 01``, ``AE 07``,
-   ``A5 01``, ``AA 00``) and from ``Cfg.ini`` values.  No captured hardware
-   traffic was available, so these builders are for documentation, tests and a
-   future opt-in hardware backend.  The application never sends them.
+   ``A5 01`` is **not** a lighting command.  The function that sends it
+   (``0x4384b0``) logs ``CDevKB::ToBootloader``, so this application never
+   sends it.  ``AA 00`` is only used by the OEM in the macro path.
 
-Confirmed from disassembly:
-
-* ``AE 01`` is sent with four following bytes (probably mode/colour data).
-* ``AE 07`` is sent with arguments.
-* ``A5 01`` and ``AA 00`` are short commands (likely apply/save).
-* Reports are 64 bytes with report ID ``0x04`` (see :mod:`gk65.protocol`).
-
-Everything about the *meaning* of the argument bytes below is a hypothesis.
+Nothing in this module talks to hardware.
 """
 
 from __future__ import annotations
 
-from .model.lighting import LightingState
+from .model.lighting import LED_OPTIONS, LightingState
 from .protocol import PAYLOAD_SIZE, make_report
 
 CMD_LED_PARAMS = 0xAE
-CMD_LED_APPLY = 0xA5
-CMD_LED_SAVE = 0xAA
-LED_SUB_PARAMS = 0x01
-LED_SUB_OPTION = 0x07
+SUB_LED_PARAMS = 0x01
+SUB_SIDE_LED = 0x07
 
 CHUNK_SIZE = PAYLOAD_SIZE
+
+#: Default colour palette in Windows ``COLORREF`` order (``0x00BBGGRR``),
+#: taken from ``FUN_00430a60`` when ``Cfg.ini`` has no ``PickColor`` entry.
+DEFAULT_PALETTE: tuple[int, ...] = (
+    0x0000FF,  # red
+    0x00FF00,  # green
+    0xFF0000,  # blue
+    0x00FFFF,  # yellow
+    0xFF00FF,  # magenta
+    0xFFFF00,  # cyan
+    0xFFFFFF,  # white
+)
 
 
 class LightingProtocolError(ValueError):
     """Raised when a lighting command cannot be encoded."""
 
 
-def build_led_parameters(
-    state: LightingState, *, include_rgb: bool = True
-) -> bytes:
-    """Build the hypothesised ``AE 01`` parameter payload.
+def colorref(color: tuple[int, int, int]) -> int:
+    """Convert an ``(r, g, b)`` triple to a Windows ``COLORREF`` value."""
+    red, green, blue = (int(component) & 0xFF for component in color)
+    return red | (green << 8) | (blue << 16)
 
-    Order: ``AE 01 enabled effect brightness red green blue``.  The original
-    ``Cfg.ini`` value ``LEDParam=1,4,9,255,0,0`` is consistent with
-    ``enabled, effect, brightness, red, green, blue`` but this has not been
-    confirmed against the device.
+
+def palette_index(color: tuple[int, int, int]) -> int:
+    """Return the palette index of an exact colour match."""
+    try:
+        return DEFAULT_PALETTE.index(colorref(color))
+    except ValueError as exc:
+        raise LightingProtocolError(
+            f"colour {tuple(color)!r} is not in the device palette"
+        ) from exc
+
+
+def build_led_parameters(state: LightingState) -> bytes:
+    """Build the ``AE 01`` main-LED parameter payload.
+
+    The layout is confirmed from the OEM; the exact meaning of the
+    direction-dependent colour adjustment is probable (see module docstring).
     """
     if not isinstance(state, LightingState):
         raise LightingProtocolError("state must be a LightingState")
-    payload = bytes(
+    if not state.enabled or state.effect == 1:
+        return bytes([CMD_LED_PARAMS, SUB_LED_PARAMS, 0x00, 0x00, 0x00, 0x00])
+
+    option = LED_OPTIONS[state.effect - 1]
+    n_led = option[0]
+    field3 = option[3]
+    if field3 == 0:
+        color_index = 0
+    elif field3 in (8, 9):
+        color_index = (
+            palette_index(state.color) + 1
+            if state.direction == "forward"
+            else 0
+        )
+    else:
+        color_index = palette_index(state.color)
+    return bytes(
         [
             CMD_LED_PARAMS,
-            LED_SUB_PARAMS,
-            int(state.enabled),
-            state.effect,
-            state.brightness,
+            SUB_LED_PARAMS,
+            n_led & 0xFF,
+            state.speed & 0xFF,
+            state.brightness & 0xFF,
+            color_index & 0xFF,
         ]
     )
-    if include_rgb:
-        payload += bytes(state.color)
-    return payload
 
 
-def build_led_option(option: int, value: int) -> bytes:
-    """Build the hypothesised ``AE 07`` option payload."""
-    if not 0 <= option <= 0xFF or not 0 <= value <= 0xFF:
-        raise LightingProtocolError("option and value must fit in one byte")
-    return bytes([CMD_LED_PARAMS, LED_SUB_OPTION, option, value])
-
-
-def build_led_apply() -> bytes:
-    """Build the short ``A5 01`` command observed in the original utility."""
-    return bytes([CMD_LED_APPLY, 0x01])
-
-
-def build_led_save() -> bytes:
-    """Build the short ``AA 00`` command observed in the original utility."""
-    return bytes([CMD_LED_SAVE, 0x00])
+def build_side_led(mode: int, b1: int, b0: int) -> bytes:
+    """Build the ``AE 07`` side-LED payload (argument meaning unknown)."""
+    for name, value in (("mode", mode), ("b1", b1), ("b0", b0)):
+        if not 0 <= int(value) <= 0xFF:
+            raise LightingProtocolError(f"{name} must fit in one byte")
+    return bytes([CMD_LED_PARAMS, SUB_SIDE_LED, mode, b1, b0])
 
 
 def chunk_payload(payload: bytes, chunk_size: int = CHUNK_SIZE) -> list[bytes]:
@@ -94,18 +137,15 @@ def make_led_reports(payload: bytes) -> list[bytes]:
 
 
 def parse_led_ack(report: bytes) -> bytes:
-    """Return the arguments of an ``AE``/``A5``/``AA`` acknowledgement.
+    """Return the arguments of an ``AE`` acknowledgement.
 
     The exact acknowledgement semantics are unknown; this helper only checks
-    the command byte and strips report padding.
+    the command byte and strips report padding.  The OEM ignores the result of
+    the lighting commands, so an acknowledgement may not exist at all.
     """
     from .protocol import parse_report
 
     payload = parse_report(report)
-    if not payload or payload[0] not in {
-        CMD_LED_PARAMS,
-        CMD_LED_APPLY,
-        CMD_LED_SAVE,
-    }:
+    if not payload or payload[0] != CMD_LED_PARAMS:
         raise LightingProtocolError("not a lighting acknowledgement")
     return payload[1:].rstrip(b"\x00")

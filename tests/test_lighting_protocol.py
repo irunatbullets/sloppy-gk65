@@ -1,36 +1,78 @@
-"""Tests for the hypothetical RGB protocol builders.
+"""Tests for the lighting protocol builders recovered from OemDrv.exe.
 
-These validate encoding shape only.  They are not evidence that the device
-accepts the payloads.
+These validate encoding shape against the decompiled OEM functions.  They are
+not evidence that the device accepts the payloads.
 """
 
 import pytest
 
 from gk65.lighting_protocol import (
-    CMD_LED_APPLY,
     CMD_LED_PARAMS,
-    CMD_LED_SAVE,
+    DEFAULT_PALETTE,
     LightingProtocolError,
-    build_led_apply,
-    build_led_option,
     build_led_parameters,
-    build_led_save,
+    build_side_led,
     chunk_payload,
+    colorref,
     make_led_reports,
+    palette_index,
     parse_led_ack,
 )
 from gk65.model.lighting import LightingState
 from gk65.protocol import REPORT_ID, REPORT_SIZE, make_report
 
 
-def test_led_parameters_payload_shape():
-    lighting = LightingState()
-    payload = build_led_parameters(lighting)
-    assert payload == bytes(
-        [CMD_LED_PARAMS, 0x01, 0x01, 0x04, 0x09, 0xFF, 0x00, 0x00]
+def test_colorref_is_windows_bgr_order():
+    assert colorref((255, 0, 0)) == 0x0000FF
+    assert colorref((0, 255, 0)) == 0x00FF00
+    assert colorref((0, 0, 255)) == 0xFF0000
+
+
+def test_default_palette_matches_oem_fallback():
+    assert DEFAULT_PALETTE == (
+        0x0000FF,
+        0x00FF00,
+        0xFF0000,
+        0x00FFFF,
+        0xFF00FF,
+        0xFFFF00,
+        0xFFFFFF,
     )
-    assert build_led_parameters(lighting, include_rgb=False) == bytes(
-        [CMD_LED_PARAMS, 0x01, 0x01, 0x04, 0x09]
+
+
+def test_palette_index_of_stock_red():
+    assert palette_index((255, 0, 0)) == 0
+    assert palette_index((255, 255, 255)) == 6
+
+
+def test_unknown_colour_raises():
+    with pytest.raises(LightingProtocolError):
+        palette_index((1, 2, 3))
+
+
+def test_led_parameters_layout_for_mode_without_colour():
+    # Mode 2 (Surfing right): LedOpt2 = (1, 1, 1, 0) -> nLED 1, colour index 0.
+    state = LightingState(effect=2, speed=3, brightness=7)
+    assert build_led_parameters(state) == bytes(
+        [CMD_LED_PARAMS, 0x01, 0x01, 0x03, 0x07, 0x00]
+    )
+
+
+def test_led_parameters_layout_for_direction_mode():
+    # Mode 4 (Lighting by press): LedOpt4 = (3, 1, 1, 8).
+    state = LightingState(effect=4, speed=4, brightness=9, direction="forward")
+    assert build_led_parameters(state) == bytes(
+        [CMD_LED_PARAMS, 0x01, 0x03, 0x04, 0x09, 0x01]
+    )
+    state.set_direction("reverse")
+    assert build_led_parameters(state)[-1] == 0x00
+
+
+def test_led_parameters_off_when_disabled():
+    state = LightingState(effect=4)
+    state.set_enabled(False)
+    assert build_led_parameters(state) == bytes(
+        [CMD_LED_PARAMS, 0x01, 0x00, 0x00, 0x00, 0x00]
     )
 
 
@@ -39,15 +81,10 @@ def test_led_parameters_requires_state():
         build_led_parameters({"effect": 4})  # type: ignore[arg-type]
 
 
-def test_short_commands():
-    assert build_led_apply() == bytes([CMD_LED_APPLY, 0x01])
-    assert build_led_save() == bytes([CMD_LED_SAVE, 0x00])
-
-
-def test_option_payload():
-    assert build_led_option(2, 8) == bytes([CMD_LED_PARAMS, 0x07, 0x02, 0x08])
+def test_side_led_layout():
+    assert build_side_led(4, 2, 1) == bytes([CMD_LED_PARAMS, 0x07, 0x04, 0x02, 0x01])
     with pytest.raises(LightingProtocolError):
-        build_led_option(256, 0)
+        build_side_led(256, 0, 0)
 
 
 def test_chunking_and_reports():

@@ -43,10 +43,10 @@ sends is `A0 02 00 01`, whose short response is not a keymap dump.
 | `A0 02 05 <chunk>` | Write Fn key matrix | Confirmed in disassembly (writes configuration) |
 | `A7 ...` | Allocate macro storage | Confirmed shape, argument meaning partly probable |
 | `A8 ...` | Upload macro data | Confirmed shape, byte layout partly probable |
-| `AA 00` | Save / commit (macro or settings context) | Observed; exact semantics unknown |
-| `AE 01 ...` | LED parameters | Observed; argument meaning unknown |
-| `AE 07 ...` | LED option | Observed; argument meaning unknown |
-| `A5 01` | LED/apply action | Observed; exact semantics unknown |
+| `AA 00` | Macro storage reset before upload (probable) | Confirmed caller is the macro path; exact effect unknown |
+| `AE 01 ...` | Main LED parameters (`AE 01 <nLED> <nSpeed> <nLight> <nColor>`) | Confirmed in disassembly |
+| `AE 07 ...` | Side LED parameters (`AE 07 <nMode> <b1> <b0>`) | Confirmed in disassembly; argument meaning unknown |
+| `A5 01` | Bootloader-related command (logs `CDevKB::ToBootloader`) | Confirmed; never send |
 | `B6 03` | Ask trigger configuration | Confirmed request prefix |
 | `B7 ...` | Trigger configuration response | Probable response command |
 
@@ -287,17 +287,32 @@ preserves each raw row and derives:
 
 The exact meaning of field 4 values `7` and `8` is **unknown**.
 
-### Observed commands
+### Observed commands (Ghidra decompilation, 2026-12-08)
 
-* `0x4382b0` sends `AE 01` plus four bytes.
-* `0x438440` sends `AE 07`.
-* `0x4384b0` sends `A5 01`.
-* `0x438260` sends `AA 00`.
+* `0x4382b0` `SetLED` sends
+  `AE 01 <nLED> <nSpeed> <nLight> <nColor>`:
+  * `nLED` = field 0 of the mode's `LedOptN` row,
+  * `nSpeed` = speed byte, `nLight` = brightness byte,
+  * `nColor` = **index into the `PickColor` palette**, not RGB. The default
+    palette (used when `Cfg.ini` has no `PickColor`) is red, green, blue,
+    yellow, magenta, cyan, white in Windows `COLORREF` order. For modes whose
+    `LedOptN` field 3 is `0` the OEM uses `NoColorVal[mode]` (absent from the
+    shipped `Cfg.ini`, so `0`); for field 3 values `8`/`9` it uses
+    `index + 1` when the direction value is `0`, otherwise `0`.
+  * In game/custom mode the OEM appends per-key colour data in further
+    chunks; that buffer is not decoded.
+* `0x438440` `SetSideLED` sends `AE 07 <nMode> <b1> <b0>`. The two data bytes
+  come from runtime per-mode state whose meaning is not decoded, so the
+  native app does not send this command yet.
+* `0x4384b0` sends `A5 01` and its error strings are
+  `CDevKB::ToBootloader err` / `CDevKB::ToBootloader OK`: it is a
+  **bootloader-related command, not a lighting apply**. It must never be sent.
+* `0x438260` sends `AA 00`; its only caller is the macro branch of
+  `ApplySetting`, and a failure is logged as `FreeMacroID(0) failed`. It is
+  therefore treated as a macro-storage reset, not a lighting save.
 
-Which of these carries effect, speed, brightness, RGB, direction, per-key
-colours or a save flag is **unknown**. `src/gk65/lighting_protocol.py` contains
-clearly-labelled hypothetical builders for tests only; the application never
-sends them and the mock backend never encodes HID traffic.
+The application sends only `AE 01` for lighting, and only when the lighting
+was modified and `GK65_ALLOW_HARDWARE_WRITE=1` is set.
 
 Per-key RGB, zones and profiles are mentioned neither in the captured strings
 nor in the configuration keys inspected, so they are **unknown**, not assumed.

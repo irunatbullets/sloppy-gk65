@@ -97,6 +97,23 @@ def test_apply_sends_fn_layer_only_when_modified(monkeypatch):
     ]
 
 
+def test_apply_sends_lighting_before_keymap_when_modified(monkeypatch):
+    monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
+    backend = FakeHardwareBackend()
+
+    def write_lighting(lighting):
+        backend.writes.append(("lighting", dict(lighting)))
+
+    backend.write_lighting = write_lighting
+    app = AppController(
+        layout=gk65_layout(), backend=backend, store=MemoryLayoutStore()
+    )
+    app.lighting.set_effect(7)
+    assert app.apply()
+    assert backend.writes[0][0] == "lighting"
+    assert backend.writes[1] == ("keymap", "base", 68)
+
+
 def test_read_from_real_hardware_is_not_faked(monkeypatch):
     monkeypatch.delenv("GK65_ALLOW_HARDWARE_WRITE", raising=False)
     backend = FakeHardwareBackend()

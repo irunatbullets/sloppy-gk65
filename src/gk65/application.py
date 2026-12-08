@@ -834,10 +834,11 @@ class AppController:
         """Write the active layout to a real keyboard (write-only protocol).
 
         The GK65 has no configuration read-back, so no backup or read-back
-        verification is attempted. Success means every matrix chunk was
-        acknowledged by the device. The base layer is always sent; the Fn
-        layer is sent only when it has local edits. Lighting and macros are
-        not sent because their encodings are unconfirmed.
+        verification is attempted. Success means every packet was accepted by
+        the transport. The base layer is always sent; the Fn layer is sent only
+        when it has local edits; lighting is sent only when it was modified.
+        Macros are not sent: their payload is decoded, but binding a macro to
+        a key is not implemented.
         """
         if not self.save_profile():
             return False
@@ -849,14 +850,17 @@ class AppController:
         written: list[str] = []
         layer = LAYER_BASE
         try:
+            if self.lighting.is_modified:
+                self.backend.write_lighting(self.lighting.to_dict())
+                written.append("lighting")
             for layer, assignments in layers:
                 self.backend.write_keymap(assignments, layer)
                 written.append(layer)
         except Exception as exc:
             sent = ", ".join(written) if written else "none"
             self._last_error = (
-                f"Hardware write failed on layer {layer}: {exc} "
-                f"(layers sent before failure: {sent})"
+                f"Hardware write failed on {layer}: {exc} "
+                f"(sent before failure: {sent})"
             )
             self._set_status(self._last_error, "error")
             self._notify("apply")

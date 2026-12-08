@@ -5,6 +5,8 @@ import select
 from pathlib import Path
 from typing import Any, Mapping
 
+from .macro_protocol import encode_macro
+
 VID = 0x3532
 PID = 0xC0C2
 REPORT_SIZE = 64
@@ -19,7 +21,7 @@ MATRIX_QUERY = bytes([0xA0, 0x02, 0x00, 0x01])    # 3-byte response (observed)
 MATRIX_COMMIT = bytes([0xA0, 0x02, 0x03])         # logged as "ResetMatrix"
 MACRO_ALLOCATE_CMD = 0xA7
 MACRO_UPLOAD_CMD = 0xA8   # SetMacro: A8 ... (previous code wrongly used 0xAE)
-MACRO_SAVE_CMD = 0xAA     # commit packet: AA 00
+MACRO_SAVE_CMD = 0xAA     # macro storage reset before uploads: AA 00
 MACRO_CLEAR_CMD = 0xAB    # unverified
 MACRO_READ_CMD = 0xAC     # unverified; the OEM app has no read-back path
 LIGHTING_CMD = 0xAE
@@ -580,11 +582,14 @@ def allocate_macro(fd, macro_id: int = 0, size: int = 0) -> int:
 
 
 def save_macro(fd, macro_id: int) -> bool:
-    """Commit macro storage with ``AA 00`` (OemDrv.exe fcn.00438260).
+    """Send ``AA 00``, the macro-storage reset used before uploads.
 
-    The OEM commit packet does not carry the macro id; the parameter is kept
-    for API compatibility. Returns True only when the device acknowledges the
-    request.
+    ``OemDrv.exe`` fcn.00438260 sends ``AA 00``; its only caller is the macro
+    branch of ``ApplySetting`` and a failure is logged as
+    ``FreeMacroID(0) failed``, so it is treated as a storage reset rather than
+    a commit.  The packet does not carry the macro id; the parameter is kept
+    for API compatibility.  Returns True only when the device acknowledges
+    the request.
 
     SAFETY: requires ``GK65_ALLOW_HARDWARE_WRITE=1``.
     """
@@ -638,15 +643,40 @@ def upload_macro(fd, macro_id: int, data: bytes) -> None:
 
 
 def write_macros(fd, macros: list[dict[str, Any]]) -> None:
-    """Encode and upload the application macro model to the device.
+    """Upload the whole macro library using the OEM sequence.
 
-    Not implemented: the firmware's macro step encoding is unknown.
-    Use :func:`upload_macro` with raw bytes for supervised experiments.
+    Decompiled from ``CDevKB::ApplySetting`` (``0x438920``) and ``SetMacro``
+    (``0x438030``):
+
+    1. ``AA 00`` is sent once before any macro data.  The OEM logs
+       ``FreeMacroID(0) failed`` when it is not acknowledged, so it appears to
+       reset the macro storage rather than commit it.  Its exact effect is
+       unconfirmed.
+    2. Macro ids start at 1 and are allocated with ``A7`` (length = payload + 5).
+    3. Each payload is uploaded with ``A8`` in 57-byte chunks.
+
+    The macro payload layout is decoded in :mod:`gk65.macro_protocol`.
+    Binding a macro to a key (a matrix record referencing the macro id) is not
+    implemented yet.
+
+    SAFETY: requires ``GK65_ALLOW_HARDWARE_WRITE=1``.
     """
-    raise NotImplementedError(
-        "Macro encoding for the GK65 is not implemented yet; "
-        "the OEM macro data format has not been decoded."
-    )
+    if not _hardware_write_enabled():
+        raise RuntimeError(
+            "Hardware operations require GK65_ALLOW_HARDWARE_WRITE=1 environment variable."
+        )
+    if not macros:
+        return
+    encoded = [
+        (macro_id, encode_macro(macro))
+        for macro_id, macro in enumerate(macros, start=1)
+    ]
+    write_raw(fd, REPORT_ID_MACRO, bytes([MACRO_SAVE_CMD, 0x00]))
+    if read_reports_blocking(fd, timeout_ms=500) is None:
+        raise RuntimeError("GK65 did not acknowledge the macro storage reset")
+    for macro_id, data in encoded:
+        allocate_macro(fd, macro_id, len(data))
+        upload_macro(fd, macro_id, data)
 
 
 def read_lighting(fd) -> dict[str, Any] | None:
@@ -659,39 +689,26 @@ def read_lighting(fd) -> dict[str, Any] | None:
     )
 
 
-def write_lighting(fd, lighting: Mapping[str, Any] | tuple[int, int, int]) -> None:
-    """Write lighting.
+def write_lighting(fd, lighting: Mapping[str, Any]) -> None:
+    """Send the main LED parameters (``AE 01 ...``) to the device.
 
-    SAFETY: disabled by default until protocol is confirmed on hardware.
+    Packet layout confirmed from ``OemDrv.exe`` ``SetLED`` (``0x4382b0``);
+    the argument mapping lives in :mod:`gk65.lighting_protocol`.  The OEM
+    ignores the result of this command and the firmware has no lighting
+    read-back, so success cannot be verified from the host.
+
+    ``A5 01`` is deliberately **not** sent: the OEM function that sends it
+    logs ``CDevKB::ToBootloader``, so it is a bootloader-related command.
+
+    SAFETY: requires ``GK65_ALLOW_HARDWARE_WRITE=1``.
     """
     if not _hardware_write_enabled():
         raise RuntimeError(
-            "Refusing to write lighting to real hardware: protocol not verified on this device. "
+            "Refusing to write lighting to real hardware: "
             "Set GK65_ALLOW_HARDWARE_WRITE=1 only for explicitly approved, supervised experiments."
         )
-    if isinstance(lighting, tuple):
-        r, g, b = lighting
-        payload = bytes([LIGHTING_CMD, 0x01, 0x01, 0x04, 0x09, r & 0xFF, g & 0xFF, b & 0xFF])
-        write_raw(fd, REPORT_ID_CONFIG, payload)
-        return
-    enabled = 1 if lighting.get("enabled", True) else 0
-    effect = int(lighting.get("effect", 4)) & 0xFF
-    brightness = int(lighting.get("brightness", 9)) & 0xFF
-    color = lighting.get("color", [255, 0, 0])
-    if isinstance(color, Mapping):
-        r, g, b = 255, 0, 0
-    else:
-        try:
-            r, g, b = [int(x) & 0xFF for x in list(color)[:3]]
-        except Exception:
-            r, g, b = 255, 0, 0
-    payload = bytes([LIGHTING_CMD, 0x01, enabled, effect, brightness, r, g, b])
-    write_raw(fd, REPORT_ID_CONFIG, payload)
-    try:
-        write_raw(fd, REPORT_ID_CONFIG, bytes([0xA5, 0x01]))
-    except Exception:
-        pass
-    try:
-        write_raw(fd, REPORT_ID_CONFIG, bytes([0xAA, 0x00]))
-    except Exception:
-        pass
+    from .lighting_protocol import build_led_parameters
+    from .model.lighting import LightingState
+
+    state = LightingState.from_dict(lighting)
+    write_raw(fd, REPORT_ID_CONFIG, build_led_parameters(state))

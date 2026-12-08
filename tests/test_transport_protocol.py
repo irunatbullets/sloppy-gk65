@@ -7,6 +7,7 @@ recovered from the OEM application (see docs/protocol.md).
 import pytest
 
 from gk65 import transport
+from gk65.model.lighting import LightingState
 
 
 def test_matrix_payload_geometry():
@@ -129,9 +130,40 @@ def test_clear_macro_refuses_unverified_command():
         transport.clear_macro(0, 0)
 
 
-def test_write_macros_not_implemented():
-    with pytest.raises(NotImplementedError):
-        transport.write_macros(0, [])
+def test_write_macros_sends_reset_allocate_upload(monkeypatch):
+    monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
+    sent = []
+    monkeypatch.setattr(
+        transport, "write_raw", lambda fd, rid, data: sent.append(bytes(data))
+    )
+    monkeypatch.setattr(
+        transport, "read_reports_blocking", lambda fd, timeout_ms=100: b"\x04\xaa"
+    )
+
+    transport.write_macros(0, [{"steps": [{"type": "key", "keycode": 0x41}]}])
+
+    # 31-byte header + key down/up = 35 bytes; allocation is 35 + 5 = 40.
+    assert sent[0] == bytes([0xAA, 0x00])
+    assert sent[1][:4] == bytes([0xA7, 1, 0x00, 0x28])
+    assert sent[2][:6] == bytes([0xA8, 1, 0x00, 1, 1, 35])
+    assert sent[2][6] == 0x01  # 31-byte payload header
+    assert sent[2][6 + 31:6 + 35] == bytes([0x02, 0x04, 0x03, 0x04])
+
+
+def test_write_macros_empty_list_sends_nothing(monkeypatch):
+    monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
+    sent = []
+    monkeypatch.setattr(
+        transport, "write_raw", lambda fd, rid, data: sent.append(bytes(data))
+    )
+    transport.write_macros(0, [])
+    assert sent == []
+
+
+def test_write_macros_requires_opt_in(monkeypatch):
+    monkeypatch.delenv("GK65_ALLOW_HARDWARE_WRITE", raising=False)
+    with pytest.raises(RuntimeError, match="GK65_ALLOW_HARDWARE_WRITE"):
+        transport.write_macros(0, [{"steps": []}])
 
 
 def test_upload_macro_chunk_layout(monkeypatch):
@@ -178,3 +210,29 @@ def test_allocate_macro_fails_without_ack(monkeypatch):
 
     with pytest.raises(RuntimeError, match="did not acknowledge"):
         transport.allocate_macro(0)
+
+
+def test_write_lighting_sends_ae01_only(monkeypatch):
+    monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
+    sent = []
+    monkeypatch.setattr(
+        transport,
+        "write_raw",
+        lambda fd, rid, data: sent.append((rid, bytes(data))),
+    )
+
+    state = LightingState(effect=2, speed=3, brightness=7)
+    transport.write_lighting(0, state.to_dict())
+
+    assert len(sent) == 1
+    rid, packet = sent[0]
+    assert rid == transport.REPORT_ID_CONFIG
+    assert packet == bytes([0xAE, 0x01, 0x01, 0x03, 0x07, 0x00])
+    # A5 01 (bootloader-related) and AA 00 (macro reset) are never sent.
+    assert all(payload[0] not in (0xA5, 0xAA) for _, payload in sent)
+
+
+def test_write_lighting_requires_opt_in(monkeypatch):
+    monkeypatch.delenv("GK65_ALLOW_HARDWARE_WRITE", raising=False)
+    with pytest.raises(RuntimeError, match="GK65_ALLOW_HARDWARE_WRITE"):
+        transport.write_lighting(0, {})
