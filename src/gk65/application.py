@@ -414,6 +414,9 @@ class AppController:
         if not (0 <= source_index < len(self._layouts.layouts) and 0 <= target_index < len(self._layouts.layouts)):
             self._set_status("Layout index out of range", "error")
             return False
+        if self._layouts.layouts[target_index].locked:
+            self._set_status("The default profile is read-only", "warning")
+            return False
         self.save_profile()
         layouts = list(self._layouts.layouts)
         src = layouts[source_index]

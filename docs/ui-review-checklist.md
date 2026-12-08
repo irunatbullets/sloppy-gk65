@@ -82,12 +82,16 @@ matched against libadwaita at import level only in the development environment
       connecting/disconnecting.
 - [ ] Connect / Disconnect buttons work.
 - [ ] Profiles file path points at `~/.config/gk65/layouts.json`.
+- [ ] Log file row shows `~/.local/state/gk65/gk65.log`; when running without a
+      terminal (AppImage) the debug switch writes there instead of stderr.
 - [ ] Debug logging switch changes terminal verbosity.
 
 ## Profiles
 
 - [ ] Any number of profiles can be created, renamed, duplicated and deleted.
-- [ ] The Default profile cannot be deleted or renamed.
+- [ ] The Default profile cannot be deleted or renamed, and Duplicate is
+      disabled while it is active (a new profile already starts from default).
+- [ ] Duplicate offers only other editable profiles as targets.
 - [ ] Each profile keeps its own keymap, Fn layer, macros, lighting and
       per-key colours (try two profiles with different WSDA colours).
 - [ ] `Send Layout to Keyboard` saves the profile first; `Ctrl+S` does the

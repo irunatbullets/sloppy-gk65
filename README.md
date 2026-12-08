@@ -90,6 +90,9 @@ GK65_DEBUG=1 GK65_BACKEND=mock PYTHONPATH=src python3 -m gk65
 
 - `GK65_DEBUG=1` raises the log level to `DEBUG` (hardware failures then include
   the Python traceback).
+- Without a terminal (for example when running the AppImage), the same logs go
+  to `~/.local/state/gk65/gk65.log` (rotated at 1 MB with two backups).
+  `GK65_LOG_PATH` overrides the location, and the Settings page shows it.
 - The in-app **Settings → Debug logging** switch changes the level at runtime.
 - Errors are always logged with their real message, e.g.
   `ERROR gk65.application: hardware write failed on base: ...`, so they can be

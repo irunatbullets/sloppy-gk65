@@ -131,6 +131,16 @@ def legacy_profile_path() -> Path:
     return _legacy_data_home() / "profile.json"
 
 
+def default_log_path() -> Path:
+    """Path of the application log file, respecting XDG conventions."""
+    override = os.environ.get("GK65_LOG_PATH")
+    if override:
+        return Path(override).expanduser()
+    state_home = os.environ.get("XDG_STATE_HOME")
+    base = Path(state_home).expanduser() if state_home else Path.home() / ".local" / "state"
+    return base / "gk65" / "gk65.log"
+
+
 def _parse_code(raw_code: Any, matrix_index: int) -> int | None:
     if raw_code is None:
         return None

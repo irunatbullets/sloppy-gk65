@@ -82,6 +82,14 @@ def test_profile_round_trip(tmp_path):
     assert not path.with_name(path.name + ".tmp").exists()
 
 
+def test_default_log_path_uses_xdg_state(tmp_path, monkeypatch):
+    from gk65.storage import default_log_path
+
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    monkeypatch.delenv("GK65_LOG_PATH", raising=False)
+    assert default_log_path() == tmp_path / "gk65" / "gk65.log"
+
+
 def test_profile_json_shape(tmp_path):
     path = tmp_path / "profile.json"
     JsonProfileStore(path).save({21: 0x41}, [])

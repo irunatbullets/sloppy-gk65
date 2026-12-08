@@ -68,16 +68,46 @@ def _parse_args(argv: list[str]) -> tuple[argparse.Namespace, list[str]]:
     return parser.parse_known_args(argv)
 
 
+def _configure_logging() -> None:
+    """Log to stderr when a terminal is attached and always to a log file.
+
+    AppImages normally have no terminal, so the Settings debug switch writes
+    to ``$XDG_STATE_HOME/gk65/gk65.log`` (``~/.local/state/gk65/gk65.log``).
+    """
+    import logging
+    from logging.handlers import RotatingFileHandler
+
+    from .storage import default_log_path
+
+    formatter = logging.Formatter(
+        "%(asctime)s %(levelname)s %(name)s: %(message)s"
+    )
+    handlers: list[logging.Handler] = []
+    if sys.stderr.isatty():
+        stream = logging.StreamHandler()
+        stream.setFormatter(formatter)
+        handlers.append(stream)
+    log_path = default_log_path()
+    try:
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        file_handler = RotatingFileHandler(
+            log_path, maxBytes=1_000_000, backupCount=2, encoding="utf-8"
+        )
+        file_handler.setFormatter(formatter)
+        handlers.append(file_handler)
+    except OSError:
+        pass
+    logging.basicConfig(
+        level=logging.DEBUG if os.environ.get("GK65_DEBUG") else logging.INFO,
+        handlers=handlers or [logging.NullHandler()],
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     raw = list(sys.argv[1:] if argv is None else argv)
     args, unknown = _parse_args(raw)
 
-    import logging
-
-    logging.basicConfig(
-        level=logging.DEBUG if os.environ.get("GK65_DEBUG") else logging.INFO,
-        format="%(levelname)s %(name)s: %(message)s",
-    )
+    _configure_logging()
 
     if args.version:
         print(f"gk65 {__version__}")

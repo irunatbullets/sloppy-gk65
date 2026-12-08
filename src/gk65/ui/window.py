@@ -25,7 +25,7 @@ from ..model.keymap import (  # noqa: E402
     MEDIA_FUNCTIONS,
     KeyFunction,
 )
-from ..storage import default_layouts_path  # noqa: E402
+from ..storage import default_layouts_path, default_log_path  # noqa: E402
 from .keyboard_view import KeyboardBoard  # noqa: E402
 from .lighting_page import LightingPage  # noqa: E402
 from .macro_editor import MacroEditor  # noqa: E402
@@ -242,16 +242,19 @@ class MainWindow(Adw.ApplicationWindow):
         rename_btn.add_css_class("flat")
         rename_btn.connect("clicked", self._on_rename_layout)
         bar.append(rename_btn)
+        self._rename_layout_btn = rename_btn
 
         copy_btn = Gtk.Button(label="Duplicate…")
         copy_btn.add_css_class("flat")
         copy_btn.connect("clicked", self._on_duplicate_layout)
         bar.append(copy_btn)
+        self._duplicate_layout_btn = copy_btn
 
         reset_layout_btn = Gtk.Button(label="Reset")
         reset_layout_btn.add_css_class("flat")
         reset_layout_btn.connect("clicked", self._on_reset_layout)
         bar.append(reset_layout_btn)
+        self._reset_layout_btn = reset_layout_btn
 
         self._profile_badge = Gtk.Label(label="")
         self._profile_badge.add_css_class("dim-label")
@@ -561,10 +564,13 @@ class MainWindow(Adw.ApplicationWindow):
         diagnostics_group = Adw.PreferencesGroup(title="Diagnostics")
         self._debug_switch = Adw.SwitchRow(
             title="Debug logging",
-            subtitle="Print detailed log output to the terminal",
+            subtitle="Write detailed logs to the terminal when available, otherwise to the log file",
         )
         self._debug_switch.connect("notify::active", self._on_debug_toggled)
         diagnostics_group.add(self._debug_switch)
+        log_row = Adw.ActionRow(title="Log file", subtitle=str(default_log_path()))
+        log_row.set_subtitle_selectable(True)
+        diagnostics_group.add(log_row)
         page.add(diagnostics_group)
 
         self._view_stack.add_titled(
@@ -652,7 +658,15 @@ class MainWindow(Adw.ApplicationWindow):
         idx = self._controller.active_layout_index
         if self._layout_dropdown.get_selected() != idx:
             self._layout_dropdown.set_selected(idx)
-        self._delete_layout_btn.set_sensitive(len(self._controller.layouts) > 1)
+        locked = self._controller.active_layout_locked
+        self._delete_layout_btn.set_sensitive(
+            len(self._controller.layouts) > 1 and not locked
+        )
+        self._rename_layout_btn.set_sensitive(not locked)
+        self._reset_layout_btn.set_sensitive(not locked)
+        # A new profile already starts from the default, so duplicating the
+        # read-only Default adds nothing.
+        self._duplicate_layout_btn.set_sensitive(not locked)
 
     def _refresh_status(self) -> None:
         kind = self._controller.status_kind
@@ -954,14 +968,19 @@ class MainWindow(Adw.ApplicationWindow):
         dialog.present(self)
 
     def _on_duplicate_layout(self, _button: Gtk.Button) -> None:
-        names = [s.name for s in self._controller.layouts]
+        active = self._controller.active_layout_index
+        targets = [
+            (index, slot.name)
+            for index, slot in enumerate(self._controller.layouts)
+            if not slot.locked and index != active
+        ]
+        if not targets:
+            self._toast("Create another profile first", "info")
+            return
+        names = [name for _, name in targets]
         dialog = Adw.AlertDialog(heading="Duplicate Profile", body="Copy the selected profile into another slot.")
         combo = Gtk.DropDown.new_from_strings(names)
-        # default target: first different slot
-        target = 0
-        if target == self._controller.active_layout_index and len(names) > 1:
-            target = 1
-        combo.set_selected(target)
+        combo.set_selected(0)
         dialog.set_extra_child(combo)
         dialog.add_response("cancel", "Cancel")
         dialog.add_response("copy", "Copy")
@@ -970,10 +989,11 @@ class MainWindow(Adw.ApplicationWindow):
         dialog.set_close_response("cancel")
         def on_response(_d, response):
             if response == "copy":
-                tgt = combo.get_selected()
-                if tgt == Gtk.INVALID_LIST_POSITION:
+                selected = combo.get_selected()
+                if selected == Gtk.INVALID_LIST_POSITION:
                     return
-                if not self._controller.duplicate_layout(self._controller.active_layout_index, tgt):
+                tgt = targets[selected][0]
+                if not self._controller.duplicate_layout(active, tgt):
                     self._toast(self._controller.status, "error")
                 else:
                     self._toast(self._controller.status)
