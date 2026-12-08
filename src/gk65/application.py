@@ -866,18 +866,18 @@ class AppController:
         if self.keymap.layer_modified_count(LAYER_FN) > 0:
             layers.append((LAYER_FN, self.keymap.function_assignments(LAYER_FN)))
         written: list[str] = []
-        layer = LAYER_BASE
+        current = "lighting"
         try:
-            if self.lighting.is_modified:
-                self.backend.write_lighting(self.lighting.to_dict())
-                written.append("lighting")
+            self.backend.write_lighting(self.lighting.to_dict())
+            written.append("lighting")
             for layer, assignments in layers:
+                current = layer
                 self.backend.write_keymap(assignments, layer)
                 written.append(layer)
         except Exception as exc:
             sent = ", ".join(written) if written else "none"
             self._last_error = (
-                f"Hardware write failed on {layer}: {exc} "
+                f"Hardware write failed on {current}: {exc} "
                 f"(sent before failure: {sent})"
             )
             self._set_status(self._last_error, "error")

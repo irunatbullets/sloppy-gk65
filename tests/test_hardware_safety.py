@@ -56,7 +56,6 @@ class FakeHardwareBackend(HardwareKeyboardBackend):
 
     def write_lighting(self, lighting):
         self.writes.append(("lighting",))
-        raise AssertionError("should not be called")
 
 
 def test_apply_blocked_for_real_hardware_without_explicit_enable(monkeypatch):
@@ -76,9 +75,9 @@ def test_apply_sends_keymap_layers_to_real_hardware_when_enabled(monkeypatch):
         layout=gk65_layout(), backend=backend, store=MemoryLayoutStore()
     )
     assert app.apply()
-    # Base layer only; the Fn payload is not confirmed. No lighting or
-    # macro writes.
-    assert backend.writes == [("keymap", "base", 68)]
+    # Lighting is always sent first (the OEM sends it on every apply); the
+    # base layer follows. The Fn payload is not sent unless edited.
+    assert backend.writes == [("lighting",), ("keymap", "base", 68)]
     assert "acknowledged" in app.status
     assert "read-back" in app.status
 
@@ -92,6 +91,7 @@ def test_apply_sends_fn_layer_only_when_modified(monkeypatch):
     assert app.assign_key(56, 0x42, layer="fn")  # Fn+End -> B
     assert app.apply()
     assert backend.writes == [
+        ("lighting",),
         ("keymap", "base", 68),
         ("keymap", "fn", 68),
     ]

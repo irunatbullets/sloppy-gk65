@@ -58,6 +58,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._toolbar.set_content(self._view_stack)
 
         self._build_header()
+        self._build_profile_bar()
         self._build_status_bar()
         self._build_keys_page()
         self._build_macros_page()
@@ -108,6 +109,45 @@ class MainWindow(Adw.ApplicationWindow):
 
         self._toolbar.add_top_bar(header)
 
+    def _build_profile_bar(self) -> None:
+        bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        bar.add_css_class("profile-bar")
+        bar.set_margin_top(4)
+        bar.set_margin_bottom(4)
+        bar.set_margin_start(12)
+        bar.set_margin_end(12)
+
+        label = Gtk.Label(label="Profile")
+        label.add_css_class("dim-label")
+        bar.append(label)
+
+        self._layout_model = Gtk.StringList()
+        self._layout_dropdown = Gtk.DropDown(model=self._layout_model)
+        self._layout_dropdown.set_hexpand(False)
+        self._layout_dropdown.set_tooltip_text(
+            "The local profile being edited; every change is saved to it"
+        )
+        self._layout_dropdown.connect("notify::selected", self._on_layout_selected)
+        bar.append(self._layout_dropdown)
+
+        rename_btn = Gtk.Button(label="Rename")
+        rename_btn.connect("clicked", self._on_rename_layout)
+        bar.append(rename_btn)
+
+        copy_btn = Gtk.Button(label="Duplicate to…")
+        copy_btn.connect("clicked", self._on_duplicate_layout)
+        bar.append(copy_btn)
+
+        reset_layout_btn = Gtk.Button(label="Reset Layout")
+        reset_layout_btn.connect("clicked", self._on_reset_layout)
+        bar.append(reset_layout_btn)
+
+        self._read_button = Gtk.Button(label="Read from Keyboard")
+        self._read_button.connect("clicked", self._on_read_from_device)
+        bar.append(self._read_button)
+
+        self._toolbar.add_top_bar(bar)
+
     def _build_status_bar(self) -> None:
         bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         bar.add_css_class("status-bar")
@@ -157,35 +197,6 @@ class MainWindow(Adw.ApplicationWindow):
         hint.set_wrap(True)
         hint.add_css_class("dim-label")
         box.append(hint)
-
-        # Layout controls ------------------------------------------------
-        layout_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        layout_label = Gtk.Label(label="Layout")
-        layout_label.add_css_class("dim-label")
-        layout_box.append(layout_label)
-        self._layout_model = Gtk.StringList()
-        self._layout_dropdown = Gtk.DropDown(model=self._layout_model)
-        self._layout_dropdown.set_hexpand(False)
-        self._layout_dropdown.connect("notify::selected", self._on_layout_selected)
-        layout_box.append(self._layout_dropdown)
-
-        rename_btn = Gtk.Button(label="Rename")
-        rename_btn.connect("clicked", self._on_rename_layout)
-        layout_box.append(rename_btn)
-
-        copy_btn = Gtk.Button(label="Duplicate to…")
-        copy_btn.connect("clicked", self._on_duplicate_layout)
-        layout_box.append(copy_btn)
-
-        reset_layout_btn = Gtk.Button(label="Reset Layout")
-        reset_layout_btn.connect("clicked", self._on_reset_layout)
-        layout_box.append(reset_layout_btn)
-
-        self._read_button = Gtk.Button(label="Read from Keyboard")
-        self._read_button.connect("clicked", self._on_read_from_device)
-        layout_box.append(self._read_button)
-
-        box.append(layout_box)
 
         layer_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         layer_label = Gtk.Label(label="Layer")
