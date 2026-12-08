@@ -22,7 +22,7 @@ from gi.repository import Gdk, Gtk, Pango, PangoCairo  # noqa: E402
 
 from ..application import AppController  # noqa: E402
 from ..keycodes import keycode_short_name  # noqa: E402
-from ..model.keymap import LAYER_FN, LAYER_LABELS  # noqa: E402
+from ..model.keymap import LAYER_BASE, LAYER_FN, LAYER_LABELS  # noqa: E402
 from ..model.layout import KeyDefinition  # noqa: E402
 
 SelectCallback = Callable[[int], None]
@@ -63,6 +63,7 @@ class KeyboardBoard(Gtk.DrawingArea):
         self._layout = controller.layout
         self._highlight: int | None = None
         self._preview = preview
+        self._compare = False
 
         self.set_content_width(self._layout.virtual_width)
         self.set_size_request(520, 200)
@@ -83,6 +84,11 @@ class KeyboardBoard(Gtk.DrawingArea):
 
     def set_preview_mode(self, mode: str) -> None:
         self._preview = mode
+        self.queue_draw()
+
+    def set_compare(self, compare: bool) -> None:
+        """Show the other layer's assignment on each key when enabled."""
+        self._compare = bool(compare)
         self.queue_draw()
 
     # ------------------------------------------------------------------
@@ -208,6 +214,23 @@ class KeyboardBoard(Gtk.DrawingArea):
             else:
                 primary = key.short_label
                 secondary = None
+
+            if self._compare and len(self._controller.available_layers) > 1:
+                other = (
+                    LAYER_BASE
+                    if self._controller.current_layer == LAYER_FN
+                    else LAYER_FN
+                )
+                other_binding = self._controller.keymap.binding(
+                    key.matrix_index, other
+                )
+                prefix = LAYER_LABELS[other]
+                if other_binding.disabled:
+                    secondary = f"{prefix}: Off"
+                elif other_binding.function is not None:
+                    secondary = (
+                        f"{prefix}: {keycode_short_name(other_binding.keycode)}"
+                    )
 
             self._draw_key_text(cr, key, primary, secondary, palette, disabled, modified)
 

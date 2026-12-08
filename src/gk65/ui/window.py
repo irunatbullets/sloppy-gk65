@@ -281,6 +281,12 @@ class MainWindow(Adw.ApplicationWindow):
         self._layer_hint = Gtk.Label(label="")
         self._layer_hint.add_css_class("dim-label")
         layer_row.append(self._layer_hint)
+        self._compare_button = Gtk.ToggleButton(label="Compare layers")
+        self._compare_button.set_tooltip_text(
+            "Show the other layer's assignment on each key"
+        )
+        self._compare_button.connect("toggled", self._on_compare_toggled)
+        layer_row.append(self._compare_button)
         self._fn_layer_button.set_visible(self._controller.has_fn_layer)
         self._layer_hint.set_visible(self._controller.has_fn_layer)
         box.append(layer_row)
@@ -528,6 +534,7 @@ class MainWindow(Adw.ApplicationWindow):
             self._fn_layer_button.set_active(layer == LAYER_FN)
             self._fn_layer_button.set_visible(self._controller.has_fn_layer)
             self._layer_hint.set_visible(self._controller.has_fn_layer)
+            self._compare_button.set_sensitive(self._controller.has_fn_layer)
             if self._controller.has_fn_layer:
                 if layer == LAYER_FN:
                     text = "Editing Fn assignments"
@@ -704,6 +711,9 @@ class MainWindow(Adw.ApplicationWindow):
         if self._refreshing_layer or not button.get_active():
             return
         self._controller.set_layer(layer)
+
+    def _on_compare_toggled(self, button: Gtk.ToggleButton) -> None:
+        self._board.set_compare(button.get_active())
 
     def _fn_choices(self) -> tuple[KeyFunction, ...]:
         """Standard keys plus confirmed Fn hardware and observed media codes."""
