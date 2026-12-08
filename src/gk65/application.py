@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import logging
 from dataclasses import dataclass
-from typing import Callable, Iterable
+from typing import Any, Callable, Iterable
 
 from .backend import BackendError, KeyboardBackend, MockKeyboardBackend
 from .keycodes import keycode_name
@@ -78,7 +78,13 @@ class AppController:
         self._profile_loaded = False
         # Local profiles (app-side). The GK65 has one active onboard config.
         self._layouts: LayoutCollection = default_layout_collection()
+        self._undo_stack: list[dict[str, Any]] = []
+        self._redo_stack: list[dict[str, Any]] = []
+        self._restoring = False
+        self._undo_baseline: dict[str, Any] | None = None
         self._load_profile()
+        if self._undo_baseline is None:
+            self._undo_baseline = self._snapshot_editor()
 
     # ------------------------------------------------------------------
     # Observation
@@ -189,6 +195,70 @@ class AppController:
         self.keymap = Keymap.from_profile(self.layout, slot.overrides, slot.fn_overrides)
         self.macros = MacroLibrary.from_list(slot.macros)
         self.lighting = LightingState.from_dict(slot.lighting)
+        self._reset_undo()
+
+    # ------------------------------------------------------------------
+    # Undo / redo
+    # ------------------------------------------------------------------
+    def _snapshot_editor(self) -> dict[str, Any]:
+        return {
+            "overrides": self.keymap.to_dict(),
+            "fn_overrides": self.keymap.fn_to_dict(),
+            "macros": self.macros.to_list(),
+            "lighting": self.lighting.to_dict(),
+        }
+
+    def _restore_editor(self, snapshot: dict[str, Any]) -> None:
+        self._restoring = True
+        try:
+            self.keymap = Keymap.from_profile(
+                self.layout, snapshot["overrides"], snapshot["fn_overrides"]
+            )
+            self.macros = MacroLibrary.from_list(snapshot["macros"])
+            self.lighting = LightingState.from_dict(snapshot["lighting"])
+        finally:
+            self._restoring = False
+
+    def _reset_undo(self) -> None:
+        if not hasattr(self, "_undo_stack"):
+            return
+        self._undo_stack.clear()
+        self._redo_stack.clear()
+        self._undo_baseline = self._snapshot_editor()
+
+    @property
+    def can_undo(self) -> bool:
+        return bool(self._undo_stack)
+
+    @property
+    def can_redo(self) -> bool:
+        return bool(self._redo_stack)
+
+    def undo(self) -> bool:
+        if not self._undo_stack:
+            self._set_status("Nothing to undo", "info")
+            return False
+        self._redo_stack.append(self._snapshot_editor())
+        self._restore_editor(self._undo_stack.pop())
+        self._undo_baseline = self._snapshot_editor()
+        self._pending = True
+        self.save_profile()
+        self._set_status("Undid the last change", "info")
+        self._notify("profile")
+        return True
+
+    def redo(self) -> bool:
+        if not self._redo_stack:
+            self._set_status("Nothing to redo", "info")
+            return False
+        self._undo_stack.append(self._snapshot_editor())
+        self._restore_editor(self._redo_stack.pop())
+        self._undo_baseline = self._snapshot_editor()
+        self._pending = True
+        self.save_profile()
+        self._set_status("Redid the change", "info")
+        self._notify("profile")
+        return True
 
     def _load_profile(self) -> None:
         if self.store is None:
@@ -680,6 +750,12 @@ class AppController:
     # Apply / persistence
     # ------------------------------------------------------------------
     def _mark_changed(self, kind: str, macro_id: str | None = None) -> None:
+        if not self._restoring:
+            self._undo_stack.append(self._undo_baseline)
+            if len(self._undo_stack) > 50:
+                del self._undo_stack[0]
+            self._redo_stack.clear()
+            self._undo_baseline = self._snapshot_editor()
         self._pending = True
         self.save_profile()
         self._notify(kind, macro_id)

@@ -83,6 +83,38 @@ def test_per_key_lighting_colors(controller):
     assert controller.lighting.key_colors == {}
 
 
+def test_undo_redo_keymap_change(controller):
+    original = controller.keymap.keycode(21)
+    assert controller.assign_key(21, 0x41)
+    assert controller.can_undo
+    assert controller.undo()
+    assert controller.keymap.keycode(21) == original
+    assert controller.can_redo
+    assert controller.redo()
+    assert controller.keymap.keycode(21) == 0x41
+
+
+def test_undo_redo_lighting_change(controller):
+    assert controller.set_lighting_color((0, 255, 0))
+    assert controller.undo()
+    assert controller.lighting.color == (255, 0, 0)
+    assert controller.redo()
+    assert controller.lighting.color == (0, 255, 0)
+
+
+def test_new_change_clears_redo(controller):
+    controller.assign_key(21, 0x41)
+    controller.undo()
+    assert controller.can_redo
+    controller.assign_key(22, 0x42)
+    assert not controller.can_redo
+
+
+def test_undo_does_nothing_when_empty(controller):
+    assert not controller.undo()
+    assert controller.status == "Nothing to undo"
+
+
 def test_reset_all_remaps_covers_both_layers(controller):
     controller.assign_key(21, 0x41, LAYER_BASE)
     controller.assign_key(64, KeyFunction(FUNCTION_HARDWARE, 0x04), LAYER_FN)

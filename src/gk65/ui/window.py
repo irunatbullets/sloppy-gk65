@@ -55,14 +55,14 @@ class MainWindow(Adw.ApplicationWindow):
 
         self._view_stack = Adw.ViewStack()
         self._view_stack.set_vexpand(True)
-        self._toolbar.set_content(self._view_stack)
+        self._view_stack.set_hexpand(True)
 
         self._build_header()
-        self._build_view_switcher_bar()
         self._build_status_bar()
         self._build_keys_page()
         self._build_macros_page()
         self._build_lighting_page()
+        self._build_shell()
 
         self._view_stack.set_visible_child_name("keys")
         self.set_content(self._toast_overlay)
@@ -81,6 +81,18 @@ class MainWindow(Adw.ApplicationWindow):
     def _build_header(self) -> None:
         header = Adw.HeaderBar()
         header.set_title_widget(self._build_profile_controls())
+
+        self._undo_button = Gtk.Button.new_from_icon_name("edit-undo-symbolic")
+        self._undo_button.add_css_class("flat")
+        self._undo_button.set_tooltip_text("Undo (Ctrl+Z)")
+        self._undo_button.connect("clicked", self._on_undo)
+        header.pack_start(self._undo_button)
+
+        self._redo_button = Gtk.Button.new_from_icon_name("edit-redo-symbolic")
+        self._redo_button.add_css_class("flat")
+        self._redo_button.set_tooltip_text("Redo (Ctrl+Shift+Z)")
+        self._redo_button.connect("clicked", self._on_redo)
+        header.pack_start(self._redo_button)
 
         self._apply_button = Gtk.Button(label="Send Layout to Keyboard")
         self._apply_button.add_css_class("suggested-action")
@@ -151,16 +163,52 @@ class MainWindow(Adw.ApplicationWindow):
 
         return bar
 
-    def _build_view_switcher_bar(self) -> None:
-        bar = Gtk.CenterBox()
-        bar.set_margin_top(14)
-        bar.set_margin_bottom(12)
-        switcher = Adw.ViewSwitcher()
-        switcher.set_stack(self._view_stack)
-        switcher.set_policy(Adw.ViewSwitcherPolicy.WIDE)
-        switcher.add_css_class("view-switcher-large")
-        bar.set_center_widget(switcher)
-        self._toolbar.add_top_bar(bar)
+    def _build_shell(self) -> None:
+        shell = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+
+        sidebar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        sidebar.add_css_class("app-sidebar")
+        sidebar.set_size_request(190, -1)
+
+        self._nav_list = Gtk.ListBox()
+        self._nav_list.add_css_class("navigation-sidebar")
+        self._nav_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        self._nav_list.connect("row-selected", self._on_nav_selected)
+        for name, label, icon in (
+            ("keys", "Keys", "input-keyboard-symbolic"),
+            ("macros", "Macros", "document-edit-symbolic"),
+            ("lighting", "Lighting", "display-brightness-symbolic"),
+        ):
+            row = Gtk.ListBoxRow()
+            row.set_name(name)
+            content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            content.set_margin_top(10)
+            content.set_margin_bottom(10)
+            content.set_margin_start(12)
+            content.set_margin_end(12)
+            content.append(Gtk.Image.new_from_icon_name(icon))
+            content.append(Gtk.Label(label=label, xalign=0))
+            row.set_child(content)
+            self._nav_list.append(row)
+        sidebar.append(self._nav_list)
+
+        version = Gtk.Label(label=f"GK65 {__version__}")
+        version.add_css_class("dim-label")
+        version.set_margin_bottom(12)
+        sidebar.append(version)
+
+        shell.append(sidebar)
+        shell.append(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
+        shell.append(self._view_stack)
+        self._toolbar.set_content(shell)
+        self._nav_list.select_row(self._nav_list.get_row_at_index(0))
+
+    def _on_nav_selected(
+        self, _list: Gtk.ListBox, row: Gtk.ListBoxRow | None
+    ) -> None:
+        if row is None:
+            return
+        self._view_stack.set_visible_child_name(row.get_name())
 
     def _build_status_bar(self) -> None:
         bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
@@ -400,6 +448,19 @@ class MainWindow(Adw.ApplicationWindow):
         disconnect_action.connect("activate", lambda *_args: self._on_disconnect(None))
         self.add_action(disconnect_action)
 
+        undo_action = Gio.SimpleAction.new("undo", None)
+        undo_action.connect("activate", lambda *_args: self._on_undo(None))
+        self.add_action(undo_action)
+
+        redo_action = Gio.SimpleAction.new("redo", None)
+        redo_action.connect("activate", lambda *_args: self._on_redo(None))
+        self.add_action(redo_action)
+
+        application = self.get_application()
+        if application is not None:
+            application.set_accels_for_action("win.undo", ["<Control>z"])
+            application.set_accels_for_action("win.redo", ["<Control><Shift>z"])
+
     # ------------------------------------------------------------------
     # Refresh
     # ------------------------------------------------------------------
@@ -457,6 +518,8 @@ class MainWindow(Adw.ApplicationWindow):
         self._apply_button.set_sensitive(True)
         self._apply_button.set_label("Send Layout to Keyboard" if not pending else "Send Layout to Keyboard")
         self._reset_button.set_sensitive(self._controller.keymap.is_modified)
+        self._undo_button.set_sensitive(self._controller.can_undo)
+        self._redo_button.set_sensitive(self._controller.can_redo)
 
     def _refresh_key_summary(self) -> None:
         keymap = self._controller.keymap
@@ -638,6 +701,18 @@ class MainWindow(Adw.ApplicationWindow):
     def _on_reset_remaps(self, _button: Gtk.Button | None) -> None:
         self._controller.reset_all_remaps()
         self._toast("All remaps reset")
+
+    def _on_undo(self, _button: Gtk.Button | None) -> None:
+        if self._controller.undo():
+            self._refresh_all()
+        else:
+            self._toast(self._controller.status, "info")
+
+    def _on_redo(self, _button: Gtk.Button | None) -> None:
+        if self._controller.redo():
+            self._refresh_all()
+        else:
+            self._toast(self._controller.status, "info")
 
     def _on_apply(self, _button: Gtk.Button | None) -> None:
         if self._controller.apply():

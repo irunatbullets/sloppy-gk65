@@ -13,12 +13,8 @@
   border-top: 1px solid alpha(currentColor, 0.12);
 }
 
-.view-switcher-large button {
-  min-height: 34px;
-  min-width: 120px;
-  padding: 6px 20px;
-  font-size: 1.02em;
-  font-weight: 600;
+.app-sidebar {
+  background-color: alpha(currentColor, 0.03);
 }
 
 .palette-swatch {

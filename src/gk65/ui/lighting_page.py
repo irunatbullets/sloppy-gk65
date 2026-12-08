@@ -135,7 +135,8 @@ class KeyColorDialog(Adw.Dialog):
         row = Adw.ActionRow(title="Key colour")
         index = find_palette_index(current_color) if current_color else 0
         self._color_selector = PaletteSelector(
-            selected=index if index is not None else 0
+            selected=index if index is not None else 0,
+            on_selected=self._on_color_selected,
         )
         self._color_selector.set_valign(Gtk.Align.CENTER)
         row.add_suffix(self._color_selector)
@@ -148,22 +149,16 @@ class KeyColorDialog(Adw.Dialog):
             remove = Gtk.Button(label="Remove Colour")
             remove.connect("clicked", self._on_remove)
             buttons.append(remove)
-        cancel = Gtk.Button(label="Cancel")
+        cancel = Gtk.Button(label="Close")
         cancel.connect("clicked", lambda *_args: self.close())
-        apply = Gtk.Button(label="Apply")
-        apply.add_css_class("suggested-action")
-        apply.connect("clicked", self._on_apply)
         buttons.append(cancel)
-        buttons.append(apply)
         box.append(buttons)
 
         toolbar.set_content(box)
         self.set_child(toolbar)
 
-    def _on_apply(self, _button: Gtk.Button) -> None:
-        selected = self._color_selector.get_selected()
-        if selected >= 0:
-            self._on_choice("color", palette_color(selected))
+    def _on_color_selected(self, index: int) -> None:
+        self._on_choice("color", palette_color(index))
         self.close()
 
     def _on_remove(self, _button: Gtk.Button) -> None:
@@ -226,6 +221,20 @@ class LightingPage(Gtk.Box):
         self._summary.set_xalign(0)
         self._summary.add_css_class("dim-label")
         box.append(self._summary)
+
+        paint_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self._paint_toggle = Gtk.ToggleButton(label="Paint keys")
+        self._paint_toggle.set_tooltip_text(
+            "When on, clicking a key applies the selected colour directly "
+            "(Custom effect only)"
+        )
+        paint_row.append(self._paint_toggle)
+        paint_hint = Gtk.Label(
+            label="Pick a colour under Lighting settings, then click keys to paint them."
+        )
+        paint_hint.add_css_class("dim-label")
+        paint_row.append(paint_hint)
+        box.append(paint_row)
 
         box.append(self._build_presets())
         box.append(self._build_controls())
@@ -385,6 +394,7 @@ class LightingPage(Gtk.Box):
         self._speed_row.set_sensitive(active and lighting.supports_speed)
         self._direction_row.set_sensitive(active and lighting.supports_direction)
         self._color_row.set_sensitive(active and lighting.supports_color)
+        self._paint_toggle.set_sensitive(lighting.effect == 21)
 
     # ------------------------------------------------------------------
     # Handlers
@@ -441,6 +451,13 @@ class LightingPage(Gtk.Box):
                 self._on_toast(
                     "Per-key colours are only used by the Custom effect",
                     "info",
+                )
+            return
+        if self._paint_toggle.get_active():
+            index = self._color_selector.get_selected()
+            if index >= 0:
+                self._controller.set_lighting_key_color(
+                    matrix_index, palette_color(index)
                 )
             return
         physical = self._controller.layout.get(matrix_index)
