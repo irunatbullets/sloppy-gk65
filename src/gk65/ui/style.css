@@ -4,8 +4,21 @@
   padding: 10px;
 }
 
+.profile-bar {
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
 .status-bar {
   border-top: 1px solid alpha(currentColor, 0.12);
+}
+
+.view-switcher-large button {
+  min-height: 34px;
+  min-width: 120px;
+  padding: 6px 20px;
+  font-size: 1.02em;
+  font-weight: 600;
 }
 
 .status-badge {

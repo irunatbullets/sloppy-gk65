@@ -105,8 +105,8 @@ class MainWindow(Adw.ApplicationWindow):
     def _build_profile_bar(self) -> None:
         bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         bar.add_css_class("profile-bar")
-        bar.set_margin_top(4)
-        bar.set_margin_bottom(4)
+        bar.set_margin_top(8)
+        bar.set_margin_bottom(8)
         bar.set_margin_start(12)
         bar.set_margin_end(12)
 
@@ -139,7 +139,7 @@ class MainWindow(Adw.ApplicationWindow):
         rename_btn.connect("clicked", self._on_rename_layout)
         bar.append(rename_btn)
 
-        copy_btn = Gtk.Button(label="Clone…")
+        copy_btn = Gtk.Button(label="Duplicate…")
         copy_btn.add_css_class("flat")
         copy_btn.connect("clicked", self._on_duplicate_layout)
         bar.append(copy_btn)
@@ -152,11 +152,6 @@ class MainWindow(Adw.ApplicationWindow):
         spacer = Gtk.Box()
         spacer.set_hexpand(True)
         bar.append(spacer)
-
-        self._read_button = Gtk.Button(label="Read from Keyboard")
-        self._read_button.add_css_class("flat")
-        self._read_button.connect("clicked", self._on_read_from_device)
-        bar.append(self._read_button)
 
         self._apply_button = Gtk.Button(label="Send Layout to Keyboard")
         self._apply_button.add_css_class("suggested-action")
@@ -171,12 +166,13 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _build_view_switcher_bar(self) -> None:
         bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
-        bar.set_margin_top(2)
-        bar.set_margin_bottom(2)
+        bar.set_margin_top(6)
+        bar.set_margin_bottom(10)
         switcher = Adw.ViewSwitcher()
         switcher.set_stack(self._view_stack)
         switcher.set_policy(Adw.ViewSwitcherPolicy.WIDE)
         switcher.set_halign(Gtk.Align.CENTER)
+        switcher.add_css_class("view-switcher-large")
         bar.append(switcher)
         self._toolbar.add_top_bar(bar)
 
@@ -470,17 +466,6 @@ class MainWindow(Adw.ApplicationWindow):
         device = "Simulated device" if self._controller.is_mock else self._controller.device_name
         backup = " · backup saved" if self._controller.device_backup is not None else ""
         self._device_badge.set_text(device + backup)
-
-        if self._controller.is_mock:
-            self._read_button.set_sensitive(True)
-            self._read_button.set_tooltip_text(
-                "Load the simulated device's configuration into the selected layout"
-            )
-        else:
-            self._read_button.set_sensitive(False)
-            self._read_button.set_tooltip_text(
-                "Not supported: the GK65 firmware has no confirmed configuration read-back"
-            )
 
         pending = self._controller.pending
         self._apply_button.set_sensitive(True)
