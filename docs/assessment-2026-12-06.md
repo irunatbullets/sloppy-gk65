@@ -57,3 +57,11 @@ macro features are **locally complete** (model, UI, mock backend, tests) but
 - Branch `main`, remote `git@github.com:irunatbullets/sloppy65.git`.
 - The package lives under `src/gk65/`; tests under `tests/`.
 - `original/` is read-only reference material from the Windows application.
+
+## Addendum (2026-12-09)
+
+Later work changed several of the "not confirmed" items above: the matrix
+write dialect, the record layout, the macro serialiser and the factory-restore
+sequence were decoded, and base-layer, factory-restore and custom lighting
+writes were verified on hardware. See `docs/protocol.md` and the 2026-12-09
+journal for the current record.

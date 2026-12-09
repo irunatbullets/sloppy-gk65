@@ -59,3 +59,8 @@ The existing static-analysis notes suggest write shapes (`A0 02 04/05 ...` for k
    - write + commit + read-back verification
 3. Implement read first; save original device config to persistent user data (`~/.local/share/gk65/backups/` or equivalent XDG path) before any write.
 4. Only after verified read-back, enable guarded writes behind explicit UI confirmation and hardware-write capability flag.
+
+> **Addendum (2026-12-09):** the write path was later decoded and tested. There
+> is still no read-back, so the "implement read first" step was not possible;
+> recovery relies on the verified factory restore instead. See
+> `docs/protocol.md` and `docs/firmware-recovery/`.

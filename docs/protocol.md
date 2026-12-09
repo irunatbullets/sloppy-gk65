@@ -12,6 +12,21 @@ Each claim is therefore marked **confirmed** (seen directly in code or data),
 **probable** (strong indirect evidence, or one plausible interpretation among
 few), or **unknown**.
 
+## Status summary (2026-12-09)
+
+This document is the consolidated protocol record. Corrections are marked
+with their date rather than silently replacing earlier claims.
+
+**Verified on hardware:** base matrix write (`A0 02 04 ... 0E 01 ...`), custom
+per-key lighting colours, and a factory base+Fn restore followed by
+`ResetMatrix` (Fn+1 → F1, Fn+Esc → `` ` ``).
+
+**Acknowledged but unproven:** a *custom* Fn remap, and macro-to-key binding.
+The Fn payload is accepted, but it has not been shown to persist as a separate
+Fn table.
+
+**Not available:** configuration read-back. The OEM application is write-only.
+
 ## Transport
 
 | Item | Value | Confidence |
@@ -40,7 +55,7 @@ sends is `A0 02 00 01`, whose short response is not a keymap dump.
 | `A0 02 00 01` | Matrix query; short status response, not a keymap dump | Observed on hardware (2026-12-07) |
 | `A0 02 03` | Reset matrix | Confirmed in disassembly; exact effect unconfirmed |
 | `A0 02 04 <chunk>` | Write base key matrix | Confirmed in disassembly (writes configuration) |
-| `A0 02 05 <chunk>` | Write Fn key matrix | Confirmed in disassembly (writes configuration) |
+| `A0 02 05 <chunk>` | OEM Fn key matrix write (this firmware ignores it; use `A0 02 04 ... 0E 02 ...`) | Confirmed in disassembly |
 | `A7 ...` | Allocate macro storage | Confirmed shape, argument meaning partly probable |
 | `A8 ...` | Upload macro data | Confirmed shape, byte layout partly probable |
 | `AA 00` | Macro storage reset before upload (probable) | Confirmed caller is the macro path; exact effect unknown |
@@ -96,23 +111,37 @@ Each six-byte record is:
 
 * Base write with A set to B: pressing A typed `b`. The factory layout was
   restored afterwards.
-* Fn write (layer 2): acknowledged 14/14, but no persistent custom Fn table
-  was produced. Controlled tests (2026-12-09) showed it affects **base**
-  behaviour: after writing the Fn payload, plain `1` produced `F1` and plain
-  Esc produced the Fn value, while Fn combinations followed the base. The
-  firmware's built-in Fn table could not be modified by any command tried.
+* Fn write (layer 2): acknowledged 14/14, but no persistent **custom** Fn
+  table has been produced. Controlled tests showed the Fn payload can affect
+  **base** behaviour (plain `1` produced `F1`, plain Esc produced the Fn
+  value) while Fn combinations followed the base. Treat Fn writes as unproven
+  until a custom remap is verified.
+* Factory Fn recovery: writing the factory base and Fn payloads and then
+  sending `ResetMatrix` restored working Fn behaviour (`Fn+1` -> `F1`,
+  `Fn+Esc` -> `` ` ``).
 * An earlier write with invalid records (function type in the usage byte)
   made the keyboard unresponsive and it re-enumerated. A power cycle
   recovered it with its stored configuration intact; the crash is attributed
   to the invalid records, not to the layer marker.
 
-`A0 02 03` (`ResetMatrix`) is acknowledged by the device. Evidence
-(2026-12-09) indicates it **restores the firmware's factory matrix**: after
-writing base and Fn and then sending it, the keyboard behaved as factory again
-(`1` -> `1`, `Fn+1` -> `F1`, `Fn+Esc` -> `` ` ``, `Esc` -> Esc), and it earlier
-recovered a corrupted Fn table. It is therefore a reset, not a commit for
-custom data. The OEM sends it only when flag `0x100` is requested, which is
-consistent with an explicit "restore defaults" option.
+#### What `ResetMatrix` (`A0 02 03`) does - unresolved
+
+`A0 02 03` is acknowledged by the device. Two interpretations fit the
+observations:
+
+1. **Commit/activate:** the Fn payload is only applied after `ResetMatrix`.
+   The recovery log supports this order: reset first then rewrite failed,
+   rewrite then reset worked; the OEM `ApplySetting` order is base, Fn,
+   optional reset.
+2. **Restore defaults:** it reloads the firmware's factory matrix. After the
+   sequence the keyboard behaved exactly like factory data (`1` -> `1`,
+   `Fn+1` -> `F1`, `Fn+Esc` -> `` ` ``, `Esc` -> Esc), and it earlier undid
+   custom base edits.
+
+The evidence cannot distinguish these yet. What is certain: `ResetMatrix`
+after a base+Fn write leaves the keyboard with factory Fn behaviour, and it
+also undid custom base edits. Do not use it after custom base edits. The OEM
+sends it only when flag `0x100` is requested.
 
 Ghidra decompilation of `CDevKB::ApplySetting` (`0x438920`) shows the OEM
 order: base matrix write, `Sleep(50)`, Fn matrix write only when the `HasFN`
@@ -185,16 +214,18 @@ Examples:
 into `0x5e6ea0`; `0x43185d` reads `NotToSetFN` into `0x5e6ea4`. The write path
 only sends `A0 02 05` when `HasFN != 0`.
 
-### User-editable (confirmed on hardware, 2026-12-09)
+### User-editable Fn table - OEM UI evidence
 
 The original UI contains strings such as `CKeyFunPickDlg m_bEnableFN=%d`,
 `Invaild Fn key, Key[%d]: dwFunID=%x, stCombo=%x`, and text resources for a
 single key (`Enkel knapp`), `FN`, and function selection. The Fn matrix can be
 written from Linux with the `CDevLWKB` packet form (see "Key matrix write"),
-and a test write was observed in the keyboard's HID output.
+and a test write was observed in the keyboard's HID output. Whether a custom
+Fn table persists is still unproven (see above).
 
 ### Unknown
 
+* Whether a custom Fn table can persist at all (see above).
 * Whether a combination such as Fn+key can be assigned independently from the
   Fn layer function itself (the data model suggests one function per physical
   key on the Fn layer, not a second combo table).
@@ -278,8 +309,9 @@ byte `.mly` files:
   by 2 bits when reading (`0x4170b0`);
 * bits 30–31 of the dword at offset 8 are cleared on save.
 
-The native app stores macros as JSON; upload of macro data to the hardware is
-not implemented yet.
+The native app stores macros as JSON and uploads them through
+`A7`/`A8`/`AA 00` (`transport.write_macros`). Macro-to-key binding records are
+implemented; the binding has not been verified on hardware.
 
 ## LED / RGB
 
@@ -367,11 +399,16 @@ nor in the configuration keys inspected, so they are **unknown**, not assumed.
 
 ## Safety
 
-* `A0 02 04` (base matrix write) is verified on hardware; keep the explicit
-  `GK65_ALLOW_HARDWARE_WRITE=1` opt-in.
-* Do not send `A0 02 03`, `A0 02 05`, `A7`, `A8`, `AE`, `AA` or `A5` to a
-  physical keyboard without captured evidence and an explicit hardware opt-in.
-  `A0 02 05` was tried and is not acknowledged by this firmware.
-* Never invoke firmware update, bootloader or reset paths.
+* `A0 02 04` with layer 1 (base matrix write) is verified on hardware; keep
+  the explicit `GK65_ALLOW_HARDWARE_WRITE=1` opt-in.
+* Do not send `A7`, `A8`, `AE`, `AA` or `A5` to a physical keyboard without a
+  verification plan and explicit approval. `A5 01` is bootloader-related and
+  must never be sent.
+* `A0 02 03` (`ResetMatrix`) is part of the verified factory restore
+  sequence, but it also undoes custom base edits. Only use it with a restore
+  plan.
+* `A0 02 05` (the OEM Fn command) is ignored by this firmware; the applied Fn
+  packet is `A0 02 04 ... 0E 02 ...`. A custom Fn remap is still unproven.
+* Never invoke firmware update or bootloader paths from the configuration app.
 * Keep transport tests read-only.
 * The default backend is the mock; hardware writes are opt-in.

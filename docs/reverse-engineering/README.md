@@ -3,6 +3,7 @@
 Permanent record of the reverse engineering of the GK65 Windows application
 and firmware reference material. Much of this material was produced by
 earlier sessions; statements below are limited to what has been verified.
+The detailed protocol reference is [`../protocol.md`](../protocol.md).
 
 ## Goal
 
@@ -24,18 +25,25 @@ replicated on Linux:
 - [x] Confirmed the live device's HID interfaces and report IDs from its
       descriptors (`0x3532:c0c2`; vendor config interface with report ID
       `0x04`, vendor page `0xFF00`, 63-byte payloads).
-- [x] Located the configuration command functions in `OemDrv.exe`
-      (`SetMatrix`, `SetMacro`, `MallocMacroID`, commit, LED, matrix query).
+- [x] Located and decompiled the configuration command functions in
+      `OemDrv.exe` (`SetMatrix`, `SetMacro`, `MallocMacroID`, commit, LED,
+      matrix query, `ApplySetting`).
+- [x] Matrix write protocol decoded and the base layer verified on hardware.
+- [x] Macro payload serialiser, `.mly` file format and macro-to-key binding
+      decoded from the OEM code.
 - [x] Implemented a mock backend, a hardware transport with descriptor-based
       discovery, and a hardware backend.
-- [x] Test suite: 133 passed, 6 skipped (hardware-write tests are gated).
+- [x] Factory keymap restore (base + Fn + `ResetMatrix`) verified on hardware.
+- [x] Test suite: 218 passed, 6 skipped (hardware-write tests are gated).
 
 ### Ongoing / unresolved
 
-- [ ] Confirm the matrix write sequence on the physical keyboard.
-- [ ] Decode the macro data encoding.
 - [ ] Determine whether the firmware supports any configuration read-back.
-- [ ] AppImage packaging.
+- [ ] Prove whether a **custom** Fn remap can persist (acknowledged, not shown).
+- [ ] Verify macro binding on hardware.
+- [ ] Decode the lighting effect parameter semantics.
+- [ ] Reflash/bootloader update protocol (`reflasher/`).
+- [ ] AppImage GUI launch verification.
 
 ## What the OEM application does
 
@@ -45,26 +53,31 @@ replicated on Linux:
   status-style report, not a keymap dump.
 - The configuration protocol lives in `OemDrv.exe`; the USB DLL is only for
   firmware updates.
+- It writes base and Fn matrices, optionally followed by `ResetMatrix`
+  (`A0 02 03`) when a flag `0x100` is set.
 
 ## Outstanding questions
 
 1. Does the firmware expose any read-back command at all?
-2. What is the exact macro payload encoding?
-3. What does `A0 02 03` (`ResetMatrix`) actually do - commit or erase?
+2. Can a custom Fn table be committed, or does `ResetMatrix` always restore
+   factory data?
+3. What exactly does `A0 02 03` (`ResetMatrix`) do - commit or erase?
 4. Which of the LED commands carry effect, speed, brightness, colour and
    direction?
 
 ## Next steps
 
-1. Verify the key matrix write on hardware with explicit approval.
-2. Decode the macro file format and upload encoding.
-3. Build and test the AppImage.
+1. Run one supervised custom-Fn-remap test with the factory restore ready.
+2. Run one supervised macro-binding test.
+3. Continue the reflasher bootloader protocol analysis (offline first).
+4. Verify the AppImage GUI launch on a real desktop.
 
 ## File organisation
 
 - `dll-analysis/` - raw rizin output for the DLL and executable.
 - `hid-read-protocol.md` - confirmed HID commands and known unknowns.
-- `ghidra-findings.md` - static analysis status (no Ghidra analysis exists).
+- `ghidra-findings.md` - static analysis summary (Ghidra and rizin).
+- `dll-analysis.md` - `UsbHid_v1.2.6.dll` notes.
 
 ## Research guidelines
 

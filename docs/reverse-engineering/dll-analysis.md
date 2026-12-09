@@ -3,10 +3,16 @@
 ## Windows Application and DLL Identification
 
 ### Target DLL Location
-- **Path**: `/workspace/original/app/C0C2/UsbHid_v1.2.6.dll`
+- **Path**: `original/app/C0C2/UsbHid_v1.2.6.dll`
 - **Variants Found**: C0C1, C0C2, C0C3, C0C4, C0C6, C0C7, C0C8
-- **File Type**: Windows PE32+ executable (DLL)
-- **Architecture**: x86-64 (64-bit)
+- **File Type**: Windows PE32 executable (DLL), `pei-i386`
+- **Architecture**: x86 (32-bit), image base `0x10000000`
+
+> **Correction (2026-12-09):** an earlier version of this file said PE32+ /
+> x86-64 and listed HID, matrix-query and macro functions as if they were
+> implemented in this DLL. `objdump -f` reports `pei-i386`, and the export
+> analysis below shows the DLL only handles firmware updates. The
+> configuration protocol is in `OemDrv.exe`.
 
 ### DLL Metadata
 
@@ -78,31 +84,25 @@ Relevant strings found include:
 
 ## HID-Related Functions
 
-### Identified Functions
-
-The DLL contains functions related to:
-1. **HID Device Communication**
-   - Opening/closing device handles
-   - Reading input reports
-   - Writing output reports
-
-2. **Keyboard Matrix Queries**
-   - Matrix row/column scanning
-   - Key state detection
-   - Keymap retrieval
-
-3. **Macro Operations**
-   - Macro allocation
-   - Macro execution
-   - Macro configuration
+The DLL contains only the HID plumbing needed by the firmware updater:
+opening the device handle, enumeration, and raw report read/write. It does
+not implement matrix queries or macro operations - those live in
+`OemDrv.exe`.
 
 ### Function Addresses (C0C2 variant)
 
-Function addresses vary between DLL variants but serve the same purpose:
-- HID initialization functions
-- Device enumeration functions
-- Report command generation
-- Response parsing functions
+Key call sites (full notes in `reflasher/notes/updater-dll.md`):
+
+| VA | Purpose |
+| --- | --- |
+| `0x10002af0` | open device (`CreateFileA`) |
+| `0x10002b30` | enumerate HID interfaces (SetupAPI) |
+| `0x10002d40` | report write helper |
+| `0x10002e50` | report read helper |
+| `0x10002df1` | `WriteFile` call |
+| `0x10002fa6` | `ReadFile` call |
+
+Addresses vary between DLL variants but serve the same purpose.
 
 ## Rizin Findings Summary
 
@@ -134,8 +134,11 @@ analysis files.
 
 ## Next Investigation Steps
 
-1. Load DLL into Ghidra for detailed function analysis
-2. Trace HID-related function call chains
-3. Analyze command generation logic
-4. Decode response parsing routines
-5. Map HID report structures
+1. Fully disassemble the update routine (`0x100053e0`-`0x10005960`).
+2. Follow the image buffer from `upgrade_file` to `WriteFile` to see whether
+   the `.enc` bytes are transformed before transfer.
+3. Extract the handshake constants and the boot-device filter.
+4. Decode the bootloader erase/program/verify sequence (offline first).
+
+See `reflasher/notes/updater-dll.md` and `docs/firmware-recovery/` for the
+current state.

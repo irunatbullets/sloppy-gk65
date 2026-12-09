@@ -31,8 +31,10 @@ GK65_ALLOW_HARDWARE_WRITE=1 python3 -m gk65 --send-default-layout --layer both
 
 The default backend is the in-memory mock. Hardware writes require
 `GK65_ALLOW_HARDWARE_WRITE=1`. The base-layer write was verified on a real GK65
-(2026-12-08: all 14 chunks acknowledged); the Fn layer and macro payloads have
-not been verified, and the firmware offers no configuration read-back.
+(2026-12-08: all 14 chunks acknowledged), and the factory base+Fn restore
+followed by `ResetMatrix` was verified on 2026-12-09 (Fn+1 → F1). A **custom**
+Fn remap and macro binding are still unverified, and the firmware offers no
+configuration read-back.
 
 ## Tests
 

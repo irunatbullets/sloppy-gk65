@@ -14,5 +14,6 @@ Success requires:
 6. A working AppImage build.
 7. A documented, maintainable codebase kept in Git.
 
-Out of scope unless requested: lighting controls, firmware management and
-unrelated features.
+Lighting controls are in scope (feature parity with the OEM application, as
+stated in `AGENTS.md`). Firmware management lives in the separate `reflasher/`
+project; unrelated features are out of scope.

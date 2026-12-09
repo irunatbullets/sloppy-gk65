@@ -3,10 +3,7 @@
 **Goal:** restore the physical Geeky GK65 keyboard to working factory condition
 (normal typing, Fn layer, lighting, factory reset).
 
-**Status:** in progress. The keyboard is attached to the development machine
-and its USB/HID interfaces are healthy. A factory base + Fn matrix restore was
-written on 2026-12-09 (14/14 chunks acknowledged per layer); physical
-verification is pending.
+**Status:** resolved for now. On 2026-12-09 the factory base + Fn matrix was restored and verified: `Fn+1` → `F1`, `Fn+Esc` → `` ` ``. The keyboard is back to factory typing and Fn behaviour. Firmware flashing was not needed. The remaining open item is the full bootloader update protocol, which is only needed for a last-resort reflash.
 
 ## Established facts
 
@@ -38,8 +35,9 @@ earlier matrix experiments. This is configuration data, not firmware code.
 
 ## Next steps
 
-1. Physical key test after the factory matrix restore (capture running).
-2. If Fn is still dead: `A0 02 03` ResetMatrix followed by a both-layer rewrite
-   (the known crash-recovery sequence).
+1. Keep the verified factory restore procedure handy
+   (`factory-restore.md`).
+2. If custom Fn remapping is attempted: one supervised change, then verify,
+   then restore. Do not stack experiments.
 3. Only if configuration recovery fails: evaluate the OEM bootloader/firmware
    update path (risky; encrypted image; Windows-only updater).

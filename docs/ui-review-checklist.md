@@ -169,7 +169,8 @@ Everything below is the full checklist for a deeper pass.
 
 - The keyboard has no configuration read-back; the app cannot show the
   keyboard's real current state.
-- Macros can be uploaded to the keyboard's storage, but binding a macro to a
-  key is not implemented, so macros do not play yet.
+- Macro binding is implemented but not verified on hardware, so macros may not
+  play yet.
 - Side LED (`AE 07`) is decoded but not sent.
-- The Fn matrix write is not acknowledged by this firmware.
+- A custom Fn remap is unproven: the Fn payload is acknowledged, but only the
+  factory Fn restore has been verified. See `docs/protocol.md`.

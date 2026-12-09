@@ -39,4 +39,5 @@ Paste or attach:
 ## Notes from this repo (for comparison)
 
 - Verified **base** write (applied): `A0 02 04 <chunk 1..14> 0E 01 <54 data bytes> A5 00 00`, records `<matrix_index> <HID usage> <type> <flags> 00 00`, VK→HID for type `0x02`.
-- Our **Fn** writes used `0E 02` with the same record layout and were acknowledged but often did **not** apply on this hardware; OEM capture is needed to confirm the true Fn sequence/commit behavior.
+- **Fn** writes use the same packet with `0E 02` and are acknowledged. The OEM apply order ends with `ResetMatrix` (`A0 02 03`); that sequence restored factory Fn behaviour on this keyboard (2026-12-09).
+- A capture is still the cleanest way to settle whether a **custom** Fn table persists, or whether `ResetMatrix` only reloads factory data. See `docs/protocol.md` for the two interpretations.

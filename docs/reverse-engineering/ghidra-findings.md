@@ -57,8 +57,20 @@ Decompiled and confirmed:
   - `0x438260` commit (`AA 00`)
   - `0x4382b0` LED parameters (`AE 01` / `AE 07`)
 
+## Later analysis (2026-12-09)
+
+- Macro serialiser (`0x43b740`), macro upload path and macro-to-key binding
+  (`0x43b040` path, `keyinfo_to_hardware_code` at `0x438763`) were decoded.
+  Macro-bound keys use function types `0xF0`-`0xF3` with the macro buffer ID in
+  the code byte. See `docs/protocol.md`.
+- `ResetMatrix` was exercised on hardware. The OEM order base -> Fn ->
+  `ResetMatrix` restored factory Fn behaviour; its exact semantics (commit vs
+  restore) remain unresolved.
+
 ## Not established
 
 - The exact response semantics of every command.
 - Any read-back path for the configuration (none exists in the OEM code).
-- The macro payload encoding.
+- Whether a custom Fn table can be committed or `ResetMatrix` always restores
+  factory data.
+- The lighting effect parameter meanings.

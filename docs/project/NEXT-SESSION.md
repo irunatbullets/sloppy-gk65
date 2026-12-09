@@ -1,26 +1,45 @@
 # Next Session Handover
 
-- **Updated:** 2026-12-08 (Fn, UI and packaging session)
-- **Current state:** Base-layer keymap write verified on hardware; the Fn
-  matrix write is not acknowledged by this firmware; key chooser fixed; CI
-  workflow added.
-- **Last completed milestone:** Hardware base-layer write and AppImage CI.
+- **Updated:** 2026-12-09 (documentation cleanup after the Fn recovery session)
+- **Current state:** the keyboard is back to factory behaviour: base typing
+  works and Fn works (`Fn+1` → `F1`, `Fn+Esc` → `` ` ``). The base-layer write
+  is verified on hardware. The Fn-layer payload is acknowledged, but a
+  **custom** Fn remap has not been shown to persist; the verified result is a
+  factory Fn restore (base + Fn + `ResetMatrix`). Macro binding is implemented
+  in the app but not verified on hardware. The standalone reflasher project
+  exists; its bootloader update protocol is not decoded.
+- **Last completed milestone:** factory keymap restore verified on the physical
+  GK65 (2026-12-09), plus macro-to-key binding decoded from the OEM code.
 - **Outstanding problems:**
-  - Fn matrix writes (`A0 02 05`) get no response from the device, so Fn
-    remaps cannot be sent even though the OEM code contains the path.
-  - The OEM application is write-only; no configuration read-back exists.
-  - Macro payload encoding is not decoded. The user can provide a macro file
-    saved by the OEM app.
-  - The AppImage GUI launch was not verified (headless environment).
-  - The new GitHub Actions workflow has not run yet.
-- **Relevant files:** `src/gk65/transport.py`, `src/gk65/backend.py`,
-  `src/gk65/application.py`, `src/gk65/ui/key_chooser.py`, `README.md`,
-  `.github/workflows/appimage.yml`, `docs/protocol.md`.
-- **Tests performed:** `python3 -m pytest -q` → 157 passed, 6 skipped.
-- **Hardware performed:**
-  - Base matrix write: 14/14 chunks acknowledged.
-  - Fn matrix write: no acknowledgement (not applied).
-- **Pushed:** Yes, `main` is up to date with `origin/main` (as of `9b9d706`).
-- **Next recommended action:** decode the macro payload once a sample macro
-  file from the OEM app is available; otherwise continue closing the feature
-  gap with the original application.
+  - No configuration read-back: the OEM app is write-only, so a wrong write
+    cannot be inspected or undone from Linux. `A0 02 00 01` only returns a
+    status packet.
+  - Fn writes are acknowledged but affect behaviour in a way that is not fully
+    understood. `ResetMatrix` (`A0 02 03`) appears to both activate factory Fn
+    data and undo custom base edits; its exact semantics remain unresolved.
+  - Macro binding (`0xF0`-`0xF3` records) needs one supervised hardware test.
+  - Lighting effect parameters are accepted but showed no visible change;
+    only custom per-key colours are verified.
+  - The AppImage GUI launch is unverified (headless environment).
+  - The GitHub Actions workflow has not run yet.
+  - Bootloader/firmware update protocol is not decoded (`reflasher/`).
+- **Relevant files:** `docs/protocol.md`,
+  `docs/firmware-recovery/factory-restore.md`,
+  `docs/firmware-recovery/recovery-log.md`, `src/gk65/transport.py`,
+  `src/gk65/backend.py`, `src/gk65/application.py`, `src/gk65/macro_protocol.py`,
+  `docs/ui-review-checklist.md`, `reflasher/notes/update-flow.md`.
+- **Tests performed:** `python3 -m pytest -q` → **218 passed, 6 skipped**
+  (2026-12-09; skipped tests need `GK65_ALLOW_HARDWARE_WRITE=1` and hardware).
+- **Hardware performed (2026-12-09):** factory base + Fn matrix write
+  (14/14 chunks each) followed by `ResetMatrix`; Fn behaviour verified
+  afterwards. Earlier: A→B base remap verified; custom per-key lighting
+  verified.
+- **Git:** `main` is ahead of `origin/main`; push fails from this shell
+  (`Permission denied (publickey)`). Last local commit:
+  `1242406 feat: start standalone GK65 reflasher project`. There is also an
+  uncommitted change in `reflasher/notes/update-flow.md`.
+- **Next recommended action:** one supervised test to decide the Fn question:
+  write a custom Fn remap (e.g. `Fn+1` → `A`) with the layer-2 packet, send
+  `ResetMatrix`, and check whether it applies or whether `ResetMatrix` just
+  restores factory data. Do the same test for one macro binding. Keep the
+  factory restore procedure ready (`./gk65 --factory-reset --allow-write`).

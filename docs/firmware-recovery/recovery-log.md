@@ -27,7 +27,7 @@ GK65_ALLOW_HARDWARE_WRITE=1 PYTHONPATH=src python3 -m gk65 \
 Full acknowledgement trail: `2026-12-09-factory-matrix-restore.log`.
 
 **Verification:** pending physical key test (typing, Fn+1, Fn+Esc, Fn+[ ,
-Fn+] , Fn+Tab).
+Fn+] , Fn+Tab) - superseded by attempt 3 below.
 
 **Notes:** acknowledgement only proves the device accepted the packet; this
 firmware has no configuration read-back. A follow-up probe still answered
@@ -99,7 +99,7 @@ GK65_ALLOW_HARDWARE_WRITE=1 PYTHONPATH=src \
 Log: `2026-12-09-attempt3-reset-last.log`.
 
 
-Disassembled `OemDrv.exe` (C0C2) with rizin:
+## 2026-12-09 - OEM disassembly notes (context for the attempts above)
 
 - `CDevKB::SetMatrix` (`0x437f50`) builds
   `A0 02 <04|05> <chunk> 0E A5 <54 data> A5 00 00`: byte 2 is `04` for the

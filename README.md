@@ -11,9 +11,10 @@ managing macros and controlling the lighting of the Geeky GK65 keyboard
 | Key remapping UI | Works; any number of named profiles are saved locally |
 | Sending the base keymap to hardware | **Verified** on a real GK65 (A→B remap confirmed by typing) |
 | Configuration read-back | **Not supported by the firmware** (the OEM app is write-only) |
-| Fn-layer write | Acknowledged, but application is inconsistent (unproven) |
+| Fn-layer write | Acknowledged; a **custom** Fn remap has not been shown to persist. Factory Fn data + `ResetMatrix` restore is verified |
 | Macro payload encoding | Decoded from the OEM app; upload acknowledged by the device |
-| Macro key binding | Not implemented yet (the OEM record variants are not decoded) |
+| Macro key binding | Implemented in the app (`0xF0`-`0xF3` records); **not yet verified on hardware** |
+| Factory keymap restore | **Verified** on a real GK65 (base + Fn + `ResetMatrix`; Fn+1 → F1) |
 | Lighting | Custom-mode per-key colours **verified** on hardware; simple effect parameters are accepted but showed no visible change |
 | Side LED | Command shape decoded; argument meaning unknown |
 
@@ -139,5 +140,6 @@ automatically generated release notes; it can also be run manually.
 - `docs/project/` - brief, roadmap, task tracker, session handover
 - `docs/protocol.md` - HID protocol findings and confidence levels
 - `docs/reverse-engineering/` - static analysis of the OEM Windows application
+- `docs/firmware-recovery/` - recovery procedures and firmware investigation
 - `docs/journal/` - dated engineering journal
 - `docs/ui-review-checklist.md` - what to check in the alternative UI branch

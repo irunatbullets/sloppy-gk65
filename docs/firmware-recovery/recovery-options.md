@@ -3,22 +3,24 @@
 Ranked from least to most risky. The keyboard currently enumerates and types
 on the base layer, so there is no need to take a high-risk option yet.
 
-## 1. Factory matrix restore over HID (tried)
+## 1. Factory matrix restore over HID (verified)
 
 Rewrite base and Fn layers with the factory data using the verified
 layer-marker packet. No firmware is touched.
 
-- Result: base restored (typing works), Fn layer acknowledged but not applied.
+- Result: **verified success** in attempt 3 (base 14/14, Fn 14/14, then
+  `ResetMatrix`; `Fn+1` → `F1`, `Fn+Esc` → `` ` ``). Earlier attempts without
+  the trailing reset were acknowledged but Fn did not work.
 - Risk: low; both layers can be rewritten again.
 - Tool: `tools/matrix_recovery.py`.
 
-## 2. ResetMatrix variants
+## 2. ResetMatrix variants (tried)
 
-`A0 02 03` followed by a rewrite was tried. The OEM order is
-base -> Fn -> `ResetMatrix` (only when a flag `0x100` is set); that order has
-not been tried yet.
+`A0 02 03` before the rewrite did not fix Fn. The OEM order - base → Fn →
+`ResetMatrix` - was tried in attempt 3 and worked. `ResetMatrix` also undoes
+custom base edits, so it is a restore/commit step, not a general "apply".
 
-- Risk: low-medium; `ResetMatrix` semantics are not fully known.
+- Risk: low-medium; `ResetMatrix` semantics are still not fully known.
 - Needs: user at the keyboard to verify Fn afterwards.
 
 ## 3. Matrix mapping verification
