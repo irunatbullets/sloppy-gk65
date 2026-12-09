@@ -21,10 +21,14 @@ with their date rather than silently replacing earlier claims.
 per-key lighting colours, and a factory base+Fn restore followed by
 `ResetMatrix` (Fn+1 → F1, Fn+Esc → `` ` ``).
 
-**Tested, did not persist:** a *custom* Fn remap. Writing `Fn+1` → `A`
-(14/14 chunks acknowledged) and then `ResetMatrix` left `Fn+1` producing `F1`
-and `Fn+Esc` producing the factory `` ` `` (2026-12-09). The Fn layer behaves as
-factory afterwards.
+**Tested, did not persist (our sequence):** a *custom* Fn remap. Writing
+`Fn+1` → `A` (14/14 chunks acknowledged) and then `ResetMatrix` left `Fn+1`
+producing `F1` and `Fn+Esc` producing the factory `` ` `` (2026-12-09).
+
+**But note:** the user reports that the OEM Windows application programs both
+the Fn and base layers and that the result persists across operating systems.
+The Fn table is therefore writable; our sequence is incomplete, not the
+firmware capability.
 
 **Acknowledged but unproven:** macro-to-key binding.
 
@@ -151,8 +155,9 @@ sends it only when flag `0x100` is requested.
 `Fn+1` produced `F1` and `Fn+Esc` produced `` ` `` - the factory functions.
 The custom remap did not persist. The factory keymap was restored afterwards.
 This supports the "restore defaults" interpretation, though it cannot rule out
-that the layer-2 payload never reaches the Fn table at all. Either way,
-custom Fn remapping is not achievable with the known commands.
+that the layer-2 payload never reaches the Fn table at all. **The user reports
+that the OEM app does program the Fn layer successfully**, so this does not
+prove Fn is read-only - it means the OEM sequence has not been reproduced yet.
 
 Ghidra decompilation of `CDevKB::ApplySetting` (`0x438920`) shows the OEM
 order: base matrix write, `Sleep(50)`, Fn matrix write only when the `HasFN`

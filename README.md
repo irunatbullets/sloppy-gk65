@@ -11,7 +11,7 @@ managing macros and controlling the lighting of the Geeky GK65 keyboard
 | Key remapping UI | Works; any number of named profiles are saved locally |
 | Sending the base keymap to hardware | **Verified** on a real GK65 (A→B remap confirmed by typing) |
 | Configuration read-back | **Not supported by the firmware** (the OEM app is write-only) |
-| Fn-layer write | Acknowledged, but a **custom** Fn remap did not persist after `ResetMatrix` (tested 2026-12-09). Fn stays factory-only with the known commands |
+| Fn-layer write | Acknowledged, but our custom Fn remap did not persist after `ResetMatrix` (2026-12-09). The user reports the OEM app programs Fn successfully, so the OEM sequence is still missing |
 | Macro payload encoding | Decoded from the OEM app; upload acknowledged by the device |
 | Macro key binding | Implemented in the app (`0xF0`-`0xF3` records); **not yet verified on hardware** |
 | Factory keymap restore | **Verified** on a real GK65 (base + Fn + `ResetMatrix`; Fn+1 → F1) |
