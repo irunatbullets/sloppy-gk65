@@ -64,13 +64,14 @@ The GK65 firmware only **applies** writes in the `CDevLWKB` form. The
 `CDevKB` form is acknowledged and echoed but changes nothing (proven on
 hardware: a write setting A to B was accepted, yet A still typed `a`).
 
-Packet shape, verified on hardware for both layers (2026-12-09):
+Packet shape (base layer verified on hardware, 2026-12-09):
 
 ```
 A0 02 04 <chunk 1..14> 0E <layer> <54 data bytes> A5 00 00
 ```
 
-* `<layer>` is `1` for the base layer and `2` for the Fn layer.
+* `<layer>` is `1` for the base layer. `2` is acknowledged but does not
+  persist a separate Fn table (see below).
 * 14 chunks of 54 data bytes = 756 bytes = 126 six-byte records.
 * The trailing `A5` at byte offset 60 is part of the packet.
 * Each chunk must be acknowledged by the device before the next is sent.
@@ -95,17 +96,23 @@ Each six-byte record is:
 
 * Base write with A set to B: pressing A typed `b`. The factory layout was
   restored afterwards.
-* Fn write: acknowledged 14/14, but its effect is **inconsistent**. One test
-  (slot 22 = `0x41`) was followed by Fn+1 producing `0x41`, yet later writes
-  with valid HID usages had no visible effect (Fn+1 stayed `1`, Fn+[ stayed
-  `[`). The exact Fn-table format is therefore still unproven.
+* Fn write (layer 2): acknowledged 14/14, but no persistent custom Fn table
+  was produced. Controlled tests (2026-12-09) showed it affects **base**
+  behaviour: after writing the Fn payload, plain `1` produced `F1` and plain
+  Esc produced the Fn value, while Fn combinations followed the base. The
+  firmware's built-in Fn table could not be modified by any command tried.
 * An earlier write with invalid records (function type in the usage byte)
   made the keyboard unresponsive and it re-enumerated. A power cycle
   recovered it with its stored configuration intact; the crash is attributed
   to the invalid records, not to the layer marker.
 
-`A0 02 03` (`ResetMatrix`) is acknowledged by the device; its effect is still
-unknown.
+`A0 02 03` (`ResetMatrix`) is acknowledged by the device. Evidence
+(2026-12-09) indicates it **restores the firmware's factory matrix**: after
+writing base and Fn and then sending it, the keyboard behaved as factory again
+(`1` -> `1`, `Fn+1` -> `F1`, `Fn+Esc` -> `` ` ``, `Esc` -> Esc), and it earlier
+recovered a corrupted Fn table. It is therefore a reset, not a commit for
+custom data. The OEM sends it only when flag `0x100` is requested, which is
+consistent with an explicit "restore defaults" option.
 
 Ghidra decompilation of `CDevKB::ApplySetting` (`0x438920`) shows the OEM
 order: base matrix write, `Sleep(50)`, Fn matrix write only when the `HasFN`
@@ -239,6 +246,27 @@ pair table at `0x59ceb8`; modifiers map to HID usages `E0`–`E7`
 Internally each macro step is a 12-byte record
 `{key, flags, delay, value}`; the first record is at macro-object offset
 `0x6a` and the list ends with a zero key.
+
+### Macro key binding (OEM code analysis, 2026-12-09)
+
+The OEM path that binds a macro to a key (function around `0x43b040`; strings
+`Key[%d][%d] Set To Macro 0x%08x, Macro_Buffer_ID=%d` at `0x5a0880` and
+`StMacro_To_HdMacro: get wrong hid` at `0x5a0ff0`) works like this:
+
+1. For a key whose function type is in the range `0xF0`-`0xF3`, find the macro
+   entry, serialise it (`0x43b740`) and upload it through `0x43a1c0`
+   (`SetMacro`). The upload returns a **macro buffer ID**.
+2. Store the buffer ID in the matrix record's code byte; the record type stays
+   in the `0xF0`-`0xF3` range (the variant selected by the trigger mode).
+3. Write the base matrix with `CDevLWKB` layer 1 (`0x43a0f0`), sleep 50 ms,
+   write the Fn matrix with layer 2 when `HasFN` is set, sleep 50 ms, and - when
+   flag `0x100` is set - send `ResetMatrix` (`0x439f90`) and then `ResetLED`
+   (`0x43a000`).
+
+Earlier native binding tests used the `0xF0`-`0xF3` variants but did not send
+the trailing `ResetMatrix`, which is now known to be the commit step. Binding is
+not implemented in the native app yet (the keymap model only accepts function
+types `0x02`, `0x04`, `0x08`).
 
 ### OEM macro file (`*.mly`, confirmed)
 
