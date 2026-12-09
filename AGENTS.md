@@ -11,19 +11,19 @@ The application should support:
 
 ## Workspace Boundaries
 
-- The project workspace is "/workspace".
-- All new files and modifications must remain inside "/workspace".
-- "/workspace/original" contains reference material from the original Windows application and firmware. Treat it as strictly read-only.
-- Never modify, rename, delete or overwrite anything under "/workspace/original".
+- The project workspace is the repository root.
+- All new files and modifications must remain inside the repository.
+- `original/` contains reference material from the original Windows application and firmware. Treat it as strictly read-only.
+- Never modify, rename, delete or overwrite anything under `original/`.
 - Preserve all existing uncommitted changes. Never use destructive Git operations such as "git reset --hard", "git clean", or destructive checkout operations.
 
 ## Hardware Safety
 
-- Writing configuration to the physical keyboard (key remapping, macros) is allowed when the user explicitly asks for it.
+- Writing configuration to the physical keyboard (key remapping, macros, lighting) is allowed when the user explicitly asks for it.
 - HID output reports may be sent for keyboard configuration; avoid unrelated USB control transfers.
-- Never execute firmware update, reset, bootloader or recovery operations.
-- Never attempt to change keyboard firmware.
-- Access physical keyboard devices such as "/dev/hidraw*" only to configure the keyboard, and never write to other HID devices.
+- Firmware update, bootloader and recovery work lives in `reflasher/` and `docs/firmware-recovery/`. It may be researched and implemented, but never execute a firmware update, bootloader entry or recovery operation on the physical keyboard without explicit, informed user approval, a verified image for the exact hardware, and a recovery plan.
+- Never flash an unverified firmware image or an image from another keyboard model.
+- Access physical keyboard devices such as "/dev/hidraw*" only for the GK65, and never write to other HID devices.
 - Automated tests must still use mocks or simulated devices only.
 - Do not request elevated privileges or use sudo.
 
@@ -51,8 +51,9 @@ The application should support:
 The goal is feature parity with the original Windows application (or better)
 on Linux: key remapping, macros, lighting controls and their configuration UI.
 
-Firmware management stays out of scope: never implement firmware update,
-bootloader, reset or recovery operations.
+Firmware recovery is a separate project under `reflasher/` (documented in
+`docs/firmware-recovery/`); the configuration application does not implement
+firmware updates.
 
 ## Working Style
 

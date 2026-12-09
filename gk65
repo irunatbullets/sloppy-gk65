@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Run the GK65 app from the source tree without remembering PYTHONPATH.
+#
+#   ./gk65                       # launch the window
+#   ./gk65 --factory-reset --allow-write
+#   ./gk65 --probe
+#   ./gk65 --list-devices
+#
+# Any argument is passed through to `python3 -m gk65`.
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+exec env PYTHONPATH="$here/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m gk65 "$@"
