@@ -39,7 +39,9 @@ replicated on Linux:
 ### Ongoing / unresolved
 
 - [ ] Determine whether the firmware supports any configuration read-back.
-- [ ] Prove whether a **custom** Fn remap can persist (acknowledged, not shown).
+- [ ] Prove whether a **custom** Fn remap can persist - tested 2026-12-09:
+      it did not persist after `ResetMatrix`; Fn stays factory-only with the
+      known commands.
 - [ ] Verify macro binding on hardware.
 - [ ] Decode the lighting effect parameter semantics.
 - [ ] Reflash/bootloader update protocol (`reflasher/`).
@@ -60,7 +62,8 @@ replicated on Linux:
 
 1. Does the firmware expose any read-back command at all?
 2. Can a custom Fn table be committed, or does `ResetMatrix` always restore
-   factory data?
+   factory data? *Tested 2026-12-09: a custom Fn remap did not survive
+   `ResetMatrix`; the exact mechanism is still unresolved.*
 3. What exactly does `A0 02 03` (`ResetMatrix`) do - commit or erase?
 4. Which of the LED commands carry effect, speed, brightness, colour and
    direction?

@@ -21,9 +21,12 @@ with their date rather than silently replacing earlier claims.
 per-key lighting colours, and a factory base+Fn restore followed by
 `ResetMatrix` (Fn+1 → F1, Fn+Esc → `` ` ``).
 
-**Acknowledged but unproven:** a *custom* Fn remap, and macro-to-key binding.
-The Fn payload is accepted, but it has not been shown to persist as a separate
-Fn table.
+**Tested, did not persist:** a *custom* Fn remap. Writing `Fn+1` → `A`
+(14/14 chunks acknowledged) and then `ResetMatrix` left `Fn+1` producing `F1`
+and `Fn+Esc` producing the factory `` ` `` (2026-12-09). The Fn layer behaves as
+factory afterwards.
+
+**Acknowledged but unproven:** macro-to-key binding.
 
 **Not available:** configuration read-back. The OEM application is write-only.
 
@@ -143,6 +146,14 @@ after a base+Fn write leaves the keyboard with factory Fn behaviour, and it
 also undid custom base edits. Do not use it after custom base edits. The OEM
 sends it only when flag `0x100` is requested.
 
+**Controlled test (2026-12-09):** the Fn payload was written with `Fn+1` → `A`
+(14/14 chunks acknowledged), then `ResetMatrix` was acknowledged. Pressing
+`Fn+1` produced `F1` and `Fn+Esc` produced `` ` `` - the factory functions.
+The custom remap did not persist. The factory keymap was restored afterwards.
+This supports the "restore defaults" interpretation, though it cannot rule out
+that the layer-2 payload never reaches the Fn table at all. Either way,
+custom Fn remapping is not achievable with the known commands.
+
 Ghidra decompilation of `CDevKB::ApplySetting` (`0x438920`) shows the OEM
 order: base matrix write, `Sleep(50)`, Fn matrix write only when the `HasFN`
 global (`0x5e6ea0`) is non-zero, `Sleep(50)`, and `ResetMatrix` (`A0 02 03`)
@@ -220,12 +231,13 @@ The original UI contains strings such as `CKeyFunPickDlg m_bEnableFN=%d`,
 `Invaild Fn key, Key[%d]: dwFunID=%x, stCombo=%x`, and text resources for a
 single key (`Enkel knapp`), `FN`, and function selection. The Fn matrix can be
 written from Linux with the `CDevLWKB` packet form (see "Key matrix write"),
-and a test write was observed in the keyboard's HID output. Whether a custom
-Fn table persists is still unproven (see above).
+and a test write was observed in the keyboard's HID output. A custom Fn table
+did not persist in the controlled test (see above); Fn behaves as factory-only.
 
 ### Unknown
 
-* Whether a custom Fn table can persist at all (see above).
+* Whether any other command could make a custom Fn table persist (the known
+  sequence does not).
 * Whether a combination such as Fn+key can be assigned independently from the
   Fn layer function itself (the data model suggests one function per physical
   key on the Fn layer, not a second combo table).

@@ -3,20 +3,22 @@
 - **Updated:** 2026-12-09 (documentation cleanup after the Fn recovery session)
 - **Current state:** the keyboard is back to factory behaviour: base typing
   works and Fn works (`Fn+1` → `F1`, `Fn+Esc` → `` ` ``). The base-layer write
-  is verified on hardware. The Fn-layer payload is acknowledged, but a
-  **custom** Fn remap has not been shown to persist; the verified result is a
-  factory Fn restore (base + Fn + `ResetMatrix`). Macro binding is implemented
-  in the app but not verified on hardware. The standalone reflasher project
-  exists; its bootloader update protocol is not decoded.
+  is verified on hardware. A controlled test showed that a **custom** Fn remap
+  does not persist: the Fn payload was acknowledged 14/14, `ResetMatrix` was
+  acknowledged, and `Fn+1` still produced `F1`. Fn stays factory-only with the
+  known commands. Macro binding is implemented in the app but not verified on
+  hardware. The standalone reflasher project exists; its bootloader update
+  protocol is not decoded.
 - **Last completed milestone:** factory keymap restore verified on the physical
   GK65 (2026-12-09), plus macro-to-key binding decoded from the OEM code.
 - **Outstanding problems:**
   - No configuration read-back: the OEM app is write-only, so a wrong write
     cannot be inspected or undone from Linux. `A0 02 00 01` only returns a
     status packet.
-  - Fn writes are acknowledged but affect behaviour in a way that is not fully
-    understood. `ResetMatrix` (`A0 02 03`) appears to both activate factory Fn
-    data and undo custom base edits; its exact semantics remain unresolved.
+  - Fn writes are acknowledged but a custom Fn remap does not persist. The
+    controlled test (write Fn+1→A, then `ResetMatrix`) left factory Fn
+    behaviour. `ResetMatrix` also undoes custom base edits; its exact
+    semantics remain unresolved.
   - Macro binding (`0xF0`-`0xF3` records) needs one supervised hardware test.
   - Lighting effect parameters are accepted but showed no visible change;
     only custom per-key colours are verified.

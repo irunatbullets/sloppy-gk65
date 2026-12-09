@@ -18,7 +18,7 @@ Statuses: `TODO` · `IN PROGRESS` · `BLOCKED` · `VERIFICATION REQUIRED` · `CO
 | T12 | Make current keyboard configuration obvious in the UI | VERIFICATION REQUIRED | After "read", every key clearly shows its assigned function | per-key assignment list + read button honesty |
 | T13 | Key chooser popup: rows could not be selected | COMPLETE | Clicking a key in the chooser assigns it | `Adw.ActionRow` now activatable; regression test |
 | T14 | GitHub Actions AppImage workflow | VERIFICATION REQUIRED | Workflow builds and publishes an AppImage per version | `.github/workflows/appimage.yml`; needs a tag push to run |
-| T15 | Custom Fn remap on hardware | TODO | A custom Fn assignment persists and is verified after a factory-restore plan is ready | `docs/firmware-recovery/factory-restore.md` |
+| T15 | Custom Fn remap on hardware | BLOCKED | A custom Fn assignment persists and is verified after a factory-restore plan is ready | Tested 2026-12-09: Fn+1→A acked 14/14, then ResetMatrix; Fn+1 still gave F1. Fn stays factory-only unless a new command is found |
 | T16 | Macro binding on hardware | TODO | One bound macro plays from the keyboard | `docs/protocol.md` "Macro key binding" |
 | T17 | Reflasher update protocol | IN PROGRESS | Bootloader command sequence decoded and proven offline | `reflasher/notes/update-flow.md` |
 | T18 | Documentation consistency pass | COMPLETE | Status docs agree with the latest verified findings | 2026-12-09 cleanup |

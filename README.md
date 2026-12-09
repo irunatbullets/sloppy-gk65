@@ -11,7 +11,7 @@ managing macros and controlling the lighting of the Geeky GK65 keyboard
 | Key remapping UI | Works; any number of named profiles are saved locally |
 | Sending the base keymap to hardware | **Verified** on a real GK65 (A→B remap confirmed by typing) |
 | Configuration read-back | **Not supported by the firmware** (the OEM app is write-only) |
-| Fn-layer write | Acknowledged; a **custom** Fn remap has not been shown to persist. Factory Fn data + `ResetMatrix` restore is verified |
+| Fn-layer write | Acknowledged, but a **custom** Fn remap did not persist after `ResetMatrix` (tested 2026-12-09). Fn stays factory-only with the known commands |
 | Macro payload encoding | Decoded from the OEM app; upload acknowledged by the device |
 | Macro key binding | Implemented in the app (`0xF0`-`0xF3` records); **not yet verified on hardware** |
 | Factory keymap restore | **Verified** on a real GK65 (base + Fn + `ResetMatrix`; Fn+1 → F1) |
@@ -58,10 +58,12 @@ GK65_ALLOW_HARDWARE_WRITE=1 PYTHONPATH=src python3 -m gk65 --backend hardware
 ```
 
 Then use **Send Layout to Keyboard** (or `Ctrl+S`) in the window. Sending also
-saves the active profile first. The base layer is always written; the Fn layer
-is sent only when it has local edits (this firmware does not acknowledge Fn
-writes). Lighting is sent when the effect is Custom, and macros are uploaded
-from the macro page.
+saves the active profile first. On real hardware this writes the **base layer
+only**: Fn editing stays local because the Fn write has not been shown to
+create a separate Fn table. Use **Restore factory keymap** (or
+`--factory-reset`) when the Fn layer needs to be written and committed.
+Lighting is sent when it was modified, and macros are uploaded when a key is
+bound to one.
 
 The factory layout can also be sent from the command line:
 
