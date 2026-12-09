@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from .macro_protocol import VK_TO_HID, encode_macro
+from .model.keymap import FUNCTION_MACRO_TYPES
 
 VID = 0x3532
 PID = 0xC0C2
@@ -482,8 +483,14 @@ def build_matrix_payload(assignments: Mapping[int, Any] | None = None) -> bytes:
             t, code, flags = 0x02, 0x00, 0x00
         else:
             t, code, flags = 0x02, int(value) & 0xFF, 0x00
-        usage = VK_TO_HID.get(code, code) if t == 0x02 else code
         off = i * MATRIX_RECORD_SIZE
+        if t in FUNCTION_MACRO_TYPES:
+            # OEM macro record: <index> <0xF0-0xF3 variant> <buffer id> <flags>
+            matrix[off:off + MATRIX_RECORD_SIZE] = bytes(
+                [i, t, code, flags, 0x00, 0x00]
+            )
+            continue
+        usage = VK_TO_HID.get(code, code) if t == 0x02 else code
         matrix[off:off + MATRIX_RECORD_SIZE] = bytes(
             [i, usage, t, flags, 0x00, 0x00]
         )
@@ -514,12 +521,39 @@ def build_matrix_chunk_packet(subcmd: int, chunk_num: int, chunk: bytes) -> byte
     return packet.ljust(REPORT_SIZE - 1, b"\x00")
 
 
+def reset_matrix(fd, timeout_ms: int = 1000) -> bytes:
+    """Send ``A0 02 03`` (ResetMatrix) and wait for its acknowledgement.
+
+    Verified on hardware (2026-12-09): a Fn matrix write is **not applied**
+    until this command is sent afterwards. It is the OEM's final
+    ``ApplySetting`` step and the commit for the Fn table.
+
+    SAFETY: requires ``GK65_ALLOW_HARDWARE_WRITE=1``.
+    """
+    if not _hardware_write_enabled():
+        raise RuntimeError(
+            "Refusing to send ResetMatrix to real hardware: "
+            "set GK65_ALLOW_HARDWARE_WRITE=1 for explicitly approved operations."
+        )
+    write_raw(fd, REPORT_ID_CONFIG, MATRIX_COMMIT)
+    ack = read_reports_blocking(fd, timeout_ms=timeout_ms)
+    if ack is None:
+        raise RuntimeError("GK65 did not acknowledge ResetMatrix")
+    return ack
+
+
 def write_keymap(fd, layer: str | int, assignments: Mapping[int, Any]) -> list[bytes]:
     """Write one keymap layer using the OEM SetMatrix sequence.
 
     Returns the acknowledgement report for each of the 14 chunks. The GK65
     has no configuration read-back, so these acknowledgements are the only
     evidence the device accepted the data.
+
+    For the Fn layer the OEM sequence is completed with ``ResetMatrix``
+    (``A0 02 03``). That command restores the firmware's factory matrix, so a
+    layer-2 write followed by it does not leave a custom Fn table behind.
+    Callers that want a factory state should use :func:`reset_matrix`.
+    The base layer applies immediately and does not need a reset.
 
     SAFETY: disabled by default. Requires ``GK65_ALLOW_HARDWARE_WRITE=1`` and
     an explicit approval for supervised hardware experiments. Every one of the

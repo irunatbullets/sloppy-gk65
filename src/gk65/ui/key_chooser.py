@@ -16,8 +16,10 @@ from ..model.keymap import (  # noqa: E402
     FUNCTION_HARDWARE,
     FUNCTION_MEDIA,
     LAYER_FN,
+    MACRO_TYPE_BY_LOOP,
     KeyFunction,
 )
+from ..model.macro import LOOP_MODE_LABELS, Macro  # noqa: E402
 
 ChoiceCallback = Callable[[str, object | None], None]
 
@@ -25,6 +27,7 @@ _ICON_BY_TYPE = {
     FUNCTION_HARDWARE: "preferences-system-symbolic",
     FUNCTION_MEDIA: "audio-headphones-symbolic",
 }
+_MACRO_ICON = "media-playlist-repeat-symbolic"
 
 
 def _standard_groups() -> dict[str, tuple[KeyFunction, ...]]:
@@ -51,6 +54,7 @@ class KeyChooserDialog(Adw.Dialog):
         *,
         layer: str = "base",
         assignable_functions: Iterable[KeyFunction] | None = None,
+        macros: Iterable[Macro] | None = None,
     ) -> None:
         super().__init__()
         self._on_choice = on_choice
@@ -64,11 +68,14 @@ class KeyChooserDialog(Adw.Dialog):
         self._function_rows: list[tuple[Adw.ActionRow, KeyFunction]] = []
         self._group_rows: list[tuple[Gtk.ListBoxRow, str]] = []
         self._all_rows: list[Gtk.ListBoxRow] = []
+        self._macro_names: dict[tuple[int, int], str] = {}
+        self._macro_meta: dict[tuple[int, int], str] = {}
 
         if assignable_functions is None:
             self._grouped = _standard_groups()
         else:
             self._grouped = _group_functions(assignable_functions)
+        self._add_macros(tuple(macros or ()))
 
         layer_prefix = "Fn " if layer == LAYER_FN else ""
         self.set_title(f"Remap {layer_prefix}{physical_label}")
@@ -181,24 +188,49 @@ class KeyChooserDialog(Adw.Dialog):
         )
         disable_row.set_name("disable")
 
+    def _add_macros(self, macros: tuple[Macro, ...]) -> None:
+        """Expose macros as bindable functions (slot = 1-based upload id)."""
+        functions: list[KeyFunction] = []
+        for slot, macro in enumerate(macros, start=1):
+            variant = MACRO_TYPE_BY_LOOP.get(macro.loop_mode, 0xF0)
+            function = KeyFunction(variant, slot)
+            self._macro_names[(function.type, function.code)] = macro.name
+            self._macro_meta[(function.type, function.code)] = (
+                LOOP_MODE_LABELS.get(macro.loop_mode, macro.loop_mode)
+            )
+            functions.append(function)
+        if functions:
+            self._grouped["Macros"] = tuple(functions)
+
     def _function_subtitle(self, function: KeyFunction) -> str:
+        if function.is_macro:
+            mode = self._macro_meta.get((function.type, function.code), "")
+            return f"Macro · {mode}" if mode else "Macro"
         if function.is_hardware:
             return f"Hardware function 0x{function.code:02X}"
         if function.is_media:
             return f"Media function 0x{function.code:02X}"
         return f"Virtual key 0x{function.code:02X}"
 
+    def _function_title(self, function: KeyFunction) -> str:
+        return self._macro_names.get(
+            (function.type, function.code), function.label
+        )
+
     def _build_key_rows(self) -> None:
         for group, functions in self._grouped.items():
             section = self._add_section(group)
             section.set_name(f"group:{group}")
             for function in functions:
+                icon_name = (
+                    _MACRO_ICON
+                    if function.is_macro
+                    else _ICON_BY_TYPE.get(function.type, "input-keyboard-symbolic")
+                )
                 row = self._add_action_row(
-                    function.label,
+                    self._function_title(function),
                     self._function_subtitle(function),
-                    icon_name=_ICON_BY_TYPE.get(
-                        function.type, "input-keyboard-symbolic"
-                    ),
+                    icon_name=icon_name,
                 )
                 if self._current is not None and function == self._current:
                     check = Gtk.Image.new_from_icon_name("object-select-symbolic")
@@ -211,8 +243,10 @@ class KeyChooserDialog(Adw.Dialog):
         query = entry.get_text().strip().casefold()
         visible: set[tuple[int, int]] = set()
         for row, function in self._function_rows:
+            name = self._macro_names.get((function.type, function.code), "")
             matches = (
                 not query
+                or query in name.casefold()
                 or query in function.label.casefold()
                 or query in function.short_label.casefold()
                 or query in f"0x{function.code:02x}"

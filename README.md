@@ -26,13 +26,19 @@ managing macros and controlling the lighting of the Geeky GK65 keyboard
 
 ## Run from the source tree
 
+Use the `./gk65` launcher in the repository root - it sets `PYTHONPATH` for you:
+
 ```bash
-PYTHONPATH=src python3 -m gk65                    # auto: real keyboard if present
-PYTHONPATH=src python3 -m gk65 --backend hardware # force the real GK65
-PYTHONPATH=src python3 -m gk65 --backend mock     # force the simulated device
-PYTHONPATH=src python3 -m gk65 --list-devices     # show HID interfaces
-PYTHONPATH=src python3 -m gk65 --probe            # read-only hardware probe
+./gk65                          # launch the window (real keyboard if present)
+./gk65 --backend mock           # simulated device
+./gk65 --list-devices           # show HID interfaces
+./gk65 --probe                  # read-only hardware probe
+./gk65 --factory-reset --allow-write   # restore the factory keymap
 ```
+
+The equivalent raw invocation is `PYTHONPATH=src python3 -m gk65 ...`.
+If the package is installed (`pip install -e .`) the `gk65` command works from
+anywhere.
 
 The app prefers the real keyboard when it is attached. Without one it shows a
 "Please plug in your keyboard" state; set `GK65_BACKEND=mock` (or pass
@@ -100,12 +106,13 @@ GK65_DEBUG=1 GK65_BACKEND=mock PYTHONPATH=src python3 -m gk65
 
 Other useful environment variables:
 
-| Variable | Effect |
-|---|---|
-| `GK65_BACKEND=mock\|hardware` | Force a backend instead of auto-detection |
-| `GK65_DEVICE_PATH=/dev/hidraw4` | Use a specific hidraw node |
-| `GK65_LAYOUTS_PATH=/path/layouts.json` | Use a specific profile store |
-| `GK65_ALLOW_HARDWARE_WRITE=1` | Allow writes to the physical keyboard |
+| Variable | Effect | Flag alternative |
+|---|---|---|
+| `GK65_BACKEND=mock\|hardware` | Force a backend instead of auto-detection | `--backend` |
+| `GK65_DEVICE_PATH=/dev/hidraw4` | Use a specific hidraw node | `--device` |
+| `GK65_LAYOUTS_PATH=/path/layouts.json` | Use a specific profile store | `--profile` |
+| `GK65_ALLOW_HARDWARE_WRITE=1` | Allow writes to the physical keyboard | `--allow-write` |
+| `GK65_DEBUG=1` | Debug logging | `--debug` |
 
 ## Tests
 

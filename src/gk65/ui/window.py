@@ -563,6 +563,21 @@ class MainWindow(Adw.ApplicationWindow):
         device_group.add(connection_row)
         page.add(device_group)
 
+        recovery_group = Adw.PreferencesGroup(title="Keyboard recovery")
+        factory_row = Adw.ActionRow(
+            title="Restore factory keymap",
+            subtitle=(
+                "Rewrite the factory base and Fn layers on the keyboard and "
+                "commit them (requires hardware writes to be enabled)"
+            ),
+        )
+        factory_button = Gtk.Button(label="Restore")
+        factory_button.set_valign(Gtk.Align.CENTER)
+        factory_button.connect("clicked", self._on_factory_restore)
+        factory_row.add_suffix(factory_button)
+        recovery_group.add(factory_row)
+        page.add(recovery_group)
+
         storage_group = Adw.PreferencesGroup(title="Storage")
         storage_group.add(
             Adw.ActionRow(
@@ -905,6 +920,7 @@ class MainWindow(Adw.ApplicationWindow):
             assignable_functions=self._fn_choices()
             if layer == LAYER_FN
             else None,
+            macros=self._controller.macros.macros,
         )
         chooser.present(self)
 
@@ -1016,6 +1032,31 @@ class MainWindow(Adw.ApplicationWindow):
                 else:
                     self._toast(self._controller.status)
                     self._refresh_all()
+        dialog.connect("response", on_response)
+        dialog.present(self)
+
+    def _on_factory_restore(self, _button: Gtk.Button) -> None:
+        dialog = Adw.AlertDialog(
+            heading="Restore the factory keymap on the keyboard?",
+            body=(
+                "This rewrites the factory base and Fn layers on the keyboard and "
+                "commits them with ResetMatrix. Your local profile is not changed."
+            ),
+        )
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("restore", "Restore Keyboard")
+        dialog.set_response_appearance("restore", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
+
+        def on_response(_dialog: Adw.AlertDialog, response: str) -> None:
+            if response != "restore":
+                return
+            if self._controller.factory_restore():
+                self._toast(self._controller.status)
+            else:
+                self._toast(self._controller.status, "error")
+
         dialog.connect("response", on_response)
         dialog.present(self)
 

@@ -57,6 +57,9 @@ class FakeHardwareBackend(HardwareKeyboardBackend):
     def write_lighting(self, lighting):
         self.writes.append(("lighting",))
 
+    def reset_matrix(self):
+        self.writes.append(("reset",))
+
 
 def test_apply_blocked_for_real_hardware_without_explicit_enable(monkeypatch):
     monkeypatch.delenv("GK65_ALLOW_HARDWARE_WRITE", raising=False)
@@ -82,7 +85,7 @@ def test_apply_sends_keymap_layers_to_real_hardware_when_enabled(monkeypatch):
     assert "read-back" in app.status
 
 
-def test_fn_layer_is_sent_when_modified(monkeypatch):
+def test_fn_layer_is_not_sent_to_hardware(monkeypatch):
     monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
     backend = FakeHardwareBackend()
     app = AppController(
@@ -90,11 +93,38 @@ def test_fn_layer_is_sent_when_modified(monkeypatch):
     )
     assert app.assign_key(56, 0x42, layer="fn")  # Fn+End -> B
     assert app.apply()
+    # The layer-2 write does not create a separate Fn table, so it is never
+    # sent to the real keyboard; only the base layer is written.
     assert backend.writes == [
         ("lighting",),
         ("keymap", "base", 68),
-        ("keymap", "fn", 68),
     ]
+
+
+def test_factory_restore_writes_both_layers(monkeypatch):
+    monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
+    backend = FakeHardwareBackend()
+    app = AppController(
+        layout=gk65_layout(), backend=backend, store=MemoryLayoutStore()
+    )
+    assert app.factory_restore()
+    assert backend.writes == [
+        ("keymap", "base", 68),
+        ("keymap", "fn", 68),
+        ("reset",),
+    ]
+    assert "Factory keymap" in app.status
+
+
+def test_factory_restore_blocked_for_real_hardware_without_enable(monkeypatch):
+    monkeypatch.delenv("GK65_ALLOW_HARDWARE_WRITE", raising=False)
+    backend = FakeHardwareBackend()
+    app = AppController(
+        layout=gk65_layout(), backend=backend, store=MemoryLayoutStore()
+    )
+    assert not app.factory_restore()
+    assert backend.writes == []
+    assert "Refusing to write" in (app.last_error or "")
 
 
 def test_apply_sends_lighting_before_keymap_when_modified(monkeypatch):

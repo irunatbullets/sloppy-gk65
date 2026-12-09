@@ -121,6 +121,55 @@ def test_write_keymap_stops_when_a_chunk_is_not_acknowledged(monkeypatch):
     assert sent[2][5] == 0x02  # Fn layer
 
 
+def test_fn_write_is_not_automatically_committed(monkeypatch):
+    monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
+    sent = []
+    acks = [bytes([0x04, 0xA0, 0x02, 0x04, n]) for n in range(1, 15)]
+    monkeypatch.setattr(
+        transport, "write_raw", lambda fd, rid, data: sent.append(bytes(data))
+    )
+    monkeypatch.setattr(transport, "read_reports_blocking", _ack_reader(acks))
+
+    result = transport.write_keymap(0, "fn", {})
+
+    assert len(result) == 14
+    assert len(sent) == 14
+    assert all(packet[:3] != bytes([0xA0, 0x02, 0x03]) for packet in sent)
+
+
+def test_base_write_is_not_followed_by_reset_matrix(monkeypatch):
+    monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
+    sent = []
+    acks = [bytes([0x04, 0xA0, 0x02, 0x04, n]) for n in range(1, 15)]
+    monkeypatch.setattr(
+        transport, "write_raw", lambda fd, rid, data: sent.append(bytes(data))
+    )
+    monkeypatch.setattr(transport, "read_reports_blocking", _ack_reader(acks))
+
+    transport.write_keymap(0, "base", {})
+
+    assert len(sent) == 14
+    assert all(packet[:3] != bytes([0xA0, 0x02, 0x03]) for packet in sent)
+
+
+def test_reset_matrix_requires_explicit_opt_in(monkeypatch):
+    monkeypatch.delenv("GK65_ALLOW_HARDWARE_WRITE", raising=False)
+    with pytest.raises(RuntimeError, match="Refusing to send ResetMatrix"):
+        transport.reset_matrix(0)
+
+
+def test_reset_matrix_requires_acknowledgement(monkeypatch):
+    monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
+    sent = []
+    monkeypatch.setattr(
+        transport, "write_raw", lambda fd, rid, data: sent.append(bytes(data))
+    )
+    monkeypatch.setattr(transport, "read_reports_blocking", lambda fd, timeout_ms=100: None)
+    with pytest.raises(RuntimeError, match="did not acknowledge ResetMatrix"):
+        transport.reset_matrix(0)
+    assert sent == [transport.MATRIX_COMMIT]
+
+
 def test_read_macros_refuses_instead_of_returning_empty(monkeypatch):
     monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
     with pytest.raises(RuntimeError, match="not supported"):

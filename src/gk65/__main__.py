@@ -50,6 +50,24 @@ def _parse_args(argv: list[str]) -> tuple[argparse.Namespace, list[str]]:
         ),
     )
     parser.add_argument(
+        "--allow-write",
+        action="store_true",
+        help="allow writes to the real keyboard (same as GK65_ALLOW_HARDWARE_WRITE=1)",
+    )
+    parser.add_argument(
+        "--debug",
+        action="store_true",
+        help="enable debug logging (same as GK65_DEBUG=1)",
+    )
+    parser.add_argument(
+        "--factory-reset",
+        action="store_true",
+        help=(
+            "write the factory base and Fn keymaps to the GK65 and exit "
+            "(requires GK65_ALLOW_HARDWARE_WRITE=1; commits the Fn layer)"
+        ),
+    )
+    parser.add_argument(
         "--layer",
         choices=["base", "fn", "both"],
         default="base",
@@ -107,6 +125,15 @@ def main(argv: list[str] | None = None) -> int:
     raw = list(sys.argv[1:] if argv is None else argv)
     args, unknown = _parse_args(raw)
 
+    if args.factory_reset:
+        args.send_default_layout = True
+        args.layer = "both"
+
+    if args.allow_write:
+        os.environ["GK65_ALLOW_HARDWARE_WRITE"] = "1"
+    if args.debug:
+        os.environ["GK65_DEBUG"] = "1"
+
     _configure_logging()
 
     if args.version:
@@ -155,6 +182,9 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{layer}: {len(acks)} chunk acknowledgement(s)")
                 for number, ack in enumerate(acks, start=1):
                     print(f"  {number:02d}: {ack.hex(' ')}")
+            if "fn" in layers:
+                backend.reset_matrix()
+                print("ResetMatrix: acknowledged")
             print(
                 "Done. The GK65 has no configuration read-back; "
                 "verify the keys manually."

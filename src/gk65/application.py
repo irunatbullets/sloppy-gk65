@@ -14,6 +14,7 @@ from typing import Any, Callable, Iterable
 from .backend import BackendError, KeyboardBackend, MockKeyboardBackend
 from .keycodes import keycode_name
 from .model.keymap import (
+    FUNCTION_MACRO_TYPES,
     LAYER_BASE,
     LAYER_FN,
     LAYER_LABELS,
@@ -720,15 +721,36 @@ class AppController:
             return False
         try:
             macro = self.macros.get(macro_id)
+            removed_slot = self.macros.index_of(macro_id) + 1
             self.macros.remove(macro_id)
         except MacroError as exc:
             self._last_error = str(exc)
             self._set_status(str(exc), "error")
             return False
+        self._shift_macro_bindings(removed_slot)
         self._last_error = None
         self._set_status(f"Deleted {macro.name}", "info")
         self._mark_changed("macros")
         return True
+
+    def _shift_macro_bindings(self, removed_slot: int) -> None:
+        """Keep macro bindings valid after a macro is deleted.
+
+        Bindings reference the 1-based upload slot of a macro. Deleting slot N
+        clears bindings that pointed at it and decrements bindings above it.
+        """
+        for layer in (LAYER_BASE, LAYER_FN):
+            for matrix_index, function in self.keymap.layer_overrides(layer).items():
+                if function is None or not function.is_macro:
+                    continue
+                if function.code == removed_slot:
+                    self.keymap.reset_key(matrix_index, layer)
+                elif function.code > removed_slot:
+                    self.keymap.set_key(
+                        matrix_index,
+                        KeyFunction(function.type, function.code - 1),
+                        layer,
+                    )
 
     def rename_macro(self, macro_id: str, name: str) -> bool:
         try:
@@ -1035,18 +1057,18 @@ class AppController:
 
         The GK65 has no configuration read-back, so no backup or read-back
         verification is attempted. Success means every packet was accepted by
-        the transport. The base layer is always sent; the Fn layer is sent
-        only when it has local edits; lighting is sent only when it was
-        modified. Macros are not sent: their payload is decoded, but binding
-        a macro to a key is not implemented.
+        the transport. Only the base layer is sent: the layer-2 write does not
+        create a separate Fn table (it has been observed to overwrite the base
+        table), so the Fn editor stays local-only. Lighting is sent only when
+        it was modified. Macros are uploaded before the matrix when a key is
+        bound to one, because the matrix record references the uploaded
+        buffer id.
         """
         if not self.save_profile():
             return False
         layers: list[tuple[str, dict]] = [
             (LAYER_BASE, self.keymap.function_assignments(LAYER_BASE))
         ]
-        if self.keymap.layer_modified_count(LAYER_FN) > 0:
-            layers.append((LAYER_FN, self.keymap.function_assignments(LAYER_FN)))
         written: list[str] = []
         current = "lighting"
         _LOG.info(
@@ -1056,6 +1078,19 @@ class AppController:
             self.backend.write_lighting(self.lighting.to_dict())
             _LOG.info("lighting packet(s) sent")
             written.append("lighting")
+            macro_ids = self._macro_binding_ids(layers)
+            if macro_ids:
+                available = len(self.macros)
+                stale = sorted(i for i in macro_ids if not 1 <= i <= available)
+                if stale:
+                    raise RuntimeError(
+                        "macro binding refers to missing macro slot(s) "
+                        f"{stale}; re-bind the key or restore the macro"
+                    )
+                current = "macros"
+                self.backend.write_macros(self.macros.to_list())
+                _LOG.info("macro library uploaded (%d macros)", available)
+                written.append("macros")
             for layer, assignments in layers:
                 current = layer
                 _LOG.info(
@@ -1084,6 +1119,63 @@ class AppController:
             f"Sent {self.active_layout_name} to {self.device_name}: "
             f"{', '.join(written)} acknowledged by the device "
             "(no read-back verification is possible).",
+            "success",
+        )
+        self._notify("apply")
+        return True
+
+    @staticmethod
+    def _macro_binding_ids(layers: Iterable[tuple[str, dict]]) -> set[int]:
+        """Return the macro upload slots referenced by the given layers."""
+        ids: set[int] = set()
+        for _layer, assignments in layers:
+            for value in assignments.values():
+                if value is None:
+                    continue
+                if int(value.get("type", 0x02)) in FUNCTION_MACRO_TYPES:
+                    ids.add(int(value.get("code", 0)))
+        return ids
+
+    def factory_restore(self) -> bool:
+        """Restore the keyboard's factory base and Fn keymaps.
+
+        Writes the factory layout derived from the device definition. The Fn
+        write is committed by the transport with ``ResetMatrix``, the step
+        verified on hardware on 2026-12-09. The local profile is not modified.
+        """
+        if not self.connected and not self.connect():
+            return False
+        if not getattr(self.backend.info, "is_mock", True):
+            import os
+
+            if os.environ.get("GK65_ALLOW_HARDWARE_WRITE", "").strip() != "1":
+                self._last_error = (
+                    "Refusing to write to real GK65 hardware: set "
+                    "GK65_ALLOW_HARDWARE_WRITE=1 for an explicitly approved "
+                    "factory restore."
+                )
+                self._set_status(self._last_error, "error")
+                self._notify("apply")
+                return False
+        factory = Keymap(self.keymap.layout)
+        try:
+            self.backend.write_keymap(
+                factory.function_assignments(LAYER_BASE), LAYER_BASE
+            )
+            if self.has_fn_layer:
+                self.backend.write_keymap(
+                    factory.function_assignments(LAYER_FN), LAYER_FN
+                )
+            self.backend.reset_matrix()
+        except Exception as exc:
+            self._last_error = f"Factory restore failed: {exc}"
+            self._set_status(self._last_error, "error")
+            self._notify("apply")
+            return False
+        self._last_error = None
+        self._set_status(
+            "Factory keymap written to the keyboard "
+            "(base + Fn, Fn committed with ResetMatrix).",
             "success",
         )
         self._notify("apply")

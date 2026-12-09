@@ -86,6 +86,14 @@ class KeyboardBackend(ABC):
     ) -> None:
         raise NotImplementedError
 
+    def reset_matrix(self) -> None:
+        """Restore the device's factory matrix (backend-specific).
+
+        On the real GK65 this is the OEM ``A0 02 03`` command, which has been
+        observed to return the keyboard to factory key behaviour.
+        """
+        raise BackendError("matrix reset is not supported by this backend")
+
     @abstractmethod
     def read_macros(self) -> list[dict[str, Any]]:
         raise NotImplementedError
@@ -221,6 +229,11 @@ class MockKeyboardBackend(KeyboardBackend):
             BackendOperation("write_keymap", {"layer": layer, "values": copy.deepcopy(validated)})
         )
 
+    def reset_matrix(self) -> None:
+        self._require_connection()
+        self._keymaps = {"base": {}, "fn": {}}
+        self._operations.append(BackendOperation("reset_matrix", None))
+
     def read_macros(self) -> list[dict[str, Any]]:
         self._require_connection()
         return copy.deepcopy(self._macros)
@@ -338,6 +351,9 @@ class UnavailableBackend(KeyboardBackend):
     def write_keymap(
         self, assignments: Mapping[int, Any], layer: str = "base"
     ) -> None:
+        raise HardwareAccessDisabled("physical hardware access is disabled in this build")
+
+    def reset_matrix(self) -> None:
         raise HardwareAccessDisabled("physical hardware access is disabled in this build")
 
     def read_macros(self) -> list[dict[str, Any]]:
@@ -535,6 +551,18 @@ class HardwareKeyboardBackend(KeyboardBackend):
             raise BackendError(f"Failed to write keymap: {exc}") from exc
         except RuntimeError as exc:
             raise BackendError(f"Failed to write keymap: {exc}") from exc
+
+    def reset_matrix(self) -> None:
+        """Restore the keyboard's factory matrix (OEM ``A0 02 03``)."""
+        self._require_connection()
+        try:
+            self._write_with_recovery(
+                lambda: transport.reset_matrix(self._fd)
+            )
+        except OSError as exc:
+            raise BackendError(f"Failed to reset matrix: {exc}") from exc
+        except RuntimeError as exc:
+            raise BackendError(f"Failed to reset matrix: {exc}") from exc
 
     def read_macros(self) -> list[dict[str, Any]]:
         """Read macros from the keyboard.

@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "gk65"
 version = "0.1.0"
 description = "Native GTK4/libadwaita key remapping and macro editor for the GK65 keyboard"
-readme = "AGENTS.md"
+readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "GK65 Linux contributors" }]

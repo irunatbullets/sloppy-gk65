@@ -31,7 +31,26 @@ LAYER_LABELS = {LAYER_BASE: "Base", LAYER_FN: "Fn"}
 FUNCTION_STANDARD = 0x02
 FUNCTION_MEDIA = 0x04
 FUNCTION_HARDWARE = 0x08
-FUNCTION_TYPES = frozenset({FUNCTION_STANDARD, FUNCTION_MEDIA, FUNCTION_HARDWARE})
+#: Macro key function variants. The OEM encodes a macro-bound key as
+#: ``<index> <0xF0-0xF3> <macro buffer id> ...`` (OemDrv.exe
+#: ``keyinfo_to_hardware_code`` at 0x438763).
+FUNCTION_MACRO_TYPES: frozenset[int] = frozenset({0xF0, 0xF1, 0xF2, 0xF3})
+FUNCTION_TYPES = (
+    frozenset({FUNCTION_STANDARD, FUNCTION_MEDIA, FUNCTION_HARDWARE})
+    | FUNCTION_MACRO_TYPES
+)
+
+#: Macro record variant by loop mode, inferred from the OEM code: the field at
+#: ``[macro+0x10]`` maps 2 -> 0xF0, 1 -> 0xF1, 0 -> 0xF3. The fourth variant
+#: 0xF2 is not produced by the shipped application.
+MACRO_TYPE_BY_LOOP: dict[str, int] = {
+    "hold": 0xF0,
+    "repeat": 0xF1,
+    "once": 0xF3,
+}
+LOOP_BY_MACRO_TYPE: dict[int, str] = {
+    variant: mode for mode, variant in MACRO_TYPE_BY_LOOP.items()
+}
 
 #: Keyboard hardware functions confirmed by comments in the original
 #: ``Cfg.ini`` ``[FN]`` section.  Keys not listed here are unknown to us and
@@ -94,6 +113,10 @@ class KeyFunction:
         return self.type == FUNCTION_HARDWARE
 
     @property
+    def is_macro(self) -> bool:
+        return self.type in FUNCTION_MACRO_TYPES
+
+    @property
     def label(self) -> str:
         if self.is_standard:
             return keycode_name(self.code)
@@ -101,6 +124,8 @@ class KeyFunction:
             return HARDWARE_FUNCTIONS.get(
                 self.code, f"Hardware 0x{self.code:02X}"
             )
+        if self.is_macro:
+            return f"Macro {self.code}"
         return f"Media 0x{self.code:02X}"
 
     @property
@@ -111,6 +136,8 @@ class KeyFunction:
             return keycode_short_name(self.code)
         if self.is_hardware:
             return self.label
+        if self.is_macro:
+            return f"M{self.code}"
         return f"M{self.code:02X}"
 
     def to_dict(self) -> dict[str, int]:
@@ -266,6 +293,10 @@ class Keymap:
         return KeyFunction.standard(physical.default_keycode)
 
     def _validate_function(self, function: KeyFunction, layer: str) -> None:
+        if function.is_macro:
+            if function.code == 0:
+                raise KeymapError("macro id must not be zero")
+            return
         if function.is_hardware:
             if layer != LAYER_FN:
                 raise KeymapError("hardware functions are only valid on the Fn layer")

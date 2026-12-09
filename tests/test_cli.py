@@ -31,6 +31,9 @@ class _FakeHardwareBackend:
             bytes([0x04, 0xA0, 0x02, 0x04, n]) for n in range(1, 15)
         ]
 
+    def reset_matrix(self):
+        self.writes.append(("reset",))
+
 
 def _patch_backend(monkeypatch, backend_class=_FakeHardwareBackend):
     import gk65.backend as backend_mod
@@ -53,7 +56,24 @@ def test_cli_send_default_layout_both_layers(monkeypatch):
     _patch_backend(monkeypatch)
     assert main(["--send-default-layout", "--layer", "both"]) == 0
     backend = _FakeHardwareBackend.instances[-1]
-    assert backend.writes == [("base", 68), ("fn", 68)]
+    assert backend.writes == [("base", 68), ("fn", 68), ("reset",)]
+
+
+def test_cli_factory_reset_sends_both_layers(monkeypatch):
+    _patch_backend(monkeypatch)
+    assert main(["--factory-reset"]) == 0
+    backend = _FakeHardwareBackend.instances[-1]
+    assert backend.writes == [("base", 68), ("fn", 68), ("reset",)]
+
+
+def test_cli_allow_write_and_debug_flags_set_environment(monkeypatch):
+    import os
+
+    monkeypatch.delenv("GK65_ALLOW_HARDWARE_WRITE", raising=False)
+    monkeypatch.delenv("GK65_DEBUG", raising=False)
+    assert main(["--allow-write", "--debug", "--version"]) == 0
+    assert os.environ["GK65_ALLOW_HARDWARE_WRITE"] == "1"
+    assert os.environ["GK65_DEBUG"] == "1"
 
 
 def test_cli_send_default_layout_reports_failure(monkeypatch, capsys):
