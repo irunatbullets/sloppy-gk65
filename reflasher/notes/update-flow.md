@@ -64,6 +64,47 @@ closes the handles, sleeps 100 ms and retries.
 This confirms a custom bootloader command protocol; the exact field meanings
 and the reply format are not decoded yet.
 
+## ISP entry handshake (partly decoded)
+
+Around `0x10004810` the updater builds a 24-byte request (length `0x18`),
+sends it over the bootloader HID interface and validates the reply:
+
+- request contains a `0x10` version word and a nibble derived from
+  `[0x101ce624]` (from `userSetCfgFilePath`), rest zero;
+- reply validation: byte 0 with `0x30` mask, byte 8 must satisfy
+  `(b | 0x30) == 0x34`, word at reply+4 must be `1`;
+- on success a mode flag is stored at `0x101ce610`.
+
+The exact field offsets are not fully confirmed; they are recorded here with
+the raw addresses so the next session can continue.
+
+## Data transfer loop (partly decoded)
+
+At `0x10004f8e` onward:
+
+- source buffer `edi`: word at `[edi+4]` is the image length;
+- total stream length = image length + 8 (an 8-byte header precedes the data);
+- the stream is split into 64-byte chunks and each chunk is sent with the
+  HID write helper (report ID `0x00`, 64-byte report);
+- after each chunk, when `program_type == "USB"`, an acknowledgement is read
+  and validated: the first reply byte must match the expected sequence byte,
+  and the reply length byte must be `0x36` (54) or `0x06`, depending on the
+  mode flag at `0x101ce610`;
+- failures map to status codes 1-5 (write failed, echo mismatch, read failed,
+  timeout, ...).
+
+The 8-byte header layout is not decoded yet.
+
+Acknowledgement rules (confirmed from the loop and its epilogue):
+
+- after every chunk except the last: `reply[0]` must equal `header[0]`
+  (the first byte of the stream) and the reply length byte must be `0x36`
+  (54) or `0x06`, depending on the mode flag at `0x101ce610`;
+- after the last chunk one final reply is read: same first-byte check and a
+  length byte of `0x34` (52) or `0x04`;
+- status `0` means success; failures map to codes 1-5 (write failed,
+  echo mismatch, read failed, timeout, retry exhausted).
+
 ## Open questions
 
 - The handshake bytes and the erase/program/verify command sequence.
