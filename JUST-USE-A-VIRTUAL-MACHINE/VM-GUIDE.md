@@ -14,7 +14,23 @@ ujust setup-virtualization
 
 Reboot when installation is complete.
 
-## 2. Configure USB permissions (one time)
+## 2. Obtain Tiny10 and create the VM (one time)
+
+This VM uses **Tiny10 23H2** by NTDEV, a lightweight modified Windows 10 installation.
+
+1. Visit https://archive.org/details/tiny-10-23-h2
+2. Download the ISO image.
+3. Open **Virtual Machine Manager**.
+4. Create a new virtual machine using the downloaded ISO as installation media.
+5. Configure the VM and allocate its virtual disk.
+6. Name the VM `GK65-Windows`.
+7. Install Tiny10 and complete the initial Windows setup.
+
+Keep the ISO somewhere safe if you may need to recreate the VM later.
+
+**Note:** Tiny10 is an unofficial modified Windows distribution, not an original Microsoft ISO. Use it with that trade-off in mind.
+
+## 3. Configure USB permissions (one time)
 
 Add a udev rule so QEMU/libvirt can access the GK65 USB device.
 
@@ -29,7 +45,7 @@ sudo udevadm trigger
 
 This rule grants access to the USB device for VM passthrough. No separate `hidraw` rule is required.
 
-## 3. Start the Windows VM
+## 4. Start the Windows VM
 
 Start the VM:
 
@@ -45,7 +61,7 @@ flatpak run --command=spicy org.virt_manager.virt-manager -h 127.0.0.1 -p 5900
 
 Alternatively, open **Virtual Machine Manager** and double-click `GK65-Windows`.
 
-## 4. Install the official Geeky utility (one time)
+## 5. Install the official Geeky utility (one time)
 
 Inside Windows:
 
@@ -58,7 +74,7 @@ Version 3.2.0 is the version used for the GK65.
 
 The utility should detect the keyboard once USB passthrough is working.
 
-## 5. Everyday use
+## 6. Everyday use
 
 Whenever you need the Geeky utility:
 
@@ -95,7 +111,7 @@ flatpak run --command=virsh org.virt_manager.virt-manager destroy GK65-Windows
 
 This is equivalent to pulling the power on a physical machine, so use it only when a normal shutdown is not possible.
 
-Then start the VM again using the command in section 3.
+Then start the VM again using the command in section 4.
 
 ### Viewer shortcuts
 
@@ -126,6 +142,6 @@ To move the VM to another machine:
 flatpak run --command=virsh org.virt_manager.virt-manager define domain.xml
 ```
 
-6. Start the VM as described in section 3.
+6. Start the VM as described in section 4.
 
-The Windows installation and Geeky utility are already on the virtual disk, so there is no need to reinstall them when migrating the VM.
+The Windows installation and Geeky utility are already on the virtual disk, so there is no need to reinstall Tiny10 or the Geeky utility when migrating the VM.
