@@ -23,14 +23,33 @@ This VM uses **Tiny10 23H2** by NTDEV, a lightweight modified Windows 10 install
 3. Open **Virtual Machine Manager**.
 4. Create a new virtual machine using the downloaded ISO as installation media.
 5. Configure the VM and allocate its virtual disk.
-6. Name the VM `GK65-Windows`.
+6. Name the VM `GK65`.
 7. Install Tiny10 and complete the initial Windows setup.
 
 Keep the ISO somewhere safe if you may need to recreate the VM later.
 
 **Note:** Tiny10 is an unofficial modified Windows distribution, not an original Microsoft ISO. Use it with that trade-off in mind.
 
-## 3. Configure USB permissions (one time)
+## 3. Attach the GK65 USB device
+
+The keyboard must be explicitly passed through to the VM so Windows can access it.
+
+1. Connect the GK65 to the Linux machine.
+2. Open **Virtual Machine Manager**.
+3. Select `GK65` and open its hardware details.
+4. Click **Add Hardware**.
+5. Select **USB Host Device**.
+6. Find the GK65 (USB ID `3532:c0c2`).
+7. Select it and click **Finish**.
+
+The GK65 should now be attached to the VM. Windows should detect it as a USB device.
+
+**Important:** While the VM owns the USB device, the keyboard is unavailable to Linux. Use another keyboard to control the host.
+
+If the keyboard is disconnected and reconnected, you may need to remove and re-add the USB device in the VM hardware settings.
+
+
+## 4. Configure USB permissions (one time)
 
 Add a udev rule so QEMU/libvirt can access the GK65 USB device.
 
@@ -45,7 +64,7 @@ sudo udevadm trigger
 
 This rule grants access to the USB device for VM passthrough. No separate `hidraw` rule is required.
 
-## 4. Start the Windows VM
+## 5. Start the Windows VM
 
 Start the VM:
 
@@ -59,9 +78,9 @@ Open the VM display:
 flatpak run --command=spicy org.virt_manager.virt-manager -h 127.0.0.1 -p 5900
 ```
 
-Alternatively, open **Virtual Machine Manager** and double-click `GK65-Windows`.
+Alternatively, open **Virtual Machine Manager** and double-click `GK65`.
 
-## 5. Install the official Geeky utility (one time)
+## 6. Install the official Geeky utility (one time)
 
 Inside Windows:
 
@@ -74,11 +93,11 @@ Version 3.2.0 is the version used for the GK65.
 
 The utility should detect the keyboard once USB passthrough is working.
 
-## 6. Everyday use
+## 7. Everyday use
 
 Whenever you need the Geeky utility:
 
-1. Start `GK65-Windows`.
+1. Start `GK65`.
 2. Open the VM display using `spicy`.
 3. Configure the keyboard using the Geeky utility.
 4. Shut down Windows normally when finished.
