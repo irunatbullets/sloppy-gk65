@@ -68,6 +68,16 @@ def _parse_args(argv: list[str]) -> tuple[argparse.Namespace, list[str]]:
         ),
     )
     parser.add_argument(
+        "--no-commit",
+        action="store_true",
+        help=(
+            "with --send-default-layout --layer fn: skip the final ResetMatrix. "
+            "A capture of the OEM application (2026-12-11) shows it does not send "
+            "ResetMatrix on a normal Apply, so this is used to test whether the "
+            "Fn write persists on its own"
+        ),
+    )
+    parser.add_argument(
         "--layer",
         choices=["base", "fn", "both"],
         default="base",
@@ -182,9 +192,11 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{layer}: {len(acks)} chunk acknowledgement(s)")
                 for number, ack in enumerate(acks, start=1):
                     print(f"  {number:02d}: {ack.hex(' ')}")
-            if "fn" in layers:
+            if "fn" in layers and not args.no_commit:
                 backend.reset_matrix()
                 print("ResetMatrix: acknowledged")
+            elif "fn" in layers:
+                print("ResetMatrix skipped (--no-commit): Fn write sent on its own")
             print(
                 "Done. The GK65 has no configuration read-back; "
                 "verify the keys manually."

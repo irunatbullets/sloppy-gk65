@@ -239,6 +239,22 @@ written from Linux with the `CDevLWKB` packet form (see "Key matrix write"),
 and a test write was observed in the keyboard's HID output. A custom Fn table
 did not persist in the controlled test (see above); Fn behaves as factory-only.
 
+**Update 2026-12-11 (USB capture of the OEM application).** A real USB capture
+of an OEM Apply in a Windows VM (USBPcap; see
+`docs/reverse-engineering/usbpcap-capture-2026-12-11.md`) shows the OEM sends
+14 base chunks (`A0 02 04 <chunk> 0E 01 ...`) followed by 14 Fn chunks
+(`A0 02 04 <chunk> 0E 02 ...`) and **no `ResetMatrix` afterwards**. With key
+`1` set to `A` and `Fn+1` set to `B`, the only changed records were matrix
+`0x16`:
+
+- base: `16 fc 00 1e 00 00` -> `16 fc 00 04 00 00` (usage `0x1e` "1" -> `0x04` "A")
+- Fn:   `16 00 00 00 00 00` -> `16 fc 00 05 00 00` (none -> `0x05` "B")
+
+So the Fn packet form and record layout are identical to the base layer, and
+the earlier non-persistence is attributed (probable, not yet verified on
+hardware) to the trailing `ResetMatrix` in our test sequence rather than to
+the Fn write itself.
+
 ### Unknown
 
 * Whether any other command could make a custom Fn table persist (the known

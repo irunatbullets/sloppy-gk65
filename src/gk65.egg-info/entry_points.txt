@@ -1,0 +1,2 @@
+[console_scripts]
+gk65 = gk65.__main__:main
