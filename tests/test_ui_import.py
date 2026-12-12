@@ -197,11 +197,18 @@ def test_macro_editor_playback_radio_modes():
 
     editor._loop_buttons["repeat"].set_active(True)
     assert controller.get_macro(macro.id).loop_mode == "repeat"
+    # Times row stays visible but disabled outside specific-times.
+    editor.refresh()
+    assert editor._count_row.get_visible()
+    assert not editor._count_row.get_sensitive()
 
     editor._loop_rows["hold"].emit("activated")
     assert controller.get_macro(macro.id).loop_mode == "hold"
 
     editor._loop_buttons["once"].set_active(True)
+    editor.refresh()
+    assert editor._count_row.get_visible()
+    assert editor._count_row.get_sensitive()
     editor._count_row.set_value(3)
     stored = controller.get_macro(macro.id)
     assert stored.loop_mode == "once"

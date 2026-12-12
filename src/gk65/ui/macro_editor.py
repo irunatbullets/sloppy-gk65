@@ -297,7 +297,9 @@ class MacroEditor(Adw.Bin):
         self._hold_switch.set_sensitive(not recording)
         for row in self._loop_rows.values():
             row.set_sensitive(not recording)
-        self._count_row.set_sensitive(not recording)
+        self._count_row.set_sensitive(
+            not recording and self._selected_loop_mode == "once"
+        )
         self._delete_button.set_sensitive(not recording)
         self._record_button.set_sensitive(self._macro_id is not None)
 
@@ -314,7 +316,12 @@ class MacroEditor(Adw.Bin):
                 self._name_row.set_text(macro.name)
             self._selected_loop_mode = macro.loop_mode
             self._loop_buttons[macro.loop_mode].set_active(True)
-            self._count_row.set_visible(macro.loop_mode == "once")
+            # Always visible (it anchors the specific-times radio);
+            # greyed out unless that mode is selected.
+            self._count_row.set_visible(True)
+            self._count_row.set_sensitive(
+                macro.loop_mode == "once" and not self._recorder.is_recording
+            )
             self._count_row.set_value(macro.loop_count)
         finally:
             self._refreshing = False
