@@ -499,10 +499,15 @@ def test_write_lighting_sends_empty_grid_in_custom_mode(monkeypatch):
 
     transport.write_lighting(0, LightingState(effect=21, speed=4, brightness=9).to_dict())
 
-    assert len(sent) == 1
-    assert sent[0][1] == bytes(
-        [0xAE, 0x01, 0x00, 0x00, 19, 4, 9, 0xFF, 0xFF]
-    )
+    # Full black grid (126 entries + terminator, 52 bytes/packet):
+    # cleared colours must overwrite firmware state, not just send
+    # a terminator the firmware ignores.
+    assert len(sent) == 10
+    header = bytes([0xAE, 0x01, 0x00, 0x00, 19, 4, 9, 0xFF])
+    assert all(packet[:8] == header for _rid, packet in sent)
+    data = b"".join(packet[8:] for _rid, packet in sent)
+    expected = b"".join(bytes([i | 0x80, 0, 0, 0]) for i in range(126)) + b"\xFF"
+    assert data == expected
 
 
 def test_write_lighting_requires_opt_in(monkeypatch):
@@ -522,8 +527,14 @@ def test_write_lighting_sends_color_grid_when_key_colors_present(monkeypatch):
     state = LightingState(effect=21)
     state.set_key_color(64, (0, 255, 0))
     transport.write_lighting(0, state.to_dict())
-    assert len(sent) == 1
-    rid, packet = sent[0]
-    assert rid == transport.REPORT_ID_CONFIG
-    assert packet[:8] == bytes([0xAE, 0x01, 0x00, 0x00, 19, 4, 9, 0xFF])
-    assert packet[8:] == bytes([0xC0, 0x00, 0xFF, 0x00, 0xFF])
+    # Full grid every time (10 packets); only #64 is green, rest black.
+    assert len(sent) == 10
+    assert all(rid == transport.REPORT_ID_CONFIG for rid, _packet in sent)
+    header = bytes([0xAE, 0x01, 0x00, 0x00, 19, 4, 9, 0xFF])
+    assert all(packet[:8] == header for _rid, packet in sent)
+    data = b"".join(packet[8:] for _rid, packet in sent)
+    expected = b"".join(
+        bytes([i | 0x80, *((0, 255, 0) if i == 64 else (0, 0, 0))])
+        for i in range(126)
+    ) + b"\xFF"
+    assert data == expected

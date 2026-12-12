@@ -176,6 +176,10 @@ COLOR_ENTRY_FLAG = 0x80
 #: ``nColor`` used by the OEM in game/custom mode.
 CUSTOM_MODE_COLOR = 0xFF
 
+#: Number of matrix slots in the custom colour grid (126 records,
+#: indices 0..125 — the same slot count as the key matrices).
+COLOR_GRID_KEY_COUNT = 126
+
 
 def build_color_grid_packets(state: LightingState) -> list[bytes]:
     """Build the custom-mode ``AE 01`` packets carrying per-key colours.
@@ -185,6 +189,13 @@ def build_color_grid_packets(state: LightingState) -> list[bytes]:
     ``[matrix index | 0x80][r][g][b]`` entries (terminated by ``0xFF``)
     changed the colour of the selected keys.  The OEM sends up to 52 colour
     bytes per packet and repeats the header in every packet.
+
+    The grid is always sent in full — every matrix slot, unpainted keys
+    as black (0,0,0).  Sending only the painted entries (or an empty
+    grid) leaves colours written by earlier applies in place on the
+    firmware, so per-key erasure and Clear Colours appeared to do
+    nothing (user-reported 2026-12-13); a full grid makes removal and
+    clearing take effect deterministically.
 
     The colour byte order is ``r, g, b`` as written by the OEM; a pure green
     value was verified, so the order is still only probable for mixed colours.
@@ -206,8 +217,8 @@ def build_color_grid_packets(state: LightingState) -> list[bytes]:
         ]
     )
     data = bytearray()
-    for index in sorted(state.key_colors):
-        red, green, blue = state.key_colors[index]
+    for index in range(COLOR_GRID_KEY_COUNT):
+        red, green, blue = state.key_colors.get(index, (0, 0, 0))
         data += bytes([index | COLOR_ENTRY_FLAG, red, green, blue])
     data.append(0xFF)
     return [

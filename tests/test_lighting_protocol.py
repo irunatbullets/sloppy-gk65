@@ -74,6 +74,7 @@ def test_led_parameters_layout_for_mode_without_colour():
 def test_led_parameters_layout_for_direction_mode():
     # Mode 4 (Lighting by press): LedOpt4 = (3, 1, 1, 8).
     state = LightingState(effect=4, speed=4, brightness=9, direction="forward")
+    state.set_colorful(False)  # static colour (the direction mapping's subject)
     assert build_led_parameters(state) == bytes(
         [CMD_LED_PARAMS, 0x01, 0x00, 0x00, 0x03, 0x04, 0x09, 0x01]
     )
@@ -109,16 +110,26 @@ def test_side_led_layout():
         build_side_led(256, 0, 0)
 
 
+def _expected_grid_data(painted):
+    data = b"".join(
+        bytes([index | 0x80, *painted.get(index, (0, 0, 0))])
+        for index in range(126)
+    )
+    return data + b"\xFF"
+
+
 def test_color_grid_packet_layout():
     state = LightingState(effect=21)
     state.set_key_color(64, (0, 255, 0))
     packets = build_color_grid_packets(state)
-    assert packets == [
-        bytes(
-            [CMD_LED_PARAMS, 0x01, 0x00, 0x00, 19, 4, 9, 0xFF,
-             0xC0, 0x00, 0xFF, 0x00, 0xFF]
-        )
+    header = bytes([CMD_LED_PARAMS, 0x01, 0x00, 0x00, 19, 4, 9, 0xFF])
+    # Full grid: every slot defined, unpainted keys black.
+    expected_data = _expected_grid_data({64: (0, 255, 0)})
+    expected = [
+        header + expected_data[i:i + 52]
+        for i in range(0, len(expected_data), 52)
     ]
+    assert packets == expected
 
 
 def test_color_grid_chunks_repeat_header():
@@ -126,18 +137,19 @@ def test_color_grid_chunks_repeat_header():
     for index in range(20):
         state.set_key_color(index, (1, 2, 3))
     packets = build_color_grid_packets(state)
-    # 20 entries * 4 + terminator = 81 bytes -> 52 + 29 -> two packets.
-    assert len(packets) == 2
+    # Full grid: 126 entries * 4 + terminator = 505 bytes -> 10 packets.
+    assert len(packets) == 10
     assert all(packet[:8] == packets[0][:8] for packet in packets)
     data = b"".join(packet[8:] for packet in packets)
-    expected = b"".join(bytes([index | 0x80, 1, 2, 3]) for index in range(20)) + b"\xFF"
-    assert data == expected
+    assert data == _expected_grid_data({i: (1, 2, 3) for i in range(20)})
 
 
-def test_empty_color_grid_is_header_and_terminator():
-    assert build_color_grid_packets(LightingState()) == [
-        bytes([CMD_LED_PARAMS, 0x01, 0x00, 0x00, 19, 4, 9, 0xFF, 0xFF])
-    ]
+def test_empty_color_grid_is_full_black_grid():
+    # Clearing colours must overwrite firmware state: an empty grid
+    # sent header+terminator only and left old colours in place.
+    packets = build_color_grid_packets(LightingState(effect=21))
+    data = b"".join(packet[8:] for packet in packets)
+    assert data == _expected_grid_data({})
 
 
 def test_chunking_and_reports():

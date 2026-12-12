@@ -150,8 +150,13 @@ LED_EFFECTS_BY_MODE: dict[int, LedEffect] = {
     effect.mode: effect for effect in LED_EFFECTS
 }
 
-#: Values read from ``Cfg.ini`` ``[OPT]``.  Used as the baseline for
-#: "modified" detection so the UI can leave stock lighting untouched.
+#: Stock lighting.  Effect/brightness/speed follow ``Cfg.ini``
+#: ``LEDParam=1,4,9,255,0,0``; the colour is multi-colour, not the
+#: static red in that row — the keyboard's own default lighting is
+#: rainbow in every mode (user-observed on hardware, 2026-12-13), and
+#: the RGB triple is only the underlying static colour used when
+#: multi-colour is turned off.  Used as the baseline for "modified"
+#: detection so the UI can leave stock lighting untouched.
 STOCK_LIGHTING = {
     "enabled": True,
     "effect": 4,
@@ -159,6 +164,7 @@ STOCK_LIGHTING = {
     "speed": 4,
     "direction": "forward",
     "color": (255, 0, 0),
+    "colorful": True,
 }
 
 
@@ -216,7 +222,8 @@ class LightingState:
     color: tuple[int, int, int] = (255, 0, 0)
     #: Multi-colour ("Colorful" in the OEM): cycle through many colours
     #: instead of one static colour.  Sends nColor=0 (see lighting_protocol).
-    colorful: bool = False
+    #: Default on: the keyboard's stock lighting is rainbow.
+    colorful: bool = True
     key_colors: dict[int, tuple[int, int, int]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -300,7 +307,7 @@ class LightingState:
         self.speed = defaults.speed
         self.direction = defaults.direction
         self.color = defaults.color
-        self.colorful = False
+        self.colorful = defaults.colorful
         self.key_colors = {}
 
     def set_key_color(self, index: int, color: tuple[int, int, int] | str) -> None:

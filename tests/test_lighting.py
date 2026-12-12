@@ -22,6 +22,10 @@ def test_stock_lighting_matches_cfg_ini():
     assert lighting.brightness == 9
     assert lighting.speed == 4
     assert lighting.color == (255, 0, 0)
+    # Stock colour behaviour is rainbow/multi-colour (hardware default),
+    # with the red above only as the underlying static colour.
+    assert lighting.colorful
+    assert "multi-colour" in lighting.summary()
     assert not lighting.is_modified
 
 
@@ -91,6 +95,7 @@ def test_reset_returns_to_stock():
     assert not lighting.is_modified
     assert lighting.effect == 4
     assert lighting.color == (255, 0, 0)
+    assert lighting.colorful
 
 
 def test_serialisation_round_trip():
