@@ -65,13 +65,16 @@ class PaletteSelector(Gtk.Box):
             swatch.add_css_class("swatch")
             swatch.add_css_class(css)
             button.set_child(swatch)
-            button.connect("toggled", self._on_toggled, index)
+            # Listen to clicks, not toggles: re-clicking the already
+            # selected swatch emits no toggled signal, which left
+            # Colorful stuck on with no way back via the palette.
+            button.connect("clicked", self._on_clicked, index)
             self.append(button)
             self._buttons.append(button)
         self.set_selected(selected)
 
-    def _on_toggled(self, button: Gtk.ToggleButton, index: int) -> None:
-        if self._updating or not button.get_active():
+    def _on_clicked(self, _button: Gtk.ToggleButton, index: int) -> None:
+        if self._updating:
             return
         if self._on_selected is not None:
             self._on_selected(index)
@@ -387,7 +390,8 @@ class LightingPage(Gtk.Box):
             self._speed.set_value(lighting.speed)
             self._direction_row.set_selected(DIRECTIONS.index(lighting.direction))
             index = find_palette_index(lighting.color)
-            if index is None:
+            if lighting.colorful or index is None:
+                # No single colour is selected while Colorful is on.
                 self._color_selector.clear()
             else:
                 self._color_selector.set_selected(index)
