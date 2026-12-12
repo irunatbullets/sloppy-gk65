@@ -105,8 +105,10 @@ def test_macro_function_allowed_on_both_layers():
 # Transport
 # ----------------------------------------------------------------------
 def test_macro_matrix_record_uses_oem_byte_order():
+    # 0xF3 top byte is the cycle count (1 for Play once) — golden bytes
+    # from the 2026-12-12 OEM specific-cycle-times capture.
     payload = transport.build_matrix_payload({22: {"type": 0xF3, "code": 3}})
-    assert payload[22 * 6:22 * 6 + 6] == bytes([22, 0xF3, 3, 0x00, 0x00, 0x00])
+    assert payload[22 * 6:22 * 6 + 6] == bytes([22, 0xF3, 3, 0x00, 0x01, 0x00])
 
 
 def test_macro_binding_record_is_sent_without_reset(monkeypatch):

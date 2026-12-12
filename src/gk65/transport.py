@@ -409,7 +409,13 @@ def _decode_lwkb_record(rec: bytes) -> dict[str, int] | None:
         if hw == value:
             return {"type": 0x08, "code": code, "flags": 0}
     if low in FUNCTION_MACRO_TYPES:
-        return {"type": low, "code": (hw >> 8) & 0xFF, "flags": (hw >> 16) & 0xFF}
+        # For variant 0xF3 the top byte is the cycle count (see
+        # build_matrix_record); for the other variants flags is the
+        # third byte, which the OEM always sends as 0.
+        flags = (
+            (hw >> 24) & 0xFF if low == 0xF3 else (hw >> 16) & 0xFF
+        )
+        return {"type": low, "code": (hw >> 8) & 0xFF, "flags": flags}
     return None
 
 
@@ -689,13 +695,20 @@ def build_matrix_record(index: int, value: Any) -> bytes:
     i = int(index)
     t, code, flags = _assignment_parts(value)
     if t in FUNCTION_MACRO_TYPES:
-        if flags:
-            raise ValueError("macro records with non-zero flags are unsupported")
-        # OEM type-5 conversion: <variant> <buffer id> <byte3> <00>.
-        # The buffer id is overwritten by ApplySetting with the uploaded
-        # macro's id; byte 3 (OEM macro field +0x68) is only non-zero for
-        # loop mode 0 (variant 0xF3) and is not yet decoded, so 0 is sent.
-        hw = t | (code << 8)
+        if t == 0xF3:
+            # OEM "specific cycle times" variant: the top byte of the
+            # hardware code is the cycle count.  Confirmed by the
+            # 2026-12-12 USBPcap capture of an OEM macro-bind Apply
+            # (specific times = 1, bound to P/matrix 0x34), whose
+            # record is ``34 f3 01 00 01 00``.  Our Play-once bindings
+            # carry flags=0, which means a count of 1 here; sending 0
+            # ("cycle zero times") was why Play once never played.
+            count = flags or 1
+            hw = t | (code << 8) | (count << 24)
+        else:
+            if flags:
+                raise ValueError("macro records with non-zero flags are unsupported")
+            hw = t | (code << 8)
     else:
         hw = hardware_code(t, code, flags)
     return bytes([i]) + hw.to_bytes(4, "little") + b"\x00"

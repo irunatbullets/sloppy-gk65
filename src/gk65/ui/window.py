@@ -921,9 +921,9 @@ class MainWindow(Adw.ApplicationWindow):
         content_toolbar.add_top_bar(content_header)
         macro_notice = Adw.Banner(
             title=(
-                "Beta: macro playback verified for Repeat/While held "
-                "(2026-12-12). Play once is not yet working — "
-                "please report what you see."
+                "Beta: macro playback verified for Repeat/While held. "
+                "Play once encoding fixed 2026-12-12 (OEM capture) — "
+                "please test it and report back."
             )
         )
         macro_notice.set_revealed(True)

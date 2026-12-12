@@ -250,7 +250,7 @@ class MacroEditor(Adw.Bin):
                 self._name_row.set_text(macro.name)
             self._loop_row.set_selected(LOOP_MODES.index(macro.loop_mode))
             self._loop_row.set_subtitle(
-                "Not yet verified on hardware — Repeat and While held work"
+                "Encoding fixed from OEM capture 2026-12-12 — now needs a hardware test"
                 if macro.loop_mode == "once"
                 else ""
             )

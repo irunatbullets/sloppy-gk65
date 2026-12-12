@@ -386,10 +386,8 @@ internal type 5) the matrix record for a macro-bound key is
 chosen by the macro's loop-mode field (`0`->0xF3, `1`->0xF1, `2`->0xF0).
 `ApplySetting` (`0x43b040`) uploads each bound macro with a sequential
 buffer id starting at 1 and overwrites record byte 2 with that id.  For
-variant `0xF3` byte 3 comes from macro-object field `+0x68`, whose meaning
-is not yet decoded (the cleanest ground truth would be a USBPcap capture
-of an OEM macro-bind Apply in the Windows VM); for `0xF0`/`0xF1` it is 0.
-sloppy65 currently sends byte 3 = 0 for all variants.  The earlier claim
+variant `0xF3` the top byte of the hardware code comes from macro-object
+field `+0x68`; for `0xF0`/`0xF1` it is 0.  The earlier claim
 that a trailing `ResetMatrix` is the commit step was wrong: it restores
 the factory matrix, and the OEM normal Apply does not send it.  Macro
 binding is implemented in the app but remains unverified on hardware;
@@ -401,10 +399,24 @@ the LWKB functions `0x43a350`/`0x43a1c0`/`0x43b740`).
 **Update 2026-12-12 (verified by user):** with loop mode Repeat
 (variant `0xF1`, byte 3 = 0 as decoded), a macro bound to a key plays back
 on the physical keyboard — the whole upload + binding + record path is
-correct. The `0xF3` (Play once) variant does not play with byte 3 = 0, as
-expected while macro field `+0x68` is undecoded. New macros now default
-to Repeat; the editor warns on Play once. One OEM macro-bind capture in
-the VM (Play once) would give the byte-3 value directly.
+correct.
+
+**Decoded 2026-12-12 (OEM capture, same evening):** the user created a
+macro in the OEM utility with trigger mode "specific cycle times = 1",
+bound it to `P` (matrix `0x34`) and applied it under USBPcap
+(`captures/2026-12-12-oem-macro-specific-times-1.pcap`). Base chunk 6
+carries the record `34 f3 01 00 01 00`: variant `0xF3`, buffer id 1, and
+the top byte of the hardware code = **01 — the cycle count** (macro
+field `+0x68`). sloppy65 had been sending 0 there for every variant,
+i.e. "cycle zero times", which is exactly why Play once never played.
+Fix: `build_matrix_record` sends `flags or 1` in the top byte for
+`0xF3` (our Play-once bindings carry flags=0 meaning count 1) and the
+parser decodes it back; golden-record tests added. Playback of the
+fixed encoding on hardware is the remaining verification. (The OEM's
+own mode names are "cycle until the key is released", "cycle until the
+key is pressed again" and "specific cycle times" with a count field —
+our Repeat/`0xF1` behaves as the toggle-until-pressed-again mode and
+its count spinner is not currently encoded.)
 
 ### OEM macro file (`*.mly`, confirmed)
 

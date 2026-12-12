@@ -179,6 +179,33 @@ def test_oem_capture2_patch_records():
     assert capture[2][0x16 * 6:0x16 * 6 + 6] == bytes.fromhex("16fc00050000")
 
 
+def test_macro_f3_record_carries_cycle_count():
+    # Golden record from the 2026-12-12 OEM capture: specific cycle
+    # times = 1, macro slot 1 bound to matrix index 0x34 (P).
+    # Our Play-once bindings carry flags=0, meaning count 1.
+    assert transport.build_matrix_record(
+        0x34, {"type": 0xF3, "code": 1, "flags": 0}
+    ) == bytes.fromhex("34f301000100")
+    assert transport.build_matrix_record(
+        0x34, {"type": 0xF3, "code": 1, "flags": 3}
+    ) == bytes.fromhex("34f301000300")
+    # Other variants keep the count byte zero; flags stay unsupported.
+    assert transport.build_matrix_record(
+        0x34, {"type": 0xF1, "code": 1, "flags": 0}
+    ) == bytes.fromhex("34f101000000")
+    with pytest.raises(ValueError):
+        transport.build_matrix_record(0x34, {"type": 0xF1, "code": 1, "flags": 1})
+
+
+def test_macro_f3_payload_round_trips_through_parse():
+    payload = transport.build_matrix_payload(
+        {0x34: {"type": 0xF3, "code": 1, "flags": 0}}
+    )
+    parsed = transport.parse_matrix_payload(payload)
+    assert parsed == {0x34: {"type": 0xF3, "code": 1, "flags": 1}}
+    assert transport.build_matrix_payload(parsed) == payload
+
+
 def test_matrix_payload_ignores_out_of_range_index():
     payload = transport.build_matrix_payload({126: 0x41, -1: 0x42})
     assert payload == bytes(756)

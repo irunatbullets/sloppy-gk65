@@ -137,9 +137,10 @@ key pressed (`Ctrl+C`, `Shift+…`), pauses over 150 ms become delay
 steps, and hold times are kept. The capture is raw, so delete or reorder
 redundant steps afterwards, then bind and send as usual.
 Playback is **verified working** for the
-Repeat and While held modes (2026-12-12). The **Play once** mode is not yet
-working — its record format has one undecoded byte; the editor warns you
-when it's selected.
+Repeat and While held modes (2026-12-12). The **Play once** mode's
+encoding was fixed on 2026-12-12 from an OEM USB capture (its record
+carries a cycle-count byte we were sending as 0) and is awaiting a
+hardware retest.
 
 ### Settings page
 

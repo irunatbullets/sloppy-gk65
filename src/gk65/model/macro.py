@@ -138,9 +138,10 @@ class Macro:
     name: str
     id: str = field(default_factory=lambda: uuid4().hex)
     steps: list[MacroStep] = field(default_factory=list)
-    # Play once is the default (product decision, 2026-12-12). Note its
-    # record variant 0xF3 has one undecoded byte and playback for that
-    # variant is unverified; Repeat/While held are verified.
+    # Play once is the default (product decision, 2026-12-12). Its
+    # record variant 0xF3 carries the cycle count in the top byte
+    # (decoded from an OEM capture 2026-12-12; see transport.py);
+    # Repeat/While held playback is verified on hardware.
     loop_mode: str = "once"
     loop_count: int = 1
 
