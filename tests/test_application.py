@@ -109,6 +109,28 @@ def test_macro_lifecycle(controller, events):
     assert len(controller.macros) == 0
 
 
+def test_macro_function_label_resolves_slot_to_name(controller):
+    """Bindings store only the 1-based slot; UI labels must resolve
+    it back to the macro's current name instead of "Macro 1"/"M1"."""
+    from gk65.model.keymap import MACRO_TYPE_BY_LOOP, KeyFunction
+
+    controller.create_macro("First")
+    test = controller.create_macro("test")
+    assert test is not None
+    fn = KeyFunction(MACRO_TYPE_BY_LOOP["once"], 2)
+    assert controller.macro_for_function(fn) is test
+    assert controller.function_label(fn) == "test"
+    assert controller.function_short_label(fn) == "test"
+    # Renaming is reflected (slot unchanged).
+    assert controller.rename_macro(test.id, "renamed")
+    assert controller.function_label(fn) == "renamed"
+    # Unknown slots fall back to the generic label; non-macros unaffected.
+    assert controller.function_label(KeyFunction(0xF3, 9)) == "Macro 9"
+    assert controller.function_short_label(KeyFunction(0xF3, 9)) == "M9"
+    assert controller.function_label(KeyFunction.standard(ord("A"))) == "A"
+    assert controller.function_label(None) == "Disabled"
+
+
 def test_macro_name_conflict_is_reported(controller):
     first = controller.create_macro("One")
     second = controller.create_macro("Two")

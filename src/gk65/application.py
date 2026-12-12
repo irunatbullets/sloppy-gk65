@@ -578,7 +578,7 @@ class AppController:
         physical = self.layout.get(matrix_index)
         function = self.keymap.binding(matrix_index, target_layer).function
         label = keycode_name(keycode) if isinstance(keycode, int) else (
-            function.label if function else "Disabled"
+            self.function_label(function)
         )
         prefix = "" if target_layer == LAYER_BASE else "Fn "
         self._last_error = None
@@ -843,6 +843,29 @@ class AppController:
             return self.macros.get(macro_id)
         except MacroError:
             return None
+
+    def macro_for_function(self, function: KeyFunction | None) -> Macro | None:
+        """Resolve a macro binding's 1-based upload slot to its macro."""
+        if function is None or not function.is_macro:
+            return None
+        macros = self.macros.macros
+        if 1 <= function.code <= len(macros):
+            return macros[function.code - 1]
+        return None
+
+    def function_label(self, function: KeyFunction | None) -> str:
+        """Display label for a function, resolving macro slot -> name."""
+        if function is None:
+            return "Disabled"
+        macro = self.macro_for_function(function)
+        return macro.name if macro is not None else function.label
+
+    def function_short_label(self, function: KeyFunction | None) -> str:
+        """Keycap-sized label: the macro's name when it resolves."""
+        if function is None:
+            return "Off"
+        macro = self.macro_for_function(function)
+        return macro.name if macro is not None else function.short_label
 
     # ------------------------------------------------------------------
     # Apply / persistence

@@ -75,6 +75,22 @@ button.send-button {
   padding: 2px 14px;
 }
 
+/* Compact action buttons (macro editor header: Record/Add Key/Add
+   Delay) — normal height, not stretched by the group header. */
+button.compact-button {
+  padding: 2px 10px;
+  font-size: 0.9em;
+}
+
+/* Macro list pane: window-coloured instead of the stock sidebar
+   grey, so it matches the rest of the app in both the focused and
+   unfocused (backdrop) states. */
+.macro-list-scroller,
+.macro-list {
+  background-color: @window_bg_color;
+  background-image: none;
+}
+
 .status-badge {
   padding: 2px 8px;
   border-radius: 999px;

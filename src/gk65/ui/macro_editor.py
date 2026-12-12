@@ -50,11 +50,15 @@ class MacroEditor(Adw.Bin):
         self._name_row.set_tooltip_text("Saved when you press Enter ✓ or click away")
         self._name_row.connect("apply", self._commit_name)
         self._name_row.connect("entry-activated", self._commit_name)
-        # Also save when the field loses focus (clicking elsewhere),
-        # not only on the apply tick / Enter.
+        # Also save when the field loses focus — including Tab onto the
+        # apply tick, which is still *inside* the row.  Attaching to
+        # the row missed that (focus only truly left on the second
+        # Tab), so attach to the entry delegate (Gtk.Text) instead:
+        # its leave fires as soon as the text field itself loses focus.
         name_focus = Gtk.EventControllerFocus()
         name_focus.connect("leave", self._on_name_focus)
-        self._name_row.add_controller(name_focus)
+        delegate = self._name_row.get_delegate()
+        (delegate or self._name_row).add_controller(name_focus)
 
         self._loop_row = Adw.ComboRow(title="Playback")
         self._loop_row.set_model(
@@ -83,11 +87,15 @@ class MacroEditor(Adw.Bin):
         )
         add_key_button = Gtk.Button(label="Add Key")
         add_key_button.add_css_class("pill")
+        add_key_button.add_css_class("compact-button")
+        add_key_button.set_valign(Gtk.Align.CENTER)
         add_key_button.set_tooltip_text("Append a key press")
         add_key_button.connect("clicked", self._on_add_key)
         self._add_key_button = add_key_button
         add_delay_button = Gtk.Button(label="Add Delay")
         add_delay_button.add_css_class("pill")
+        add_delay_button.add_css_class("compact-button")
+        add_delay_button.set_valign(Gtk.Align.CENTER)
         add_delay_button.set_tooltip_text("Append a pause")
         add_delay_button.connect("clicked", self._on_add_delay)
         self._add_delay_button = add_delay_button
@@ -95,6 +103,8 @@ class MacroEditor(Adw.Bin):
         # button carries icon + label; both swap Record <-> Stop.
         self._record_button = Gtk.Button()
         self._record_button.add_css_class("pill")
+        self._record_button.add_css_class("compact-button")
+        self._record_button.set_valign(Gtk.Align.CENTER)
         self._record_button.set_tooltip_text(
             "Record keys pressed on the GK65 keyboard as macro steps"
         )
@@ -106,6 +116,10 @@ class MacroEditor(Adw.Bin):
         record_box.append(self._record_label)
         self._record_button.set_child(record_box)
         header_buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+        # Centre in the (tall) group header instead of stretching to
+        # its full height — the fill default is what made these
+        # buttons comically large.
+        header_buttons.set_valign(Gtk.Align.CENTER)
         header_buttons.append(self._record_button)
         header_buttons.append(add_key_button)
         header_buttons.append(add_delay_button)

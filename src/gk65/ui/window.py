@@ -842,8 +842,17 @@ class MainWindow(Adw.ApplicationWindow):
                 keycap_label.set_text("Off")
                 value_label.set_text("Disabled")
             else:
-                keycap_label.set_text(_board_target_label(binding))
-                value_label.set_text(binding.label)
+                keycap_label.set_text(
+                    _board_target_label(
+                        binding,
+                        self._controller.function_short_label(binding.function)
+                        if binding.function is not None and binding.function.is_macro
+                        else None,
+                    )
+                )
+                value_label.set_text(
+                    self._controller.function_label(binding.function)
+                )
             for button in (change_btn, reset_btn, disable_btn):
                 button.set_sensitive(editable)
 
@@ -881,9 +890,14 @@ class MainWindow(Adw.ApplicationWindow):
         self._macro_list = Gtk.ListBox()
         self._macro_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
         self._macro_list.add_css_class("navigation-sidebar")
+        # Window-coloured background (see .macro-list in style.css):
+        # the stock sidebar grey clashed with the rest of the app,
+        # especially in the unfocused/backdrop state.
+        self._macro_list.add_css_class("macro-list")
         self._macro_list.connect("row-selected", self._on_macro_selected)
 
         self._macro_list_scrolled = Gtk.ScrolledWindow()
+        self._macro_list_scrolled.add_css_class("macro-list-scroller")
         self._macro_list_scrolled.set_policy(
             Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC
         )
@@ -1235,7 +1249,7 @@ class MainWindow(Adw.ApplicationWindow):
                 keymap.layer_overrides(layer).items()
             ):
                 physical = self._controller.layout.get(matrix_index)
-                target = "Disabled" if function is None else function.label
+                target = self._controller.function_label(function)
                 row = Adw.ActionRow(
                     title=f"{physical.label}  →  {target}",
                     subtitle=LAYER_LABELS[layer],

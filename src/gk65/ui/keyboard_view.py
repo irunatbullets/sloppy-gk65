@@ -95,13 +95,19 @@ def _draw_centered_text(
     cr.restore()
 
 
-def _board_target_label(binding) -> str:
-    """Short label for a key's assignment, sized for a keycap."""
+def _board_target_label(binding, macro_label: str | None = None) -> str:
+    """Short label for a key's assignment, sized for a keycap.
+
+    ``macro_label`` (the macro's real name, resolved by the caller via
+    the controller) replaces the generic ``M1``/``Macro 1`` slot label.
+    """
     function = binding.function
     if function is None:
         return "Off"
     if function.is_hardware:
         return _HARDWARE_SHORT.get(function.code, f"HW {function.code:X}")
+    if function.is_macro and macro_label:
+        return macro_label
     return function.short_label
 
 
@@ -392,7 +398,11 @@ class KeyboardBoard(Gtk.DrawingArea):
                 primary = key.short_label
                 secondary = "Off" if wide else None
             elif modified:
-                primary = _board_target_label(binding)
+                primary = _board_target_label(
+                    binding, self._controller.function_short_label(binding.function)
+                    if binding.function is not None and binding.function.is_macro
+                    else None,
+                )
                 secondary = None
             else:
                 primary = key.short_label
@@ -411,7 +421,9 @@ class KeyboardBoard(Gtk.DrawingArea):
                 if other_binding.disabled:
                     secondary = f"{prefix}: Off"
                 elif other_binding.function is not None:
-                    secondary = f"{prefix}: {_board_target_label(other_binding)}"
+                    secondary = (
+                        f"{prefix}: {_board_target_label(other_binding, self._controller.function_short_label(other_binding.function) if other_binding.function.is_macro else None)}"
+                    )
 
             self._draw_key_text(
                 cr, key, primary, secondary, palette, disabled, modified,
@@ -627,7 +639,7 @@ class KeyboardBoard(Gtk.DrawingArea):
         if binding.disabled:
             state = "disabled"
         elif modified:
-            state = f"set to {binding.label}"
+            state = f"set to {self._controller.function_label(binding.function)}"
         else:
             state = "factory Fn function" if layer == LAYER_FN else "factory assignment"
         layer_label = LAYER_LABELS.get(layer, layer)
