@@ -84,8 +84,14 @@ button.compact-button {
 
 /* Macro list pane: window-coloured instead of the stock sidebar
    grey, so it matches the rest of the app in both the focused and
-   unfocused (backdrop) states. */
+   unfocused (backdrop) states.  Paint every layer of the nested
+   split-view sidebar (its internal bin, the toolbar view, the
+   scroller's viewport and the list itself) — the grey can come
+   through whichever layer is transparent. */
+.macro-split > sidebar,
+.macro-sidebar,
 .macro-list-scroller,
+.macro-list-scroller > viewport,
 .macro-list {
   background-color: @window_bg_color;
   background-image: none;
@@ -96,12 +102,6 @@ button.compact-button {
   border-radius: 999px;
   background-color: alpha(currentColor, 0.08);
   font-size: 0.85em;
-}
-
-.soon-badge {
-  background-color: @accent_bg_color;
-  color: @accent_fg_color;
-  font-weight: 700;
 }
 
 .remapped-badge {

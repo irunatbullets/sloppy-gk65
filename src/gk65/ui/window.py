@@ -432,19 +432,6 @@ class MainWindow(Adw.ApplicationWindow):
             content.set_margin_end(12)
             content.append(icon_image(icon))
             content.append(Gtk.Label(label=label, xalign=0))
-            if name == "macros":
-                # Playback is implemented but not yet verified on
-                # hardware; the badge says so at a glance while still
-                # letting people try it and report back.
-                badge = Gtk.Label(label="Soon")
-                badge.add_css_class("status-badge")
-                badge.add_css_class("soon-badge")
-                badge.set_valign(Gtk.Align.CENTER)
-                badge.set_tooltip_text(
-                    "Macros can be created and uploaded, but playback on "
-                    "the keyboard is not yet verified"
-                )
-                content.append(badge)
             row.set_child(content)
             self._nav_list.append(row)
         sidebar_content.append(self._nav_list)
@@ -871,11 +858,13 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _build_macros_page(self) -> None:
         split = Adw.NavigationSplitView()
+        split.add_css_class("macro-split")
         split.set_min_sidebar_width(260)
         split.set_max_sidebar_width(340)
 
         # Sidebar --------------------------------------------------------
         sidebar_toolbar = Adw.ToolbarView()
+        sidebar_toolbar.add_css_class("macro-sidebar")
         sidebar_header = Adw.HeaderBar()
         sidebar_header.set_title_widget(Adw.WindowTitle(title="Macros"))
         # Nested header (not the window titlebar): no minimize/maximize/close.
@@ -919,15 +908,6 @@ class MainWindow(Adw.ApplicationWindow):
         content_header.set_show_start_title_buttons(False)
         content_header.set_show_end_title_buttons(False)
         content_toolbar.add_top_bar(content_header)
-        macro_notice = Adw.Banner(
-            title=(
-                "Beta: macro playback verified for all modes "
-                "(Play once fixed 2026-12-12 from OEM capture, "
-                "user-confirmed on hardware)."
-            )
-        )
-        macro_notice.set_revealed(True)
-        content_toolbar.add_top_bar(macro_notice)
 
         self._macro_stack = Gtk.Stack()
         self._macro_stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
