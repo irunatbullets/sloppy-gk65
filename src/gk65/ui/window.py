@@ -110,8 +110,11 @@ class MainWindow(Adw.ApplicationWindow):
     # Construction
     # ------------------------------------------------------------------
     def _build_header(self) -> None:
+        # Main-pane header (installed into the split view's content pane
+        # in _build_shell, aligned with the sidebar's own header cell).
         header = Adw.HeaderBar()
-        self._header_title = Adw.WindowTitle(title="GK65", subtitle="")
+        self._main_header = header
+        self._header_title = Adw.WindowTitle(title="Keyboard", subtitle="")
         header.set_title_widget(self._header_title)
 
         self._undo_button = Gtk.Button.new_from_icon_name("edit-undo-symbolic")
@@ -148,12 +151,11 @@ class MainWindow(Adw.ApplicationWindow):
         menu_button.set_menu_model(menu)
         header.pack_end(menu_button)
 
-        self._toolbar.add_top_bar(header)
-
     def _build_banner(self) -> None:
+        # Created here, installed into the content pane's toolbar in
+        # _build_shell so it only spans the main pane, not the sidebar.
         self._banner = Adw.Banner(title="Please plug in your keyboard")
         self._banner.connect("button-clicked", self._on_banner_button)
-        self._toolbar.add_top_bar(self._banner)
 
     def _on_banner_button(self, *_args) -> None:
         if not self._keyboard_ready():
@@ -259,26 +261,8 @@ class MainWindow(Adw.ApplicationWindow):
         except Exception:
             pass
 
-    def _build_profile_controls(self) -> Gtk.Widget:
-        """Vertical profile picker for the top of the sidebar.
-
-        Keeping profiles out of the header bar leaves the title clean and
-        puts the always-visible context (which profile am I editing?)
-        where users look for navigation-level controls.
-        """
-        bar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        bar.add_css_class("profile-bar")
-        bar.set_margin_top(12)
-        bar.set_margin_bottom(6)
-        bar.set_margin_start(12)
-        bar.set_margin_end(12)
-        self._profile_controls = bar
-
-        label = Gtk.Label(label="Profile")
-        label.set_xalign(0)
-        label.add_css_class("heading")
-        bar.append(label)
-
+    def _build_profile_dropdown(self) -> Gtk.Widget:
+        """Profile dropdown for the sidebar header cell (split view)."""
         self._layout_model = Gtk.StringList()
         self._layout_dropdown = Gtk.DropDown(model=self._layout_model)
         self._layout_dropdown.set_hexpand(True)
@@ -286,7 +270,17 @@ class MainWindow(Adw.ApplicationWindow):
             "The local profile being edited; every change is saved to it"
         )
         self._layout_dropdown.connect("notify::selected", self._on_layout_selected)
-        bar.append(self._layout_dropdown)
+        return self._layout_dropdown
+
+    def _build_profile_actions(self) -> Gtk.Widget:
+        """Profile action buttons + summary badge under the dropdown."""
+        bar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        bar.add_css_class("profile-bar")
+        bar.set_margin_top(8)
+        bar.set_margin_bottom(2)
+        bar.set_margin_start(12)
+        bar.set_margin_end(12)
+        self._profile_actions_box = bar
 
         buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
         add_btn = Gtk.Button.new_from_icon_name("list-add-symbolic")
@@ -337,11 +331,27 @@ class MainWindow(Adw.ApplicationWindow):
         return bar
 
     def _build_shell(self) -> None:
-        shell = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        # GNOME split view: sidebar pane (profile dropdown in its own
+        # header cell, actions + navigation below) beside the main pane
+        # (page-title header, banner, view stack).  The two header cells
+        # align on one row, so the column division reads deliberately
+        # instead of slicing through a single header bar.
+        sidebar_toolbar = Adw.ToolbarView()
+        sidebar_header = Adw.HeaderBar()
+        sidebar_header.set_show_start_title_buttons(False)
+        sidebar_header.set_show_end_title_buttons(False)
+        sidebar_header.set_title_widget(self._build_profile_dropdown())
+        sidebar_toolbar.add_top_bar(sidebar_header)
 
-        sidebar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        sidebar.add_css_class("app-sidebar")
-        sidebar.set_size_request(190, -1)
+        sidebar_content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        sidebar_content.add_css_class("app-sidebar")
+        sidebar_content.append(self._build_profile_actions())
+        profile_sep = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
+        profile_sep.set_margin_start(12)
+        profile_sep.set_margin_end(12)
+        profile_sep.set_margin_top(4)
+        profile_sep.set_margin_bottom(4)
+        sidebar_content.append(profile_sep)
 
         self._nav_list = Gtk.ListBox()
         self._nav_list.set_vexpand(True)
@@ -365,24 +375,28 @@ class MainWindow(Adw.ApplicationWindow):
             content.append(Gtk.Label(label=label, xalign=0))
             row.set_child(content)
             self._nav_list.append(row)
-        sidebar.append(self._build_profile_controls())
-        profile_sep = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
-        profile_sep.set_margin_start(12)
-        profile_sep.set_margin_end(12)
-        profile_sep.set_margin_top(6)
-        profile_sep.set_margin_bottom(6)
-        sidebar.append(profile_sep)
-        sidebar.append(self._nav_list)
+        sidebar_content.append(self._nav_list)
 
         version = Gtk.Label(label=f"GK65 {__version__}")
         version.add_css_class("dim-label")
         version.set_margin_bottom(12)
-        sidebar.append(version)
+        version.set_margin_start(12)
+        sidebar_content.append(version)
+        sidebar_toolbar.set_content(sidebar_content)
+        sidebar_page = Adw.NavigationPage(title="Navigation", child=sidebar_toolbar)
 
-        shell.append(sidebar)
-        shell.append(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
-        shell.append(self._view_stack)
-        self._toolbar.set_content(shell)
+        content_toolbar = Adw.ToolbarView()
+        content_toolbar.add_top_bar(self._main_header)
+        content_toolbar.add_top_bar(self._banner)
+        content_toolbar.set_content(self._view_stack)
+        content_page = Adw.NavigationPage(title="GK65", child=content_toolbar)
+
+        split = Adw.NavigationSplitView()
+        split.set_min_sidebar_width(240)
+        split.set_max_sidebar_width(300)
+        split.set_sidebar(sidebar_page)
+        split.set_content(content_page)
+        self._toolbar.set_content(split)
         self._nav_list.select_row(self._nav_list.get_row_at_index(0))
 
     def _on_nav_selected(
@@ -391,6 +405,13 @@ class MainWindow(Adw.ApplicationWindow):
         if row is None:
             return
         self._view_stack.set_visible_child_name(row.get_name())
+        titles = {
+            "keys": "Keyboard",
+            "macros": "Macros",
+            "lighting": "Lighting",
+            "settings": "Settings",
+        }
+        self._header_title.set_title(titles.get(row.get_name(), "GK65"))
 
     def _build_status_bar(self) -> None:
         bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
@@ -1020,7 +1041,12 @@ class MainWindow(Adw.ApplicationWindow):
         if getattr(self, "_factory_restore_button", None) is not None:
             self._factory_restore_button.set_sensitive(keyboard_ready)
         # With no keyboard attached the profile controls are disabled too.
-        self._profile_controls.set_sensitive(keyboard_ready)
+        for widget in (
+            getattr(self, "_layout_dropdown", None),
+            getattr(self, "_profile_actions_box", None),
+        ):
+            if widget is not None:
+                widget.set_sensitive(keyboard_ready)
         # The read-only Default profile can still be (re)applied to the keyboard.
         self._apply_button.set_sensitive(keyboard_ready)
         if not keyboard_ready:
