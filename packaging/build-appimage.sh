@@ -102,6 +102,13 @@ rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/bin"
 cp -a "$DIST/GK65/." "$APPDIR/usr/bin/"
 cp "$ROOT/packaging/gk65.png" "$APPDIR/gk65.png"
+# GNOME matches running apps to desktop files/icons by application ID
+# (io.github.gk65.GK65), so name the desktop file and icon after it —
+# otherwise the dock/taskbar shows a generic icon for the AppImage.
+cp "$ROOT/packaging/gk65.png" "$APPDIR/io.github.gk65.GK65.png"
+mkdir -p "$APPDIR/usr/share/icons/hicolor/256x256/apps"
+cp "$ROOT/packaging/gk65.png" \
+    "$APPDIR/usr/share/icons/hicolor/256x256/apps/io.github.gk65.GK65.png"
 # Bundle the Adwaita symbolic icon theme: without it, symbolic icons
 # render as missing-image glyphs inside the AppImage on hosts whose
 # icon search path is not consulted the same way.
@@ -145,12 +152,12 @@ for _lib in /usr/lib64/librsvg-2.so.2* /usr/lib/x86_64-linux-gnu/librsvg-2.so.2*
     fi
 done
 
-cat > "$APPDIR/gk65.desktop" <<'DESKTOP'
+cat > "$APPDIR/io.github.gk65.GK65.desktop" <<'DESKTOP'
 [Desktop Entry]
 Name=GK65 Keyboard
 Comment=Key remapping and macro editor for the GK65 keyboard
 Exec=GK65
-Icon=gk65
+Icon=io.github.gk65.GK65
 Terminal=false
 Type=Application
 Categories=Utility;Settings;
