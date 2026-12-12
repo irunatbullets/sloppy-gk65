@@ -17,10 +17,17 @@ MAX_DELAY_MS = 60_000
 MAX_STEPS = 500
 MAX_LOOP_COUNT = 9_999
 MAX_MACROS = 50
+# Loop modes aligned with the OEM utility's three trigger modes
+# (captured 2026-12-12): "once" = specific cycle times (the count in
+# loop_count is the firmware cycle-count byte; 1 = play once),
+# "repeat" = cycle until the key is pressed again (toggle; the count
+# is not encoded), "hold" = cycle until the key is released.  The
+# internal keys stay once/repeat/hold so existing profiles load
+# unchanged.
 LOOP_MODES: tuple[str, ...] = ("once", "repeat", "hold")
 LOOP_MODE_LABELS: dict[str, str] = {
     "once": "Play once",
-    "repeat": "Repeat",
+    "repeat": "Repeat until pressed again",
     "hold": "While held",
 }
 
@@ -188,8 +195,8 @@ class Macro:
 
     @property
     def loop_label(self) -> str:
-        if self.loop_mode == "repeat":
-            return f"Repeat {self.loop_count}×"
+        if self.loop_mode == "once" and self.loop_count != 1:
+            return f"Play {self.loop_count}×"
         return LOOP_MODE_LABELS[self.loop_mode]
 
     @property

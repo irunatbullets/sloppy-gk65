@@ -138,7 +138,10 @@ steps, and hold times are kept. The capture is raw, so delete or reorder
 redundant steps afterwards, then bind and send as usual.
 Playback is **verified working** for all modes (2026-12-12; Play once
 needed its cycle-count byte fixed from an OEM USB capture — we had
-been sending 0, i.e. "cycle zero times").
+been sending 0, i.e. "cycle zero times"). The three playback modes
+mirror the OEM utility's: **play a specific number of times** (count
+1 = play once), **repeat until the key is pressed again**, and
+**while held**.
 
 ### Settings page
 

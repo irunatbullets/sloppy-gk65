@@ -159,6 +159,32 @@ def test_key_chooser_modifier_chips_report_with_key():
     assert received == [("key", (0x43, (0x11, 0x10)))]
 
 
+def test_key_chooser_macro_variants_carry_cycle_count():
+    """OEM alignment: specific-times macros carry their count in the
+    binding flags (firmware top byte); toggle/hold macros carry 0;
+    the subtitle shows the real loop label."""
+    from gk65.model.macro import Macro
+    from gk65.ui.key_chooser import KeyChooserDialog
+
+    timed = Macro.create("Timed")
+    timed.set_loop("once", 3)
+    toggle = Macro.create("Toggle")
+    toggle.set_loop("repeat")
+    held = Macro.create("Held")
+    held.set_loop("hold")
+    dialog = KeyChooserDialog(
+        "P", None, lambda kind, value: None, macros=[timed, toggle, held]
+    )
+    fns = dialog._grouped["Macros"]
+    assert [(f.type, f.code, f.flags) for f in fns] == [
+        (0xF3, 1, 3),
+        (0xF1, 2, 0),
+        (0xF0, 3, 0),
+    ]
+    assert dialog._macro_meta[(0xF3, 1)] == "Play 3×"
+    assert dialog._macro_meta[(0xF1, 2)] == "Repeat until pressed again"
+
+
 def test_key_chooser_rows_are_activatable_for_click_selection():
     """Adw.ActionRow defaults to non-activatable; a click must still choose."""
     from gk65.ui.key_chooser import KeyChooserDialog

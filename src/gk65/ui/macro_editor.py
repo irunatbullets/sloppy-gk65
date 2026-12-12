@@ -61,15 +61,24 @@ class MacroEditor(Adw.Bin):
         (delegate or self._name_row).add_controller(name_focus)
 
         self._loop_row = Adw.ComboRow(title="Playback")
+        # Labels mirror the OEM utility's trigger modes.  "once" is
+        # its specific-cycle-times mode (count row below; 1 = play
+        # once), "repeat" cycles until the key is pressed again.
         self._loop_row.set_model(
-            Gtk.StringList.new(["Play once", "Repeat", "While held"])
+            Gtk.StringList.new(
+                [
+                    "Play specific number of times",
+                    "Repeat until key is pressed again",
+                    "While held",
+                ]
+            )
         )
         self._loop_row.connect("notify::selected", self._on_loop_changed)
 
         self._count_row = Adw.SpinRow(
-            title="Repeat count",
+            title="Times to play",
             adjustment=Gtk.Adjustment(
-                lower=1, upper=9_999, step_increment=1, page_increment=10
+                lower=1, upper=255, step_increment=1, page_increment=10
             ),
             digits=0,
         )
@@ -250,7 +259,7 @@ class MacroEditor(Adw.Bin):
                 self._name_row.set_text(macro.name)
             self._loop_row.set_selected(LOOP_MODES.index(macro.loop_mode))
             self._loop_row.set_subtitle("")
-            self._count_row.set_visible(macro.loop_mode == "repeat")
+            self._count_row.set_visible(macro.loop_mode == "once")
             self._count_row.set_value(macro.loop_count)
         finally:
             self._refreshing = False
@@ -365,16 +374,16 @@ class MacroEditor(Adw.Bin):
         self._controller.set_macro_loop(
             self._macro_id,
             mode,
-            int(self._count_row.get_value()) if mode == "repeat" else None,
+            int(self._count_row.get_value()) if mode == "once" else None,
         )
 
     def _on_count_changed(self, row: Adw.SpinRow, _pspec: object) -> None:
         if self._refreshing or self._macro_id is None:
             return
         mode = LOOP_MODES[self._loop_row.get_selected()]
-        if mode != "repeat":
+        if mode != "once":
             return
-        self._controller.set_macro_loop(self._macro_id, "repeat", int(row.get_value()))
+        self._controller.set_macro_loop(self._macro_id, "once", int(row.get_value()))
 
     # ------------------------------------------------------------------
     # Add steps

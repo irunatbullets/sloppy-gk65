@@ -20,7 +20,7 @@ from ..model.keymap import (  # noqa: E402
     MACRO_TYPE_BY_LOOP,
     KeyFunction,
 )
-from ..model.macro import LOOP_MODE_LABELS, Macro  # noqa: E402
+from ..model.macro import Macro  # noqa: E402
 
 ChoiceCallback = Callable[[str, object | None], None]
 
@@ -225,11 +225,15 @@ class KeyChooserDialog(Adw.Dialog):
         functions: list[KeyFunction] = []
         for slot, macro in enumerate(macros, start=1):
             variant = MACRO_TYPE_BY_LOOP.get(macro.loop_mode, 0xF0)
-            function = KeyFunction(variant, slot)
-            self._macro_names[(function.type, function.code)] = macro.name
-            self._macro_meta[(function.type, function.code)] = (
-                LOOP_MODE_LABELS.get(macro.loop_mode, macro.loop_mode)
+            # Variant 0xF3 (specific cycle times) carries the cycle
+            # count in the function's flags/top byte; clamp to the
+            # single byte the firmware record holds.
+            flags = (
+                min(max(macro.loop_count, 1), 255) if variant == 0xF3 else 0
             )
+            function = KeyFunction(variant, slot, flags)
+            self._macro_names[(function.type, function.code)] = macro.name
+            self._macro_meta[(function.type, function.code)] = macro.loop_label
             functions.append(function)
         if functions:
             self._grouped["Macros"] = tuple(functions)

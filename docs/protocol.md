@@ -417,7 +417,11 @@ the recorded Play once macro bound to `P` plays exactly once. (The OEM's
 own mode names are "cycle until the key is released", "cycle until the
 key is pressed again" and "specific cycle times" with a count field —
 our Repeat/`0xF1` behaves as the toggle-until-pressed-again mode and
-its count spinner is not currently encoded.)
+its count spinner was not encoded.) The app's modes were aligned to
+the OEM taxonomy the same evening: "once" is specific cycle times with
+`loop_count` encoded as the binding's flags (clamped to one byte),
+"repeat" is renamed to match its toggle behaviour and no longer
+pretends to a count.
 
 **Confirmed 2026-12-12 (second capture, same evening):**
 `captures/2026-12-12-oem-macro-modes-and-restore.pcap` contains two OEM

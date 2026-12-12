@@ -104,18 +104,26 @@ def test_step_index_validation():
 
 def test_loop_modes():
     macro = Macro.create("Loop")
-    macro.set_loop("repeat", 5)
-    assert macro.loop_mode == "repeat"
+    # "once" is the OEM specific-cycle-times mode: the count is real.
+    macro.set_loop("once", 5)
+    assert macro.loop_mode == "once"
     assert macro.loop_count == 5
-    assert macro.loop_label == "Repeat 5×"
+    assert macro.loop_label == "Play 5×"
+    macro.set_loop("once", 1)
+    assert macro.loop_label == "Play once"
+    # "repeat" cycles until pressed again; no count is encoded.
+    macro.set_loop("repeat")
+    assert macro.loop_mode == "repeat"
+    assert macro.loop_label == "Repeat until pressed again"
     macro.set_loop("hold")
     assert macro.loop_mode == "hold"
+    assert macro.loop_label == "While held"
     with pytest.raises(MacroError):
         macro.set_loop("sometimes")
     with pytest.raises(MacroError):
-        macro.set_loop("repeat", 0)
+        macro.set_loop("once", 0)
     with pytest.raises(MacroError):
-        macro.set_loop("repeat", 10_000)
+        macro.set_loop("once", 10_000)
 
 
 def test_serialisation_round_trip():
