@@ -114,6 +114,37 @@ for _theme in /usr/share/icons/Adwaita; do
         break
     fi
 done
+# Bundle the gdk-pixbuf loaders (SVG/PNG/JPEG/...). PyInstaller's gi
+# hook collected only the XPM loader on some hosts, and the loader
+# path baked into the bundled GdkPixbuf points at the *build host's*
+# loader directory — which does not exist, or has no SVG loader, on
+# the target machine. Every SVG icon then renders as missing-image
+# (user-reported on the CI-built AppImage, 2026-12-13). Copy the
+# build host's loaders, drop any loaders.cache (its absolute
+# build-host paths won't resolve inside the AppImage mount; without
+# a cache gdk-pixbuf scans the module dir), and point
+# GDK_PIXBUF_MODULEDIR at the bundled loaders from AppRun below.
+PIXBUF_LOADER_DEST="$APPDIR/usr/bin/_internal/lib/gdk-pixbuf/loaders"
+for _ldir in /usr/lib64/gdk-pixbuf-2.0/*/loaders \
+             /usr/lib/x86_64-linux-gnu/gdk-pixbuf-2.0/*/loaders \
+             /usr/lib/gdk-pixbuf-2.0/*/loaders; do
+    if [[ -d "$_ldir" ]]; then
+        mkdir -p "$PIXBUF_LOADER_DEST"
+        cp -a "$_ldir"/. "$PIXBUF_LOADER_DEST"/
+        rm -f "$PIXBUF_LOADER_DEST"/loaders.cache \
+              "$APPDIR/usr/bin/_internal/lib/gdk-pixbuf/loaders.cache"
+        echo "Bundled gdk-pixbuf loaders from $_ldir"
+        break
+    fi
+done
+# The SVG loader needs librsvg at runtime; make sure it is in the bundle.
+for _lib in /usr/lib64/librsvg-2.so.2* /usr/lib/x86_64-linux-gnu/librsvg-2.so.2*; do
+    if [[ -e "$_lib" && ! -e "$APPDIR/usr/bin/_internal/$(basename "$_lib")" ]]; then
+        cp -a "$_lib" "$APPDIR/usr/bin/_internal/"
+        echo "Bundled $(basename "$_lib") for the SVG pixbuf loader"
+    fi
+done
+
 cat > "$APPDIR/gk65.desktop" <<'DESKTOP'
 [Desktop Entry]
 Name=GK65 Keyboard
@@ -129,6 +160,7 @@ cat > "$APPDIR/AppRun" <<'APPRUN'
 HERE="$(dirname "$(readlink -f "$0")")"
 export GI_TYPELIB_PATH="$HERE/usr/bin/_internal/gi_typelibs:$HERE/usr/bin/_internal/girepository-1.0${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
 export XDG_DATA_DIRS="$HERE/usr/share${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"
+export GDK_PIXBUF_MODULEDIR="$HERE/usr/bin/_internal/lib/gdk-pixbuf/loaders"
 exec "$HERE/usr/bin/GK65" "$@"
 APPRUN
 chmod +x "$APPDIR/AppRun"
