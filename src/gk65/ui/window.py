@@ -884,6 +884,11 @@ class MainWindow(Adw.ApplicationWindow):
         # especially in the unfocused/backdrop state.
         self._macro_list.add_css_class("macro-list")
         self._macro_list.connect("row-selected", self._on_macro_selected)
+        # Right-click a macro for a context menu (Delete for now).
+        right_click = Gtk.GestureClick.new()
+        right_click.set_button(3)
+        right_click.connect("pressed", self._on_macro_list_right_click)
+        self._macro_list.add_controller(right_click)
 
         self._macro_list_scrolled = Gtk.ScrolledWindow()
         self._macro_list_scrolled.add_css_class("macro-list-scroller")
@@ -1058,6 +1063,15 @@ class MainWindow(Adw.ApplicationWindow):
         redo_action = Gio.SimpleAction.new("redo", None)
         redo_action.connect("activate", lambda *_args: self._on_redo(None))
         self.add_action(redo_action)
+
+        delete_macro_action = Gio.SimpleAction.new(
+            "macro-delete", GLib.VariantType.new("s")
+        )
+        delete_macro_action.connect(
+            "activate",
+            lambda _action, param: self._confirm_delete_macro(param.get_string()),
+        )
+        self.add_action(delete_macro_action)
 
         application = self.get_application()
         if application is not None:
@@ -1631,6 +1645,29 @@ class MainWindow(Adw.ApplicationWindow):
             return
         self._selected_macro_id = row.get_name() if row is not None else None
         self._sync_macro_content()
+
+    def _on_macro_list_right_click(
+        self, _gesture: Gtk.GestureClick, _n_press: int, x: float, y: float
+    ) -> None:
+        """Right-click a macro row: select it and pop up its context menu."""
+        row = self._macro_list.get_row_at_y(int(y))
+        macro_id = row.get_name() if row is not None else None
+        if macro_id is None:
+            return
+        self._macro_list.select_row(row)
+        menu = Gio.Menu()
+        item = Gio.MenuItem.new("Delete Macro", None)
+        item.set_action_and_target_value(
+            "win.macro-delete", GLib.Variant.new_string(macro_id)
+        )
+        menu.append_item(item)
+        popover = Gtk.PopoverMenu.new_from_model(menu)
+        popover.set_parent(self._macro_list)
+        rect = Gdk.Rectangle()
+        rect.x, rect.y, rect.width, rect.height = int(x), int(y), 1, 1
+        popover.set_pointing_to(rect)
+        self._macro_popover = popover  # keep alive while visible
+        popover.popup()
 
     def _confirm_delete_macro(self, macro_id: str) -> None:
         macro = self._controller.get_macro(macro_id)
