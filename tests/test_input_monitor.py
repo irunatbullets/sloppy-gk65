@@ -40,6 +40,24 @@ def test_key_names_for_fn_outputs():
     assert key_name(9999) == "Key 9999"
 
 
+def test_pick_devices_prefers_input_remapper_mirror():
+    from gk65.input_monitor import _pick_event_devices
+
+    entries = [
+        ("/dev/input/event20", "usb-0000:66:00.3-2/input0", "RY Micro Geeky GK65"),
+        ("/dev/input/event21", "usb-0000:66:00.3-2/input1", "RY Micro Geeky GK65"),
+        ("/dev/input/event22", "usb-0000:66:00.3-2/input1", "RY Micro Geeky GK65 Mouse"),
+        ("/dev/input/event24", "input-remapper/usb-0000:66:00.3-2/input0", "RY Micro Geeky GK65"),
+    ]
+    # input0 grabbed by input-remapper -> mirror wins; input1 keyboard and
+    # mouse collections are picked independently from the real devices.
+    assert _pick_event_devices(entries) == [
+        "/dev/input/event24",
+        "/dev/input/event21",
+        "/dev/input/event22",
+    ]
+
+
 def test_monitor_with_no_devices_opens_nothing():
     monitor = InputMonitor(lambda name, value: None, device_paths=[])
     assert monitor.start() == 0

@@ -82,14 +82,37 @@ def parse_input_events(data: bytes) -> list[tuple[int, int, int]]:
     return events
 
 
-def find_gk65_event_devices() -> list[str]:
-    """Return evdev nodes belonging to the physical GK65 keyboard.
+def _pick_event_devices(
+    entries: list[tuple[str, str, str]],
+) -> list[str]:
+    """Pick one evdev node per physical interface from ``(path, phys, name)``.
 
-    Matches sysfs input devices whose name mentions the GK65 and whose
-    physical path is a real USB device (skipping input-remapper mirrors,
-    which would otherwise double-report every press).
+    input-remapper may grab the real keyboard (EVIOCGrab): while grabbed,
+    only the grabber receives events and other readers of the real nodes
+    starve — the events reappear on input-remapper's virtual mirror
+    device.  Prefer the mirror when one exists for an interface, else
+    the real USB device.  Mouse and keyboard collections on the same
+    interface are picked independently.
     """
-    devices: list[str] = []
+    best: dict[tuple[str, bool], tuple[int, str]] = {}
+    for path, phys, name in entries:
+        suffix = phys.rsplit("/", 1)[-1] if phys else path
+        is_mouse = "mouse" in name.lower()
+        is_mirror = phys.startswith("input-remapper/")
+        rank = 0 if is_mirror else 1
+        key = (suffix, is_mouse)
+        if key not in best or rank < best[key][0]:
+            best[key] = (rank, path)
+    return [best[key][1] for key in sorted(best)]
+
+
+def find_gk65_event_devices() -> list[str]:
+    """Return evdev nodes to listen to for the GK65 keyboard.
+
+    Matches sysfs input devices whose name mentions the GK65, preferring
+    input-remapper mirrors over the real nodes (see ``_pick_event_devices``).
+    """
+    entries: list[tuple[str, str, str]] = []
     for device_dir in sorted(glob.glob("/sys/class/input/event*/device")):
         try:
             name = Path(device_dir, "name").read_text(errors="ignore").strip()
@@ -98,12 +121,13 @@ def find_gk65_event_devices() -> list[str]:
             continue
         if "Geeky" not in name and "GK65" not in name:
             continue
-        if not phys.startswith("usb-"):
+        if not (phys.startswith("usb-") or phys.startswith("input-remapper/")):
             continue
         event_name = Path(device_dir).parent.name
         path = f"/dev/input/{event_name}"
-        if os.path.exists(path) and path not in devices:
-            devices.append(path)
+        if os.path.exists(path):
+            entries.append((path, phys, name))
+    devices = _pick_event_devices(entries)
     # Fall back to the standard hidraw-adjacent by-id keyboard nodes.
     if not devices:
         for path in sorted(glob.glob("/dev/input/by-id/*-event-kbd")):
@@ -123,6 +147,12 @@ class InputMonitor:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._fds: list[int] = []
+        self._opened_paths: list[str] = []
+
+    @property
+    def opened_paths(self) -> list[str]:
+        """Device paths successfully opened by the last ``start()``."""
+        return list(self._opened_paths)
 
     @property
     def is_running(self) -> bool:
@@ -141,9 +171,11 @@ class InputMonitor:
             else find_gk65_event_devices()
         )
         self._fds = []
+        self._opened_paths = []
         for path in paths:
             try:
                 self._fds.append(os.open(path, os.O_RDONLY | os.O_NONBLOCK))
+                self._opened_paths.append(path)
             except OSError:
                 continue
         if not self._fds:
@@ -171,6 +203,7 @@ class InputMonitor:
         fds = list(self._fds)
         if not fds:
             return
+        buffers: dict[int, bytes] = {}
         while not self._stop.is_set():
             try:
                 readable, _, _ = select.select(fds, [], [], 0.2)
@@ -181,6 +214,10 @@ class InputMonitor:
                     data = os.read(fd, 4096)
                 except OSError:
                     continue
-                for ev_type, code, value in parse_input_events(data):
+                # Keep any partial trailing record for the next read.
+                buf = buffers.get(fd, b"") + data
+                usable = len(buf) - (len(buf) % _INPUT_EVENT.size)
+                buffers[fd] = buf[usable:]
+                for ev_type, code, value in parse_input_events(buf[:usable]):
                     if ev_type == EVENT_KEY:
                         self._on_key(key_name(code), value)

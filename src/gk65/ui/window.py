@@ -25,6 +25,8 @@ from ..model.keymap import (  # noqa: E402
     MEDIA_FUNCTIONS,
     KeyFunction,
 )
+from pathlib import Path  # noqa: E402
+
 from ..input_monitor import InputMonitor  # noqa: E402
 from ..storage import default_layouts_path, default_log_path  # noqa: E402
 from .keyboard_view import KeyboardBoard  # noqa: E402
@@ -87,13 +89,20 @@ class MainWindow(Adw.ApplicationWindow):
         self._key_history: list[str] = []
         self._input_monitor = InputMonitor(self._on_physical_key)
         opened = self._input_monitor.start()
+        self._key_event_count = 0
         if hasattr(self, "_readout_hint"):
-            self._readout_hint.set_text(
-                "Listening to your keyboard — press a key (try Fn+1) and see "
-                "what it sends. Fn is resolved by the keyboard itself."
-                if opened
-                else "Live readout unavailable: no GK65 input device found."
-            )
+            if opened:
+                names = ", ".join(
+                    Path(p).name for p in self._input_monitor.opened_paths
+                )
+                self._readout_hint.set_text(
+                    f"Listening on {names} — press a key (try Fn+1) and see "
+                    "what it sends. Fn is resolved by the keyboard itself."
+                )
+            else:
+                self._readout_hint.set_text(
+                    "Live readout unavailable: no GK65 input device found."
+                )
         self._setup_hotplug_monitor()
         self.connect("destroy", self._on_window_destroy)
 
@@ -224,7 +233,13 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _show_physical_key(self, name: str, value: int) -> bool:
         if value == 1:  # press (ignore here; repeats/releases not shown)
+            self._key_event_count = getattr(self, "_key_event_count", 0) + 1
             self._last_key_label.set_text(name)
+            if hasattr(self, "_readout_hint"):
+                self._readout_hint.set_text(
+                    f"{self._key_event_count} press(es) received · "
+                    "Fn is resolved by the keyboard itself (Fn+1 arrives as F1)."
+                )
             if not self._key_history or self._key_history[0] != name:
                 self._key_history.insert(0, name)
                 del self._key_history[6:]
