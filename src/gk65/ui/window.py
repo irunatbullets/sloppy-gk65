@@ -423,6 +423,19 @@ class MainWindow(Adw.ApplicationWindow):
             content.set_margin_end(12)
             content.append(Gtk.Image.new_from_icon_name(icon))
             content.append(Gtk.Label(label=label, xalign=0))
+            if name == "macros":
+                # Playback is implemented but not yet verified on
+                # hardware; the badge says so at a glance while still
+                # letting people try it and report back.
+                badge = Gtk.Label(label="Soon")
+                badge.add_css_class("status-badge")
+                badge.add_css_class("soon-badge")
+                badge.set_valign(Gtk.Align.CENTER)
+                badge.set_tooltip_text(
+                    "Macros can be created and uploaded, but playback on "
+                    "the keyboard is not yet verified"
+                )
+                content.append(badge)
             row.set_child(content)
             self._nav_list.append(row)
         sidebar_content.append(self._nav_list)
@@ -885,8 +898,9 @@ class MainWindow(Adw.ApplicationWindow):
         content_toolbar.add_top_bar(content_header)
         macro_notice = Adw.Banner(
             title=(
-                "Macros are uploaded when a key is bound to one. Playback on "
-                "the keyboard is implemented but not yet verified on hardware."
+                "Beta: macros are uploaded when a key is bound to one, but "
+                "playback on the keyboard is not yet verified. Please report "
+                "whether yours plays back."
             )
         )
         macro_notice.set_revealed(True)

@@ -82,6 +82,12 @@ button.send-button {
   font-size: 0.85em;
 }
 
+.soon-badge {
+  background-color: @accent_bg_color;
+  color: @accent_fg_color;
+  font-weight: 700;
+}
+
 .remapped-badge {
   background-color: @accent_bg_color;
   color: @accent_fg_color;
