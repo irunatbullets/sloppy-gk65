@@ -69,6 +69,17 @@ class MacroEditor(Adw.Bin):
         self._loop_buttons: dict[str, Gtk.CheckButton] = {}
         self._loop_rows: dict[str, Adw.ActionRow] = {}
         self._playback_group = Adw.PreferencesGroup(title="Playback")
+        # The count row belongs to the first mode, so it sits directly
+        # under it (and only appears when that mode is selected).
+        self._count_row = Adw.SpinRow(
+            title="Times to play",
+            adjustment=Gtk.Adjustment(
+                lower=1, upper=255, step_increment=1, page_increment=10
+            ),
+            digits=0,
+        )
+        self._count_row.set_numeric(True)
+        self._count_row.connect("notify::value", self._on_count_changed)
         first_button: Gtk.CheckButton | None = None
         for mode, title, subtitle in (
             (
@@ -104,17 +115,8 @@ class MacroEditor(Adw.Bin):
             )
             self._loop_rows[mode] = row
             self._playback_group.add(row)
-
-        self._count_row = Adw.SpinRow(
-            title="Times to play",
-            adjustment=Gtk.Adjustment(
-                lower=1, upper=255, step_increment=1, page_increment=10
-            ),
-            digits=0,
-        )
-        self._count_row.set_numeric(True)
-        self._count_row.connect("notify::value", self._on_count_changed)
-        self._playback_group.add(self._count_row)
+            if mode == "once":
+                self._playback_group.add(self._count_row)
 
         # Recording hold times: off (default) stamps every recorded
         # key with a quick uniform press; on keeps real durations.
