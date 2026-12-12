@@ -427,11 +427,6 @@ class MainWindow(Adw.ApplicationWindow):
         self._status_label.set_ellipsize(Pango.EllipsizeMode.END)
         bar.append(self._status_label)
 
-        self._device_badge = Gtk.Label(label="Simulated device")
-        self._device_badge.add_css_class("dim-label")
-        self._device_badge.add_css_class("status-badge")
-        bar.append(self._device_badge)
-
         # Remap count (mockup's "5 remaps · 3 on Fn"): clicking it opens
         # a popover with the assignments list, instead of a permanent
         # list taking sidebar/main space.
@@ -1063,9 +1058,6 @@ class MainWindow(Adw.ApplicationWindow):
         self._status_icon.set_from_icon_name(icon_name)
         self._status_label.set_text(self._controller.status_line())
 
-        device = "Simulated device" if self._controller.is_mock else self._controller.device_name
-        backup = " · backup saved" if self._controller.device_backup is not None else ""
-        self._device_badge.set_text(device + backup)
         if hasattr(self, "_conn_label"):
             if self._controller.is_mock:
                 conn_text, conn_class = "Simulated", "conn-sim"

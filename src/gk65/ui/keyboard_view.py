@@ -181,25 +181,25 @@ class KeyboardBoard(Gtk.DrawingArea):
                     pitches.append(ordered[i + 1].x - key.x)
                 pitch_x = min(pitches) if pitches else key.width * 1.3
                 left_bound = (
-                    ordered[i - 1].x + ordered[i - 1].width + 2
+                    ordered[i - 1].x + ordered[i - 1].width + 3
                     if i > 0
                     else max(0.0, key.x - 6)
                 )
                 right_bound = (
-                    ordered[i + 1].x - 2
+                    ordered[i + 1].x - 3
                     if i + 1 < len(ordered)
                     else key.x + key.width + 6
                 )
                 cap_w = min(
-                    max(key.width, pitch_x * 0.88), right_bound - left_bound
+                    max(key.width, pitch_x * 0.84), right_bound - left_bound
                 )
                 cap_x = key.x + (key.width - cap_w) / 2
                 cap_x = max(cap_x, left_bound)
                 if prev_right is not None:
-                    cap_x = max(cap_x, prev_right + 2)
+                    cap_x = max(cap_x, prev_right + 3)
                 cap_x = min(cap_x, right_bound - cap_w)
                 pitch_y = pitch_y_by_row[row]
-                cap_h = max(key.height, pitch_y * 0.85)
+                cap_h = max(key.height, pitch_y * 0.80)
                 cap_y = key.y + (key.height - cap_h) / 2
                 rects[key.matrix_index] = (cap_x, cap_y, cap_w, cap_h)
                 prev_right = cap_x + cap_w
