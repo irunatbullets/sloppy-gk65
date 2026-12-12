@@ -52,6 +52,17 @@ echo "Freezing the application with PyInstaller..."
 # in gi_typelibs/: PyInstaller's gi runtime hook points
 # GI_TYPELIB_PATH there (clobbering AppRun's export), so copies in
 # any other directory are invisible at runtime.
+# gi._gi_cairo provides the cairo.Context <-> GObject converter that
+# PangoCairo needs; some distros' gi packages split it out and
+# PyInstaller's analysis misses it (CI build died with "Couldn't find
+# foreign struct converter for 'cairo.Context'"). Include it when present.
+EXTRA_HIDDEN_IMPORTS=()
+GI_PKG_DIR="$("$VENV/bin/python" -c 'import gi, os; print(os.path.dirname(gi.__file__))' 2>/dev/null || true)"
+if [[ -n "$GI_PKG_DIR" ]] && ls "$GI_PKG_DIR"/_gi_cairo*.so >/dev/null 2>&1; then
+    EXTRA_HIDDEN_IMPORTS+=(--hidden-import gi._gi_cairo)
+    echo "Including gi._gi_cairo (cairo foreign converter)"
+fi
+
 TYPELIB_ARGS=()
 for _dir in /usr/lib64/girepository-1.0 /usr/lib/x86_64-linux-gnu/girepository-1.0 /usr/lib/girepository-1.0; do
     if [[ -f "$_dir/Gtk-4.0.typelib" ]]; then
@@ -67,6 +78,7 @@ for _dir in /usr/lib64/girepository-1.0 /usr/lib/x86_64-linux-gnu/girepository-1
 done
 "$PYINSTALLER" --noconfirm --clean --windowed --name GK65 --onedir \
     "${TYPELIB_ARGS[@]}" \
+    "${EXTRA_HIDDEN_IMPORTS[@]}" \
     --collect-all gi \
     --hidden-import gi.repository.Gtk \
     --hidden-import gi.repository.Adw \
