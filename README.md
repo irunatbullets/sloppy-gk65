@@ -10,6 +10,20 @@ confirm. The keyboard has no way to report its current settings back, so the
 app shows you a live readout of what each keypress actually sends — press
 `Fn+1` and you'll see `F1` (or whatever you've remapped it to).
 
+> ## ⚠️ Experimental — use at your own risk
+>
+> This is community software written for one specific keyboard model. It
+> writes directly to your keyboard's onboard configuration. While the
+> known write paths have been verified against the official app's traffic
+> and tested on real hardware, **there is no warranty of any kind**. If
+> this software misconfigures your keyboard, you are responsible for
+> restoring it (factory restore in Settings, or the official Windows
+> utility via the VM guide below). **The author is not liable for broken
+> keyboards, lost configurations, or any other damage.** Macros in
+> particular are experimental and not yet verified on hardware. If you
+> can't afford a bad afternoon, don't send anything you can't afford to
+> redo.
+
 ## Quick start
 
 ### 1. Plug the keyboard in
@@ -201,6 +215,9 @@ verification. For firmware recovery, use the Windows VM guide.
 
 ## Safety & privacy
 
+- **Use at your own risk** (see the disclaimer at the top). This software
+  is provided as-is, without warranty; the author accepts no liability
+  for damaged keyboards or lost configurations.
 - The app talks **only** to the GK65's vendor configuration interface
   (verified by USB vendor/product IDs before any access) — never to other
   HID devices, and never via firmware/bootloader commands.
