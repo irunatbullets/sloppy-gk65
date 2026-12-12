@@ -114,10 +114,10 @@ class MainWindow(Adw.ApplicationWindow):
         # in _build_shell, aligned with the sidebar's own header cell).
         header = Adw.HeaderBar()
         self._main_header = header
-        # Left-aligned title (packed at start, not as the centred
-        # title widget): page name + device subtitle read top-left,
+        # Left-aligned app title (packed at start, not as the centred
+        # title widget): a single "GK65" wordmark at the top-left,
         # in line with the sidebar nav below.
-        self._header_title = Adw.WindowTitle(title="Keyboard", subtitle="")
+        self._header_title = Adw.WindowTitle(title="GK65", subtitle="")
         header.pack_start(self._header_title)
 
         self._apply_button = Gtk.Button(label="Send Layout to Keyboard")
@@ -408,13 +408,6 @@ class MainWindow(Adw.ApplicationWindow):
         if row is None:
             return
         self._view_stack.set_visible_child_name(row.get_name())
-        titles = {
-            "keys": "Keyboard",
-            "macros": "Macros",
-            "lighting": "Lighting",
-            "settings": "Settings",
-        }
-        self._header_title.set_title(titles.get(row.get_name(), "GK65"))
 
     def _build_status_bar(self) -> None:
         bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
@@ -1006,9 +999,6 @@ class MainWindow(Adw.ApplicationWindow):
         device = "Simulated device" if self._controller.is_mock else self._controller.device_name
         backup = " · backup saved" if self._controller.device_backup is not None else ""
         self._device_badge.set_text(device + backup)
-        if hasattr(self, "_header_title"):
-            kind = "simulated" if self._controller.is_mock else "hardware"
-            self._header_title.set_subtitle(f"{device} · {kind}")
 
         parts = [
             f"{self._controller.keymap.modified_count} remaps",
