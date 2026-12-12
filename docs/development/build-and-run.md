@@ -29,12 +29,14 @@ GK65_ALLOW_HARDWARE_WRITE=1 python3 -m gk65 --send-default-layout
 GK65_ALLOW_HARDWARE_WRITE=1 python3 -m gk65 --send-default-layout --layer both
 ```
 
-The default backend is the in-memory mock. Hardware writes require
-`GK65_ALLOW_HARDWARE_WRITE=1`. The base-layer write was verified on a real GK65
-(2026-12-08: all 14 chunks acknowledged), and the factory base+Fn restore
-followed by `ResetMatrix` was verified on 2026-12-09 (Fn+1 → F1). A **custom**
-Fn remap and macro binding are still unverified, and the firmware offers no
-configuration read-back.
+The default backend is the in-memory mock. CLI hardware writes require
+`GK65_ALLOW_HARDWARE_WRITE=1` (or `--allow-write`); GUI sends use an
+in-app confirmation dialog instead. Base and Fn writes were verified on a
+real GK65 (2026-12-08/09 for the old record format; corrected LWKB encoding
+from 2026-12-12, byte-matched to OEM captures and in daily use since).
+Macro binding playback is still unverified, and the firmware offers no
+configuration read-back. (The 2026-12-09 factory restore's trailing
+`ResetMatrix` restores factory data; it is no longer sent.)
 
 ## Tests
 
@@ -77,10 +79,19 @@ On systems without libfuse2:
 ./GK65.AppImage --appimage-extract-and-run
 ```
 
-## Verified status (2026-12-08)
+## Verified status
 
-- `GK65.AppImage --version` and `--list-devices` were executed successfully
-  from inside the AppImage; it detected `/dev/hidraw3` and `/dev/hidraw4`.
-- The GTK window launch could **not** be verified in this headless
-  environment: even the source application fails to initialise under the
-  Broadway backend here. Launch on a real desktop session is still required.
+- `GK65.AppImage --version` and `--list-devices` run successfully from
+  inside the AppImage and detect the GK65 interfaces.
+- **2026-12-12:** the GUI path was found broken in the frozen app (`gi`
+  was not collected because the import is lazy; `ModuleNotFoundError: gi`).
+  The build script now forces `--collect-all gi` plus hidden
+  `gi.repository.*` imports, and a local rebuild (188 MB) reaches real
+  GUI rendering under `--smoke-test`. **No release has been published yet**
+  (no tags; the CI workflow has never run) and a clean-machine GUI launch
+  without host GTK libraries is still unverified — the AppImage is not yet
+  a fully self-contained distribution. A Flatpak manifest would be the
+  robust route if that matters.
+- The GTK window launch could **not** be verified in the headless agent
+  environment (Broadway display init fails there, for the source app too).
+  Launch on a real desktop session is still required for visual sign-off.

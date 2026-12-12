@@ -65,12 +65,25 @@ Decompiled and confirmed:
   the code byte. See `docs/protocol.md`.
 - `ResetMatrix` was exercised on hardware. The OEM order base -> Fn ->
   `ResetMatrix` restored factory Fn behaviour; its exact semantics (commit vs
-  restore) remain unresolved.
+  restore) remain unresolved. *(Resolved 2026-12-12: restore — see below.)*
+
+## Later analysis (2026-12-12)
+
+- The **LWKB** builders (`0x43bac0` base, `0x43bb80` sparse Fn) and the LWKB
+  `keyinfo_to_hardware_code` (`0x43a6a0`) were decoded from the C0C2
+  `OemDrv.exe`, and confirmed byte-for-byte against USBPcap captures of a
+  real OEM Apply. Records are `<idx> <u32 hardware code LE> 00`; the
+  Dec 8/9 `<idx> <usage> <type> <flags>` description was the CDevKB form
+  and does not apply to this firmware. `ResetMatrix` restores the factory
+  matrix; it is not a commit step.
+- Macro upload functions were re-checked in their LWKB forms
+  (`0x43a350` MallocMacroID, `0x43a1c0` SetMacro): packet shapes match
+  what the app already sent. Macro record byte 3 for variant `0xF3`
+  (OEM macro field `+0x68`) remains undecoded.
 
 ## Not established
 
 - The exact response semantics of every command.
 - Any read-back path for the configuration (none exists in the OEM code).
-- Whether a custom Fn table can be committed or `ResetMatrix` always restores
-  factory data.
-- The lighting effect parameter meanings.
+- The `AE 07` side-LED argument meanings.
+- Macro record byte 3 for `0xF3` bindings (needs an OEM macro-bind capture).

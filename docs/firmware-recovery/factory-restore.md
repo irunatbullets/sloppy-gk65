@@ -10,30 +10,32 @@ factory base keymap and the firmware's built-in Fn layer.
 - `GK65_ALLOW_HARDWARE_WRITE=1` (or the `--allow-write` flag).
 - Nothing else is writing to the keyboard at the same time.
 
-## Procedure (verified 2026-12-09)
+## Procedure
 
-From the repository root:
-
-```bash
-GK65_ALLOW_HARDWARE_WRITE=1 PYTHONPATH=src \
-  python3 docs/firmware-recovery/tools/matrix_recovery.py reset-last
-```
-
-or, equivalently, through the application:
+Current procedure (since 2026-12-12), from the repository root:
 
 ```bash
 ./gk65 --factory-reset --allow-write
 ```
 
-GUI: **Settings -> Keyboard recovery -> Restore factory keymap**.
+GUI: **Settings -> Keyboard recovery -> Restore factory keymap**
+(confirmation dialog; that confirmation is the write opt-in).
 
 The sequence sent is:
 
 1. factory base matrix (`A0 02 04 <chunk> 0E 01 <data> A5 00 00`), 14 chunks
-2. factory Fn matrix (`A0 02 04 <chunk> 0E 02 <data> A5 00 00`), 14 chunks
-3. `ResetMatrix` (`A0 02 03`)
+2. sparse Fn matrix with placeholders only (`A0 02 04 <chunk> 0E 02 ...`),
+   which clears custom Fn assignments back to firmware defaults
 
-Expected output: `base: 14/14`, `fn: 14/14`, `ResetMatrix ack: 04 a0 02 03 ...`.
+No `ResetMatrix` is sent. Expected output: `base: 14 chunk acknowledgement(s)`,
+`fn: 14 chunk acknowledgement(s)`.
+
+Historical note: the original verified procedure (2026-12-09) used
+`docs/firmware-recovery/tools/matrix_recovery.py reset-last`
+(factory base + factory Fn, then `ResetMatrix`). That sequence also
+restores the keyboard — `ResetMatrix` reloads factory data — but it is no
+longer needed, and the tool's reset modes are kept only as labelled
+experiments. The expected output then included a `ResetMatrix` ack.
 
 ## Verification after restore
 
@@ -52,10 +54,11 @@ temporarily unresponsive; no writes were needed.
 
 ## What NOT to do
 
-- Do not write the Fn layer (`layer 2`) to customise it. It does not create a
-  separate Fn table; it has been observed to overwrite the base table.
+- Do not write the Fn layer as a *full* table by hand: the firmware applies
+  sparse LWKB Fn records (placeholders = built-in default Fn function).
+  Use the app, which builds the sparse form.
 - Do not use `A0 02 05` (the OEM Fn command): this firmware ignores it.
-- Do not send `ResetMatrix` after custom base edits - it restores defaults and
-  undoes them.
+- Do not send `ResetMatrix` after custom edits in the hope it commits them:
+  it restores the factory matrix and discards custom base and Fn edits.
 - Do not enter bootloader or flash firmware unless the reflasher verification
   plan has passed (`docs/firmware-recovery/recovery-options.md`).

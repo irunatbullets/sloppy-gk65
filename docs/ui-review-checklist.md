@@ -1,5 +1,14 @@
 # Alternative UI review checklist
 
+> **Superseded 2026-12-12.** The UI was redesigned on `main` (split-view
+> shell, board + selected-key editor, live keypress readout, sidebar
+> remaps popover — see `docs/journal/2026-12-12.md`). This checklist
+> describes the abandoned `alternative-ui` branch layout (header profile
+> controls, page scrolling, footer summary) and is kept for history.
+> For reviewing the current UI, launch the app and work from the
+> mockup in `make-it-look-like-this.png` (project parent folder) plus
+> the README walkthrough.
+
 Branch: `alternative-ui`. Run with `gk65` on a desktop session, or
 `GK65_BACKEND=mock gk65` to use the simulated device. The development
 environment cannot render GTK, so visual issues are expected to surface here.

@@ -38,6 +38,16 @@ Paste or attach:
 
 ## Notes from this repo (for comparison)
 
-- Verified **base** write (applied): `A0 02 04 <chunk 1..14> 0E 01 <54 data bytes> A5 00 00`, records `<matrix_index> <HID usage> <type> <flags> 00 00`, VK→HID for type `0x02`.
-- **Fn** writes use the same packet with `0E 02` and are acknowledged. The OEM apply order ends with `ResetMatrix` (`A0 02 03`); that sequence restored factory Fn behaviour on this keyboard (2026-12-09).
-- A capture is still the cleanest way to settle whether a **custom** Fn table persists, or whether `ResetMatrix` only reloads factory data. See `docs/protocol.md` for the two interpretations.
+**Updated 2026-12-12 — this capture was taken and the question is settled**
+(see `usbpcap-capture-2026-12-11.md`):
+
+- OEM Apply order is: LED parameters, 14 base chunks, 14 sparse Fn chunks,
+  and **no `ResetMatrix` afterwards**.
+- Records are `<matrix_index> <32-bit hardware code LE> 00` (standard keys:
+  `fc <mod-mask> <usage> 00` in bytes 1-4; Fn layer sparse with
+  `<idx> 00 00 00 00 00` placeholders). The old `<usage> <type> <flags>`
+  description in earlier revisions of this file was wrong.
+- `ResetMatrix` (`A0 02 03`) restores the factory matrix — sending it after
+  a custom Fn write (our Dec 9 test) discards the custom table.
+- A similar capture with a macro bound would settle the remaining macro
+  record byte for `0xF3` bindings; that is the one capture still worth taking.

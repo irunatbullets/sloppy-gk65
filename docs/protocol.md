@@ -30,6 +30,17 @@ the Fn and base layers and that the result persists across operating systems.
 The Fn table is therefore writable; our sequence is incomplete, not the
 firmware capability.
 
+**Update 2026-12-12:** the root cause was found and fixed. The Dec 9 writes
+used the CDevKB record format inside the LWKB packet framing, the GUI apply
+path sent no Fn layer at all, and the CLI/factory paths followed Fn writes
+with `ResetMatrix` (which restores the factory matrix - see the correction
+under "Key matrix write"). With the decoded LWKB encoding and sparse Fn
+payloads (byte-matched to the 2026-12-11 OEM capture), custom remaps -
+including Fn-layer assignments and the multi-colour lighting choice - were
+verified working by the user on the physical keyboard from 2026-12-12.
+A dedicated supervised Fn-remap test record is still worth adding; macro
+binding playback remains unverified (see "Macros").
+
 **Acknowledged but unproven:** macro-to-key binding.
 
 **Not available:** configuration read-back. The OEM application is write-only.
@@ -179,6 +190,15 @@ This supports the "restore defaults" interpretation, though it cannot rule out
 that the layer-2 payload never reaches the Fn table at all. **The user reports
 that the OEM app does program the Fn layer successfully**, so this does not
 prove Fn is read-only - it means the OEM sequence has not been reproduced yet.
+
+**Resolution (2026-12-12):** interpretation 2. `ResetMatrix` reloads the
+firmware's factory matrix (including the proper `0xFF` Fn-key record, which
+is why "reset-last" looked like a successful commit). The OEM's normal Apply
+never sends it (2026-12-11 capture: LED, base, sparse Fn, nothing after).
+The Dec 9 custom-Fn failure is now attributed to the wrong record dialect
+plus the trailing reset, not to any commit step. Do not send `ResetMatrix`
+after custom writes; the app no longer does (factory restore writes the
+factory base matrix plus an all-placeholder sparse Fn matrix instead).
 
 Ghidra decompilation of `CDevKB::ApplySetting` (`0x438920`) shows the OEM
 order: base matrix write, `Sleep(50)`, Fn matrix write only when the `HasFN`
@@ -462,9 +482,11 @@ The exact meaning of field 4 values `7` and `8` is **unknown**.
   `ApplySetting`, and a failure is logged as `FreeMacroID(0) failed`. It is
   therefore treated as a macro-storage reset, not a lighting save.
 
-The application sends `AE 01` for lighting (the plain parameter packet, or
-the custom colour grid when per-key colours are set), and only when the
-lighting was modified and `GK65_ALLOW_HARDWARE_WRITE=1` is set.
+The application sends `AE 01` for lighting on every hardware apply (the
+plain parameter packet, or the custom colour grid in Custom mode), matching
+the OEM Apply order (LED first). The multi-colour ("Colorful") choice sends
+`nColor = 0` and was confirmed working on hardware by the user on
+2026-12-12 (Lighting by press mode).
 
 ### Verified on hardware (2026-12-08)
 
@@ -495,7 +517,10 @@ nor in the configuration keys inspected, so they are **unknown**, not assumed.
   sequence, but it also undoes custom base edits. Only use it with a restore
   plan.
 * `A0 02 05` (the OEM Fn command) is ignored by this firmware; the applied Fn
-  packet is `A0 02 04 ... 0E 02 ...`. A custom Fn remap is still unproven.
+  packet is `A0 02 04 ... 0E 02 ...` with sparse LWKB records. Custom Fn
+  remaps have been in daily use since the 2026-12-12 fix; a dedicated
+  supervised Fn-remap test record is still outstanding. Macro binding
+  playback is unverified (see "Macros").
 * Never invoke firmware update or bootloader paths from the configuration app.
 * Keep transport tests read-only.
 * The default backend is the mock; hardware writes are opt-in.

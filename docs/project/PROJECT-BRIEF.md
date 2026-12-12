@@ -1,7 +1,7 @@
 # GK65 — Project Restart and Engineering Brief
 
 **Project:** GK65 Linux Configuration Application  
-**Repository:** `https://github.com/irunatbullets/sloppy65.git`  
+**Repository:** `https://github.com/irunatbullets/sloppy-gk65.git` (renamed from `sloppy65` on 2026-12-12; GitHub redirects the old URL)  
 **Target platform:** Linux  
 **Application language:** Python  
 **GUI framework:** GTK4  
@@ -170,7 +170,7 @@ Git is the central project workflow.
 
 Repository:
 
-`irunatbullets/sloppy65`
+`irunatbullets/sloppy-gk65` (renamed from `sloppy65` on 2026-12-12)
 
 The following rules are mandatory:
 

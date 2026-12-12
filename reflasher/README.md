@@ -14,9 +14,17 @@ natively, so a bricked or misconfigured GK65 can be recovered without Windows.
 ## Safety model
 
 - Read-only commands (`list`, `image-info`) are always allowed.
-- Anything that can change the keyboard requires an explicit `--allow-write`.
-- Entering the bootloader is a separate, explicit `--allow-bootloader` step.
+  `image-info` exits non-zero for unrecognised images so scripts cannot
+  mistake "unverified" for success.
+- Entering the bootloader is an explicit `--allow-bootloader` step
+  (dry-run by default; the library also requires `allow=True`).
+  It re-verifies VID/PID from the opened fd itself (HIDIOCGRAWINFO) before
+  writing, checks the write length, and accepts an explicit `--device`
+  path instead of always auto-detecting.
 - No code path silently writes to hardware.
+- There is still no flash path: unknown report IDs are rejected by the
+  framing helpers rather than defaulted, so future flash code cannot
+  silently mis-frame a report.
 
 ## Status
 

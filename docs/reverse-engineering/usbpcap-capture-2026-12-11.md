@@ -47,10 +47,18 @@ our sequence is the prime suspect for discarding the custom Fn table.
 2. Verify `Fn+1 -> A` by typing.
 3. Keep `./gk65 --factory-reset --allow-write` ready as recovery.
 
+**Status (2026-12-12):** done in effect — with the decoded LWKB encoding
+(2026-12-12) sloppy65's generated payloads match these captures
+byte-for-byte (golden tests in `tests/test_transport_protocol.py`), and
+custom remaps including the Fn layer have been in daily use on the
+physical keyboard since. A dedicated supervised test record is still
+worth adding to this file when run.
+
 ## Still missing
 
 A capture with a *deliberate* Fn+1 -> A change, to confirm where the changed
 record lands in the Fn chunks (and to diff against our generated payload).
+*(Superseded by the second capture below.)*
 
 ## Second capture: deliberate changes (2026-12-11)
 
@@ -63,8 +71,11 @@ to `B` in the OEM utility, then Apply. Diff against the first capture:
 Conclusions:
 
 - Physical key `1` is matrix index `0x16`.
-- The Fn record layout equals the base layout
-  (`<matrix> <b1> <b2> <HID usage> <type> <flags>`); `0x04` = A, `0x05` = B,
-  `0x1e` = "1".
+- The Fn record layout equals the base layout: a 32-bit hardware code
+  (`0x43a6a0` conversion at `0x43bac0`/`0x43bb80` builders) stored
+  little-endian after the matrix index. For a standard key that is
+  `fc <modifier-mask> <usage> 00` — so `0x04` = A, `0x05` = B,
+  `0x1e` = "1" in byte 3. (An earlier revision of this line described
+  bytes 4-5 as type/flags; for standard keys they are always zero.)
 - The OEM sends no `ResetMatrix` after either layer. sloppy65's earlier Fn
   test did send it, which is the probable cause of the lost Fn table.

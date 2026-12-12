@@ -35,7 +35,7 @@ Source functions in `original/app/C0C2/OemDrv.exe`:
 | `A0 02 04 <chunk> 0E <layer> <54 B> A5 00 00` | Matrix chunk this firmware applies (layer 1 base, 2 Fn) | `0x43a0f0` (`CDevLWKB`) |
 | `A7 <id> <len_hi> <len_lo>` | Allocate macro storage (`len = size + 5`) | `0x4381c0` |
 | `A8 <id> 00 <chunk> <total> <len> <data>` | Upload macro chunk (≤57 bytes) | `0x438030` |
-| `AA 00` | Commit/save macro storage | `0x438260` |
+| `AA 00` | Macro storage reset before uploads (`FreeMacroID(0)`) | `0x438260` |
 | `AE 01 ...` / `AE 07 ...` | LED parameters | `0x4382b0` |
 | `A5 01` | Bootloader-related action - never send | `0x4384b0` |
 
@@ -46,11 +46,17 @@ acknowledgement after each chunk.
 ## Matrix payload
 
 - 126 records of 6 bytes = 756 bytes = 14 chunks of 54 bytes.
-- Record at offset `matrix_index * 6` is
-  `<matrix index> <HID usage> <type> <flags> 00 00`.
+- **Correction (2026-12-12):** LWKB records applied by this firmware are
+  `<matrix index> <32-bit hardware code, little-endian> 00`, produced by
+  `keyinfo_to_hardware_code` (`0x43a6a0`) via the builders at `0x43bac0`
+  (base) and `0x43bb80` (sparse Fn). See `../protocol.md` for the decoded
+  conversion tables. The `<usage> <type> <flags>` layout previously listed
+  here is the CDevKB form, which this firmware acknowledges but ignores
+  for the base layer and never acknowledges for Fn.
 - The OEM parser rejects `matrix_index >= 126` ("Wrong matrix index value!").
-- Record types observed in `Cfg.ini`: `0x02` Windows virtual key, `0x04`
-  media function, `0x08` keyboard hardware function.
+- sloppy65's model types (from `Cfg.ini`): `0x02` Windows virtual key,
+  `0x04` media function, `0x08` keyboard hardware function. These are
+  converted to LWKB hardware codes at write time.
 
 ## Observed on hardware (2026-12-07)
 
@@ -69,10 +75,12 @@ profile in the OEM `Cfg.ini`.
 - There is **no read-back path** in the OEM application: it never reads the
   keymap, macros or lighting from the keyboard. Whether the firmware supports
   such a command is unknown.
-- The exact semantics of `A0 02 03` are still not fully understood (it has
-  both restored factory behaviour and appeared to activate Fn data).
-- Lighting effect parameters: the packet shapes are decoded but the effect
-  fields are not.
+- `A0 02 03` (`ResetMatrix`) semantics are resolved (2026-12-12): it
+  restores the firmware's factory matrix. It is not a commit step, and the
+  OEM's normal Apply never sends it.
+- Lighting packet fields are decoded (nLED/speed/brightness/nColor, custom
+  colour grid, Colorful = nColor 0 for field-3 8/9 modes); the side-LED
+  (`AE 07`) argument meanings remain unknown.
 
 The macro payload encoding, which was previously listed here as unknown, is
 now documented in [`../protocol.md`](../protocol.md).

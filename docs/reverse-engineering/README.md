@@ -60,20 +60,24 @@ replicated on Linux:
 
 ## Outstanding questions
 
-1. Does the firmware expose any read-back command at all?
-2. Can a custom Fn table be committed, or does `ResetMatrix` always restore
-   factory data? *Our 2026-12-09 test did not persist; the user reports the
-   OEM app succeeds, so the OEM sequence is still missing.*
-3. What exactly does `A0 02 03` (`ResetMatrix`) do - commit or erase?
+1. Does the firmware expose any read-back command at all? *(Still open;
+   OEM app is write-only.)*
+2. ~~Can a custom Fn table be committed, or does `ResetMatrix` always restore
+   factory data?~~ **Answered 2026-12-12:** `ResetMatrix` restores factory
+   data. Custom Fn writes persist when sent as sparse LWKB records with no
+   trailing reset (byte-matched to the 2026-12-11 capture; in daily use
+   since). A dedicated supervised Fn-remap test record is still worth adding.
+3. ~~What exactly does `A0 02 03` (`ResetMatrix`) do - commit or erase?~~
+   **Answered 2026-12-12:** erase/restore factory. See `../protocol.md`.
 4. Which of the LED commands carry effect, speed, brightness, colour and
-   direction?
+   direction? *(AE 01 fields decoded; side-LED `AE 07` meanings still open.)*
 
 ## Next steps
 
-1. Run one supervised custom-Fn-remap test with the factory restore ready.
-2. Run one supervised macro-binding test.
-3. Continue the reflasher bootloader protocol analysis (offline first).
-4. Verify the AppImage GUI launch on a real desktop.
+1. Capture one OEM macro-bind Apply in the VM to decode macro record byte 3
+   for `0xF3` bindings, then run one supervised macro-binding test.
+2. Continue the reflasher bootloader protocol analysis (offline first).
+3. Publish a tagged AppImage release and verify the CI build end-to-end.
 
 ## File organisation
 

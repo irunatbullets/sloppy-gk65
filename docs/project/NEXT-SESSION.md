@@ -1,48 +1,64 @@
 # Next Session Handover
 
-- **Updated:** 2026-12-09 (documentation cleanup after the Fn recovery session)
-- **Current state:** the keyboard is back to factory behaviour: base typing
-  works and Fn works (`Fn+1` → `F1`, `Fn+Esc` → `` ` ``). The base-layer write
-  is verified on hardware. Our controlled test of a **custom** Fn remap did not
-  persist (Fn payload acknowledged 14/14, `ResetMatrix` acknowledged, `Fn+1`
-  still gave `F1`), but the user reports the OEM app programs Fn successfully,
-  so the OEM command sequence is still missing. Macro binding is implemented in
-  the app but not verified on hardware. The standalone reflasher project
-  exists; its bootloader update protocol is not decoded.
-- **Last completed milestone:** factory keymap restore verified on the physical
-  GK65 (2026-12-09), plus macro-to-key binding decoded from the OEM code.
+- **Updated:** 2026-12-12 (protocol root-cause fix, UI redesign to the
+  reference mockup, safety audit, README rewrite, repo rename)
+- **Current state:** the app works on the physical keyboard and has been in
+  daily use since 2026-12-12. The long-standing write failures were three
+  stacked bugs, all fixed: (1) matrix records used the CDevKB dialect
+  instead of the decoded LWKB hardware-code encoding, (2) the GUI apply
+  path never sent the Fn layer, and (3) CLI/factory paths sent
+  `ResetMatrix` after Fn writes, which restores factory data rather than
+  committing anything. Custom Base/Fn remaps and the lighting Colorful
+  (multi-colour) choice are verified working on hardware by the user.
+  Macro binding playback is implemented but **not yet verified** — record
+  byte 3 for `0xF3` bindings is undecoded (needs one OEM macro-bind capture
+  in the Windows VM). The keyboard is currently in whatever profile the
+  user last sent (factory reset was run by the user on 2026-12-12 during
+  testing; their local profiles are unaffected).
+- **Last completed milestones:** LWKB protocol decode + fix with golden
+  tests against real OEM captures; full UI redesign (split view, VIA-style
+  board + editor, live keypress readout, sidebar remaps popover);
+  GUI confirmation flow for hardware sends; first-run udev permission
+  detection/dialog; full write-path safety audit of app + reflasher;
+  AppImage `gi` bundling fixed locally; repo renamed to `sloppy-gk65`;
+  README rewritten GUI-first with AI disclosure.
 - **Outstanding problems:**
-  - No configuration read-back: the OEM app is write-only, so a wrong write
-    cannot be inspected or undone from Linux. `A0 02 00 01` only returns a
-    status packet.
-  - Fn writes are acknowledged but our custom Fn remap does not persist. The
-    controlled test (write Fn+1→A, then `ResetMatrix`) left factory Fn
-    behaviour. The user reports the OEM app programs Fn successfully, so the
-    OEM sequence is still missing. `ResetMatrix` also undoes custom base
-    edits; its exact semantics remain unresolved.
-  - Macro binding (`0xF0`-`0xF3` records) needs one supervised hardware test.
-  - Lighting effect parameters are accepted but showed no visible change;
-    only custom per-key colours are verified.
-  - The AppImage GUI launch is unverified (headless environment).
-  - The GitHub Actions workflow has not run yet.
-  - Bootloader/firmware update protocol is not decoded (`reflasher/`).
-- **Relevant files:** `docs/protocol.md`,
-  `docs/firmware-recovery/factory-restore.md`,
-  `docs/firmware-recovery/recovery-log.md`, `src/gk65/transport.py`,
-  `src/gk65/backend.py`, `src/gk65/application.py`, `src/gk65/macro_protocol.py`,
-  `docs/ui-review-checklist.md`, `reflasher/notes/update-flow.md`.
-- **Tests performed:** `python3 -m pytest -q` → **218 passed, 6 skipped**
-  (2026-12-09; skipped tests need `GK65_ALLOW_HARDWARE_WRITE=1` and hardware).
-- **Hardware performed (2026-12-09):** factory base + Fn matrix write
-  (14/14 chunks each) followed by `ResetMatrix`; Fn behaviour verified
-  afterwards. Earlier: A→B base remap verified; custom per-key lighting
-  verified.
-- **Git:** `main` is ahead of `origin/main`; push fails from this shell
-  (`Permission denied (publickey)`). Last local commit:
-  `1242406 feat: start standalone GK65 reflasher project`. There is also an
-  uncommitted change in `reflasher/notes/update-flow.md`.
-- **Next recommended action:** one supervised test to decide the Fn question:
-  write a custom Fn remap (e.g. `Fn+1` → `A`) with the layer-2 packet, send
-  `ResetMatrix`, and check whether it applies or whether `ResetMatrix` just
-  restores factory data. Do the same test for one macro binding. Keep the
-  factory restore procedure ready (`./gk65 --factory-reset --allow-write`).
+  - No configuration read-back (firmware limitation; typing + the live
+    readout are the verification path).
+  - Macro binding record byte 3 (`0xF3` variant) undecoded — one USBPcap
+    capture of an OEM macro-bind Apply in the VM settles it; then one
+    supervised hardware macro test.
+  - AppImage: no release has been published yet (no tags; workflow has
+    never run). Local build verified for CLI and GUI import/render after
+    the `gi` bundling fix; CI build unverified. Next step: tag `v1.0.0`
+    once the user is happy with the UI, and confirm the workflow run.
+    Long-term, a Flatpak would be the truly self-contained distribution.
+  - Side LED (`AE 07`) argument meanings unknown; app doesn't send it.
+  - Reflasher: bootloader entry is gated and hardened (fd re-verification,
+    `--device`, strict framing), but there is still no flash path.
+- **Relevant files:** `docs/protocol.md`, `docs/journal/2026-12-12.md`,
+  `src/gk65/transport.py`, `src/gk65/lighting_protocol.py`,
+  `src/gk65/input_monitor.py`, `src/gk65/ui/window.py`,
+  `packaging/build-appimage.sh`, `docs/firmware-recovery/factory-restore.md`,
+  `reflasher/notes/update-flow.md`.
+- **Tests performed:** `uv run --extra dev pytest -q` → **231 passed,
+  7 skipped** (2026-12-12; skipped need `GK65_ALLOW_HARDWARE_WRITE=1` /
+  a display), plus `pytest reflasher/tests` → **19 passed**. No hardware
+  writes were made by the agent in the 2026-12-12 sessions; the user
+  tested sends/typing themselves.
+- **Hardware performed (2026-12-12, by the user):** factory reset via
+  `./gk65 --factory-reset --allow-write` after restoring udev rules;
+  custom remaps, Fn layer and Colorful lighting confirmed working;
+  live keypress readout confirmed (via the input-remapper mirror device
+  when input-remapper grabs the keyboard).
+- **Git:** repo renamed on GitHub to `irunatbullets/sloppy-gk65`
+  (2026-12-12; old URL redirects). `main` is pushed and in sync with
+  `origin/main` as of the last docs commit. Local folder may still be
+  named `sloppy65` on disk.
+- **Next recommended actions:**
+  1. User eyeball pass on the redesigned UI (screenshots welcome — the
+     agent environment is headless and cannot render GTK).
+  2. One OEM macro-bind capture in the VM → decode byte 3 → supervised
+     macro playback test.
+  3. Tag `v1.0.0`, watch the AppImage workflow, download and smoke-test
+     the release asset.
