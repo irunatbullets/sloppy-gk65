@@ -113,6 +113,25 @@ def test_from_dict_defaults_for_partial_data():
     assert lighting.key_colors == {}
 
 
+def test_colorful_round_trip_and_color_clears_it():
+    lighting = LightingState()
+    lighting.set_colorful(True)
+    assert "multi-colour" in lighting.summary()
+    restored = LightingState.from_dict(lighting.to_dict())
+    assert restored.colorful
+    assert restored.to_dict() == lighting.to_dict()
+    # Choosing a static colour supersedes Colorful.
+    restored.set_color((0, 255, 0))
+    assert not restored.colorful
+    # Profiles saved before Colorful existed still load.
+    legacy = LightingState.from_dict({"effect": 4, "color": [255, 0, 0]})
+    assert not legacy.colorful
+    # Every effect carries a UI description.
+    from gk65.model.lighting import LED_EFFECTS
+
+    assert all(effect.description for effect in LED_EFFECTS)
+
+
 def test_key_colors_round_trip():
     lighting = LightingState()
     lighting.set_key_color(44, (0, 255, 0))

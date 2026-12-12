@@ -442,6 +442,14 @@ The exact meaning of field 4 values `7` and `8` is **unknown**.
     `LedOptN` field 3 is `0` the OEM uses `NoColorVal[mode]` (absent from the
     shipped `Cfg.ini`, so `0`); for field 3 values `8`/`9` it uses
     `index + 1` when the direction value is `0`, otherwise `0`.
+  * **Colorful (multi-colour), 2026-12-12:** the OEM caller produces
+    `nColor = 0` when its colour-mode flag is set on field-3 `8`/`9` modes
+    (e.g. mode 4, Lighting by press). sloppy65's Colorful choice sends
+    `nColor = 0` in every colour-capable mode. This mapping is inferred
+    from the caller code (`0x438a9c`, corroborated by the LWKB palette
+    mapping at `0x43ad1c`); definitive confirmation is one USBPcap capture
+    of an OEM Apply with Colorful selected in the Windows VM, or a
+    supervised hardware test.
   * In game/custom mode the OEM appends per-key colour data in further
     chunks; that buffer is not decoded.
 * `0x438440` `SetSideLED` sends `AE 07 <nMode> <b1> <b0>`. The two data bytes

@@ -664,6 +664,11 @@ class AppController:
     def set_lighting_color(self, color: tuple[int, int, int] | str) -> bool:
         return self._mutate_lighting(lambda lighting: lighting.set_color(color))
 
+    def set_lighting_colorful(self, enabled: bool) -> bool:
+        return self._mutate_lighting(
+            lambda lighting: lighting.set_colorful(enabled)
+        )
+
     def set_lighting_key_color(
         self, index: int, color: tuple[int, int, int] | str
     ) -> bool:

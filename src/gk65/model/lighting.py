@@ -44,12 +44,14 @@ class LedEffect:
     ``mode`` is the 1-based value used by the original text resources
     (``tc_led_mode1`` = 1).  ``led_option`` preserves the raw ``Cfg.ini``
     ``LedOptN`` row so the capability flags can always be traced back to the
-    evidence instead of being invented in the UI.
+    evidence instead of being invented in the UI.  ``description`` is
+    plain-English help text for the UI, derived from the OEM mode name.
     """
 
     mode: int
     name: str
     led_option: tuple[int, int, int, int] = (0, 0, 0, 0)
+    description: str = ""
 
     @property
     def supports_speed(self) -> bool:
@@ -114,8 +116,33 @@ LED_EFFECT_NAMES: tuple[str, ...] = (
     "Custom",
 )
 
+#: Plain-English descriptions, aligned with ``LED_EFFECT_NAMES``.
+LED_EFFECT_DESCRIPTIONS: tuple[str, ...] = (
+    "Lighting off.",
+    "A swirl of light spins around the board.",
+    "A wave of light surfs from left to right.",
+    "Keys light up when you press them — light by typing.",
+    "Keys twinkle like stars.",
+    "The whole board gently breathes in and out.",
+    "Ripples spread from pressed keys.",
+    "Steady backlight at your chosen colour.",
+    "A spectrum wave rolls across the keyboard.",
+    "Waves surf outward from the centre.",
+    "A snake of light chases across the middle rows.",
+    "A glowing pattern drifts across the keys.",
+    "Keys light in a heart shape.",
+    "Colour fountains burst from the keys.",
+    "Keys blink like traffic lights.",
+    "A snake that grows as it moves — classic Nokia style.",
+    "Keys dance in a wild, random pattern.",
+    "Light surfs across in a cross pattern.",
+    "The whole board cycles through the full spectrum.",
+    "Random colour fountains burst from the keys.",
+    "Your own colour per key — click keys on the board to paint them.",
+)
+
 LED_EFFECTS: tuple[LedEffect, ...] = tuple(
-    LedEffect(mode, name, LED_OPTIONS[mode - 1])
+    LedEffect(mode, name, LED_OPTIONS[mode - 1], LED_EFFECT_DESCRIPTIONS[mode - 1])
     for mode, name in enumerate(LED_EFFECT_NAMES, start=1)
 )
 
@@ -187,6 +214,9 @@ class LightingState:
     speed: int = 4
     direction: str = "forward"
     color: tuple[int, int, int] = (255, 0, 0)
+    #: Multi-colour ("Colorful" in the OEM): cycle through many colours
+    #: instead of one static colour.  Sends nColor=0 (see lighting_protocol).
+    colorful: bool = False
     key_colors: dict[int, tuple[int, int, int]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -200,6 +230,8 @@ class LightingState:
         _check_int("speed", self.speed, 0, MAX_SPEED)
         if self.direction not in DIRECTIONS:
             raise LightingError(f"unknown direction: {self.direction!r}")
+        if not isinstance(self.colorful, bool):
+            raise LightingError("colorful must be a boolean")
         self.color = _check_color(self.color)
         self.key_colors = _check_key_colors(self.key_colors)
 
@@ -252,6 +284,13 @@ class LightingState:
         if isinstance(color, str):
             color = parse_hex_color(color)
         self.color = _check_color(color)
+        # Choosing one static colour supersedes multi-colour mode.
+        self.colorful = False
+
+    def set_colorful(self, enabled: bool) -> None:
+        if not isinstance(enabled, bool):
+            raise LightingError("colorful must be a boolean")
+        self.colorful = enabled
 
     def reset(self) -> None:
         defaults = LightingState(**STOCK_LIGHTING)
@@ -261,6 +300,7 @@ class LightingState:
         self.speed = defaults.speed
         self.direction = defaults.direction
         self.color = defaults.color
+        self.colorful = False
         self.key_colors = {}
 
     def set_key_color(self, index: int, color: tuple[int, int, int] | str) -> None:
@@ -294,7 +334,8 @@ class LightingState:
             return "Lighting off"
         if self.effect == 1:
             return "Lighting off"
-        parts = [self.effect_name, f"{self.brightness * 10}%", self.color_hex]
+        colour_word = "multi-colour" if self.colorful else self.color_hex
+        parts = [self.effect_name, f"{self.brightness * 10}%", colour_word]
         if self.supports_speed:
             parts.insert(1, f"speed {self.speed}")
         return " · ".join(parts)
@@ -307,6 +348,7 @@ class LightingState:
             "speed": self.speed,
             "direction": self.direction,
             "color": list(self.color),
+            "colorful": self.colorful,
             "key_colors": {
                 str(index): list(color)
                 for index, color in sorted(self.key_colors.items())
@@ -328,6 +370,7 @@ class LightingState:
             speed = int(data.get("speed", STOCK_LIGHTING["speed"]))
             direction = data.get("direction", STOCK_LIGHTING["direction"])
             raw_color = data.get("color", STOCK_LIGHTING["color"])
+            colorful = data.get("colorful", False)
             raw_key_colors = data.get("key_colors", {})
         except (TypeError, ValueError) as exc:
             raise LightingError(f"invalid lighting data: {exc}") from exc
@@ -338,6 +381,7 @@ class LightingState:
             speed=speed,
             direction=direction,
             color=_check_color(raw_color),
+            colorful=bool(colorful),
             key_colors=_check_key_colors(raw_key_colors),
         )
 

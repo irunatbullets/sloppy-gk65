@@ -17,6 +17,12 @@ Main LED parameters -- ``SetLED`` (``0x4382b0``)::
   For field 3 values ``8``/``9`` it sends ``index + 1`` when the per-mode
   direction value is ``0`` and ``0`` otherwise; the direction interpretation
   is **probable**.
+* Multi-colour ("Colorful"): ``nColor = 0``.  In the OEM caller
+  (``0x438a9c``) that is the value produced when its colour-mode flag is
+  set for field-3 ``8``/``9`` modes (e.g. Lighting by press); sloppy65
+  sends ``0`` for the Colorful choice in every colour-capable mode.
+  Definitive confirmation is one OEM VM capture with Colorful selected,
+  or a supervised hardware test (see docs/protocol.md).
 
 Side LED -- ``SetSideLED`` (``0x438440``)::
 
@@ -127,7 +133,9 @@ def build_led_parameters(state: LightingState) -> bytes:
     option = LED_OPTIONS[state.effect - 1]
     n_led = option[0]
     field3 = option[3]
-    if field3 == 0:
+    if state.colorful:
+        color_index = 0  # multi-colour ("Colorful") choice
+    elif field3 == 0:
         color_index = 0
     elif field3 in (8, 9):
         color_index = (

@@ -307,6 +307,12 @@ class LightingPage(Gtk.Box):
             flow.append(button)
 
         box.append(flow)
+
+        self._effect_description = Gtk.Label(label="")
+        self._effect_description.set_xalign(0)
+        self._effect_description.set_wrap(True)
+        self._effect_description.add_css_class("dim-label")
+        box.append(self._effect_description)
         return box
 
     def _build_controls(self) -> Gtk.Widget:
@@ -330,11 +336,24 @@ class LightingPage(Gtk.Box):
             selected=0, on_selected=self._on_palette_selected
         )
         self._color_selector.set_valign(Gtk.Align.CENTER)
-        color_row = Adw.ActionRow(
-            title="Static colour",
-            subtitle="Only colours the device palette supports are shown",
+        self._colorful_button = Gtk.ToggleButton(label="Colorful")
+        self._colorful_button.add_css_class("pill")
+        self._colorful_button.add_css_class("colorful-toggle")
+        self._colorful_button.set_valign(Gtk.Align.CENTER)
+        self._colorful_button.set_tooltip_text(
+            "Multi-colour: cycle through many colours instead of one "
+            "static colour (the OEM's Colorful choice)"
         )
-        color_row.add_suffix(self._color_selector)
+        self._colorful_button.connect("toggled", self._on_colorful_toggled)
+        color_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        color_box.set_valign(Gtk.Align.CENTER)
+        color_box.append(self._color_selector)
+        color_box.append(self._colorful_button)
+        color_row = Adw.ActionRow(
+            title="Colour",
+            subtitle="Pick one static colour, or Colorful for multi-colour",
+        )
+        color_row.add_suffix(color_box)
         self._color_row = color_row
         group.add(color_row)
 
@@ -345,8 +364,14 @@ class LightingPage(Gtk.Box):
         self._brightness.set_hexpand(True)
         self._brightness.set_size_request(180, -1)
         self._brightness.connect("value-changed", self._on_brightness_changed)
+        self._brightness_value = Gtk.Label(label="9/10")
+        self._brightness_value.add_css_class("dim-label")
+        brightness_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        brightness_box.set_valign(Gtk.Align.CENTER)
+        brightness_box.append(self._brightness)
+        brightness_box.append(self._brightness_value)
         brightness_row = Adw.ActionRow(title="Brightness")
-        brightness_row.add_suffix(self._brightness)
+        brightness_row.add_suffix(brightness_box)
         self._brightness_row = brightness_row
         group.add(brightness_row)
 
@@ -357,8 +382,14 @@ class LightingPage(Gtk.Box):
         self._speed.set_hexpand(True)
         self._speed.set_size_request(180, -1)
         self._speed.connect("value-changed", self._on_speed_changed)
+        self._speed_value = Gtk.Label(label="4/10")
+        self._speed_value.add_css_class("dim-label")
+        speed_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        speed_box.set_valign(Gtk.Align.CENTER)
+        speed_box.append(self._speed)
+        speed_box.append(self._speed_value)
         speed_row = Adw.ActionRow(title="Effect speed")
-        speed_row.add_suffix(self._speed)
+        speed_row.add_suffix(speed_box)
         self._speed_row = speed_row
         group.add(speed_row)
 
@@ -388,6 +419,10 @@ class LightingPage(Gtk.Box):
                 self._color_selector.clear()
             else:
                 self._color_selector.set_selected(index)
+            self._colorful_button.set_active(lighting.colorful)
+            self._effect_description.set_text(lighting.led_effect.description)
+            self._brightness_value.set_text(f"{lighting.brightness}/10")
+            self._speed_value.set_text(f"{lighting.speed}/10")
             for mode, button in self._preset_buttons.items():
                 button.set_active(mode == lighting.effect)
             self._summary.set_text(lighting.summary())
@@ -410,6 +445,8 @@ class LightingPage(Gtk.Box):
         self._speed_row.set_sensitive(active and lighting.supports_speed)
         self._direction_row.set_sensitive(active and lighting.supports_direction)
         self._color_row.set_sensitive(active and lighting.supports_color)
+        self._color_selector.set_sensitive(not lighting.colorful)
+        self._colorful_button.set_sensitive(active and lighting.supports_color)
         self._paint_toggle.set_sensitive(lighting.effect == 21)
 
     # ------------------------------------------------------------------
@@ -439,6 +476,11 @@ class LightingPage(Gtk.Box):
         if self._refreshing:
             return
         self._controller.set_lighting_color(palette_color(index))
+
+    def _on_colorful_toggled(self, button: Gtk.ToggleButton) -> None:
+        if self._refreshing:
+            return
+        self._controller.set_lighting_colorful(button.get_active())
 
     def _on_brightness_changed(self, scale: Gtk.Scale) -> None:
         if self._refreshing:

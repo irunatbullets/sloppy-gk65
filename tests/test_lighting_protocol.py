@@ -81,6 +81,15 @@ def test_led_parameters_layout_for_direction_mode():
     assert build_led_parameters(state)[-1] == 0x00
 
 
+def test_led_parameters_colorful_sends_zero():
+    # Colorful (multi-colour) for Lighting by press: nColor = 0.
+    state = LightingState(effect=4, speed=4, brightness=9, direction="forward")
+    state.set_colorful(True)
+    assert build_led_parameters(state) == bytes(
+        [CMD_LED_PARAMS, 0x01, 0x00, 0x00, 0x03, 0x04, 0x09, 0x00]
+    )
+
+
 def test_led_parameters_off_when_disabled():
     state = LightingState(effect=4)
     state.set_enabled(False)

@@ -30,21 +30,6 @@ SelectCallback = Callable[[int], None]
 _RADIUS = 8.0
 
 
-def _linear_gradient(cr: cairo.Context, x0: float, y0: float, x1: float, y1: float):
-    """Create a linear gradient across pycairo versions.
-
-    pycairo >= 1.24 exposes ``cairo.LinearGradient``; older bindings had
-    ``Context.create_linear_gradient`` (removed in some builds, which
-    broke the board draw in 1.28).  Prefer the module constructor.
-    """
-    factory = getattr(cairo, "LinearGradient", None) or getattr(
-        cr, "create_linear_gradient", None
-    )
-    if factory is None:  # pragma: no cover - no gradient support at all
-        return cairo.SolidPattern(1.0, 1.0, 1.0)
-    return factory(x0, y0, x1, y1)
-
-
 def _rounded_rectangle(
     cr: cairo.Context, x: float, y: float, width: float, height: float, radius: float
 ) -> None:
@@ -220,17 +205,12 @@ class KeyboardBoard(Gtk.DrawingArea):
                 fill = palette["default_fill"]
                 border = palette["default_border"]
 
-            # Soft drop shadow, then the keycap face with a light gradient.
+            # Soft drop shadow, then the flat keycap face.
             _rounded_rectangle(cr, key.x, key.y + 1.5, key.width, key.height, _RADIUS)
             cr.set_source_rgba(0.0, 0.0, 0.0, 0.10)
             cr.fill()
             _rounded_rectangle(cr, key.x, key.y, key.width, key.height, _RADIUS)
             cr.set_source_rgba(*fill)
-            cr.fill_preserve()
-            sheen = _linear_gradient(cr, key.x, key.y, key.x, key.y + key.height)
-            sheen.add_color_stop_rgba(0.0, 1.0, 1.0, 1.0, 0.10)
-            sheen.add_color_stop_rgba(0.5, 1.0, 1.0, 1.0, 0.0)
-            cr.set_source(sheen)
             cr.fill_preserve()
             cr.set_source_rgba(*border)
             cr.set_line_width(1.0)
@@ -282,7 +262,10 @@ class KeyboardBoard(Gtk.DrawingArea):
         base_r, base_g, base_b = (component / 255 for component in lighting.color)
 
         hue = None
-        if effect in (9, 19, 14, 15, 20):  # spectrum-like modes
+        if lighting.colorful:
+            # Multi-colour preview: spectrum varies across the board.
+            hue = (key.col * 0.055 + key.row * 0.12) % 1.0
+        elif effect in (9, 19, 14, 15, 20):  # spectrum-like modes
             hue = (key.col * 0.055 + key.row * 0.12) % 1.0
         elif effect == 2:  # twirl
             hue = ((key.col + key.row) * 0.04) % 1.0
