@@ -507,9 +507,9 @@ class MainWindow(Adw.ApplicationWindow):
 
         self._base_layer_button = Gtk.ToggleButton(label="Base")
         self._base_layer_button.set_active(True)
-        self._base_layer_button.set_valign(Gtk.Align.CENTER)
+        self._base_layer_button.set_valign(Gtk.Align.END)
         self._fn_layer_button = Gtk.ToggleButton(label="Fn")
-        self._fn_layer_button.set_valign(Gtk.Align.CENTER)
+        self._fn_layer_button.set_valign(Gtk.Align.END)
         self._fn_layer_button.set_group(self._base_layer_button)
         self._base_layer_button.connect(
             "toggled", self._on_layer_toggled, LAYER_BASE
@@ -517,12 +517,12 @@ class MainWindow(Adw.ApplicationWindow):
         self._fn_layer_button.connect("toggled", self._on_layer_toggled, LAYER_FN)
         layer_link = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
         layer_link.add_css_class("linked")
-        layer_link.set_valign(Gtk.Align.CENTER)
+        layer_link.set_valign(Gtk.Align.END)
         layer_link.append(self._base_layer_button)
         layer_link.append(self._fn_layer_button)
         header_row.append(layer_link)
         self._compare_button = Gtk.ToggleButton()
-        self._compare_button.set_valign(Gtk.Align.CENTER)
+        self._compare_button.set_valign(Gtk.Align.END)
         self._compare_button.set_tooltip_text(
             "Show the other layer's assignment on each key"
         )
