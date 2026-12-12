@@ -552,16 +552,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._assignments_container = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL, spacing=6
         )
-        assignments_title = Gtk.Label(label="Current assignments")
-        assignments_title.set_xalign(0)
-        assignments_title.add_css_class("heading")
-        self._assignments_container.append(assignments_title)
-        assignments_desc = Gtk.Label(
-            label="Every key that differs from the factory layout, by layer."
-        )
-        assignments_desc.set_xalign(0)
-        assignments_desc.add_css_class("dim-label")
-        self._assignments_container.append(assignments_desc)
+        self._assignments_container.append(self._assignments_heading())
         self._assignments_list = Gtk.ListBox()
         self._assignments_list.set_selection_mode(Gtk.SelectionMode.NONE)
         self._assignments_list.add_css_class("boxed-list")
@@ -582,13 +573,37 @@ class MainWindow(Adw.ApplicationWindow):
         self._reset_button.connect("clicked", self._on_reset_remaps)
         left_column.append(self._reset_button)
         bottom.append(left_column)
-        bottom.append(self._build_inspector_card())
+
+        # Right column: an invisible copy of the assignments header
+        # spaces the editor card so its top aligns exactly with the
+        # top of the assignments list on the left.
+        right_column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        spacer = self._assignments_heading()
+        spacer.set_opacity(0.0)
+        right_column.append(spacer)
+        right_column.append(self._build_inspector_card())
+        bottom.append(right_column)
         box.append(bottom)
 
         self._keys_page = box
         self._view_stack.add_titled(box, "keys", "Keyboard").set_icon_name(
             "input-keyboard-symbolic"
         )
+
+    def _assignments_heading(self) -> Gtk.Widget:
+        """Fixed header block above the assignments list (title + description)."""
+        heading = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        title = Gtk.Label(label="Current assignments")
+        title.set_xalign(0)
+        title.add_css_class("heading")
+        heading.append(title)
+        desc = Gtk.Label(
+            label="Every key that differs from the factory layout, by layer."
+        )
+        desc.set_xalign(0)
+        desc.add_css_class("dim-label")
+        heading.append(desc)
+        return heading
 
     def _build_inspector_card(self) -> Gtk.Widget:
         """Selected-key editor card (bottom-right of the Keys page)."""
