@@ -62,7 +62,9 @@ def _draw_centered_text(
     cr.set_font_size(size)
     shown = text
     while len(shown) > 1 and cr.text_extents(shown).x_advance > max_width:
-        shown = shown[:-1] + "…"
+        # Cut progressively from the original text (cutting the
+        # ellipsised string would loop forever on the same suffix).
+        shown = text[: len(shown) - 2] + "…" if len(shown) > 2 else "…"
     extents = cr.text_extents(shown)
     font = cr.font_extents()  # (ascent, descent, ...) plain tuple in pycairo
     cr.set_source_rgba(*color)

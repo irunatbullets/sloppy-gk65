@@ -39,7 +39,7 @@ def test_keycap_paint_calls():
     """Exercise the exact paint calls _draw uses (shadow + fill + stroke)
     on an offscreen surface; widget creation itself needs a display."""
     cairo = pytest.importorskip("cairo")
-    from gk65.ui.keyboard_view import _rounded_rectangle
+    from gk65.ui.keyboard_view import _draw_centered_text, _rounded_rectangle
 
     surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 200, 80)
     cr = cairo.Context(surface)
@@ -52,6 +52,10 @@ def test_keycap_paint_calls():
     cr.set_source_rgba(0.0, 0.0, 0.0, 1.0)
     cr.set_line_width(1.0)
     cr.stroke()  # must not raise
+    # Toy-text path (no PangoCairo converter needed) incl. ellipsising
+    # a long label into a tiny width - must terminate and paint.
+    _draw_centered_text(cr, "Bksp", 70, 42, 110, 12, True, (1, 1, 1, 1))
+    _draw_centered_text(cr, "→ VeryLongTargetLabel", 160, 42, 24, 11, False, (1, 1, 1, 1))
 
 
 def test_key_chooser_rows_are_activatable_for_click_selection():
