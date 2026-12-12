@@ -91,7 +91,7 @@ class KeyboardBoard(Gtk.DrawingArea):
         self.set_content_width(self._layout.virtual_width)
         # Taller board than the original 200 (keys were cramped), but
         # not so tall it pushes the editor/assignments off-screen.
-        self.set_size_request(520, 240)
+        self.set_size_request(520, 270)
         self.set_vexpand(False)
         self.set_draw_func(self._draw)
         self.set_has_tooltip(True)
@@ -191,7 +191,7 @@ class KeyboardBoard(Gtk.DrawingArea):
                     else key.x + key.width + 6
                 )
                 cap_w = min(
-                    max(key.width, pitch_x * 0.84), right_bound - left_bound
+                    max(key.width, pitch_x * 0.80), right_bound - left_bound
                 )
                 cap_x = key.x + (key.width - cap_w) / 2
                 cap_x = max(cap_x, left_bound)
@@ -199,7 +199,7 @@ class KeyboardBoard(Gtk.DrawingArea):
                     cap_x = max(cap_x, prev_right + 3)
                 cap_x = min(cap_x, right_bound - cap_w)
                 pitch_y = pitch_y_by_row[row]
-                cap_h = max(key.height, pitch_y * 0.80)
+                cap_h = max(key.height, pitch_y * 0.76)
                 cap_y = key.y + (key.height - cap_h) / 2
                 rects[key.matrix_index] = (cap_x, cap_y, cap_w, cap_h)
                 prev_right = cap_x + cap_w
