@@ -172,14 +172,22 @@ class KeyboardBoard(Gtk.DrawingArea):
             )
             cell_band[row] = (cell_top, cell_bottom)
 
+        # Uniform cap height for every row (mockup caps are all the
+        # same height): median row pitch * 0.84, centred on each key.
+        row_tops = sorted(top for top, _bottom, _row in row_order)
+        pitches_y = [
+            b - a for a, b in zip(row_tops, row_tops[1:]) if b > a
+        ]
+        pitches_y.sort()
+        uniform_cap_h = pitches_y[len(pitches_y) // 2] * 0.84 if pitches_y else 36.0
+
         rects: dict[int, tuple[float, float, float, float]] = {}
         cells: dict[int, tuple[float, float, float, float]] = {}
         for row, keys in rows.items():
             ordered = sorted(keys, key=lambda k: k.x)
             cell_top, cell_bottom = cell_band[row]
             cell_h = cell_bottom - cell_top
-            cap_h = cell_h * 0.84
-            cap_y = cell_top + (cell_h - cap_h) / 2
+            cap_h = uniform_cap_h
             for i, key in enumerate(ordered):
                 cell_left = (
                     0.0
@@ -194,6 +202,7 @@ class KeyboardBoard(Gtk.DrawingArea):
                 cell_w = cell_right - cell_left
                 cap_w = cell_w * 0.84
                 cap_x = cell_left + (cell_w - cap_w) / 2
+                cap_y = key.y + (key.height - cap_h) / 2
                 rects[key.matrix_index] = (cap_x, cap_y, cap_w, cap_h)
                 cells[key.matrix_index] = (
                     cell_left,
