@@ -88,8 +88,9 @@ class KeyboardBoard(Gtk.DrawingArea):
         self._last_drag_key: int | None = None
 
         self.set_content_width(self._layout.virtual_width)
-        # Taller board: keys are the workspace, so give them the height.
-        self.set_size_request(520, 300)
+        # Taller board than the original 200 (keys were cramped), but
+        # not so tall it pushes the editor/assignments off-screen.
+        self.set_size_request(520, 240)
         self.set_vexpand(False)
         self.set_draw_func(self._draw)
         self.set_has_tooltip(True)
