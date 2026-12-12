@@ -8,6 +8,9 @@ development notes exercises real widget construction.
 import pytest
 
 gi = pytest.importorskip("gi")
+# keyboard_view imports cairo at module level; without it the whole UI
+# module cannot load, so skip rather than error during collection.
+pytest.importorskip("cairo")
 
 try:
     gi.require_version("Gtk", "4.0")
