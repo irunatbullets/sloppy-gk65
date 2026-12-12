@@ -126,9 +126,10 @@ so the only way to see the real result is to send and look at the keyboard.
 ### Macros page
 
 Create a macro, add key-press and delay steps, then bind it to a key from
-the key picker (Macros section). Honest status: macros are uploaded and
-binding is implemented, but playback on the physical keyboard is **not yet
-verified** — test carefully, and the factory restore below is your way back.
+the key picker (Macros section). Playback is **verified working** for the
+Repeat and While held modes (2026-12-12). The **Play once** mode is not yet
+working — its record format has one undecoded byte; the editor warns you
+when it's selected.
 
 ### Settings page
 
@@ -214,7 +215,7 @@ verification. For firmware recovery, use the Windows VM guide.
 | Key remapping (Base + Fn) | Working; verified on hardware by typing, including the live readout |
 | Lighting effects & Colorful multi-colour | Working; verified on hardware |
 | Per-key colours (Custom effect) | Working; verified on hardware |
-| Macros | Implemented and uploaded; playback **not yet verified** on hardware |
+| Macros | Playback **verified** for Repeat/While held (2026-12-12); Play once variant not yet working (one record byte undecoded) |
 | Configuration read-back | Impossible — the firmware doesn't offer it (the OEM app is write-only too) |
 | Side LED strip | Not implemented (command decoded, meaning unknown) |
 | Firmware update | Not in this app — use the Windows VM + OEM utility |

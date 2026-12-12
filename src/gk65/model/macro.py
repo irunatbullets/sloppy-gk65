@@ -111,7 +111,10 @@ class Macro:
     name: str
     id: str = field(default_factory=lambda: uuid4().hex)
     steps: list[MacroStep] = field(default_factory=list)
-    loop_mode: str = "once"
+    # Default to Repeat: Play once uses record variant 0xF3, whose
+    # byte 3 is not yet decoded (playback unverified for that variant
+    # only; Repeat/While held verified on hardware 2026-12-12).
+    loop_mode: str = "repeat"
     loop_count: int = 1
 
     def __post_init__(self) -> None:

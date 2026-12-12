@@ -899,9 +899,9 @@ class MainWindow(Adw.ApplicationWindow):
         content_toolbar.add_top_bar(content_header)
         macro_notice = Adw.Banner(
             title=(
-                "Beta: macros are uploaded when a key is bound to one, but "
-                "playback on the keyboard is not yet verified. Please report "
-                "whether yours plays back."
+                "Beta: macro playback verified for Repeat/While held "
+                "(2026-12-12). Play once is not yet working — "
+                "please report what you see."
             )
         )
         macro_notice.set_revealed(True)

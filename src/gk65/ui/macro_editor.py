@@ -134,6 +134,11 @@ class MacroEditor(Adw.Bin):
             if not self._name_row.has_focus():
                 self._name_row.set_text(macro.name)
             self._loop_row.set_selected(LOOP_MODES.index(macro.loop_mode))
+            self._loop_row.set_subtitle(
+                "Not yet verified on hardware — Repeat and While held work"
+                if macro.loop_mode == "once"
+                else ""
+            )
             self._count_row.set_visible(macro.loop_mode == "repeat")
             self._count_row.set_value(macro.loop_count)
         finally:

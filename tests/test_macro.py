@@ -19,8 +19,8 @@ def test_create_macro_with_defaults():
     assert macro.name == "Typing"
     assert macro.step_count == 0
     assert macro.duration_ms == 0
-    assert macro.loop_mode == "once"
-    assert macro.loop_label == LOOP_MODE_LABELS["once"]
+    assert macro.loop_mode == "repeat"
+    assert macro.loop_label == LOOP_MODE_LABELS["repeat"]
 
 
 def test_key_and_delay_steps():

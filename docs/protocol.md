@@ -398,6 +398,14 @@ record dialect rather than to the upload encoding, which matches the OEM
 (`A7`/`A8` packets and the `0x43b740` serialiser were re-checked against
 the LWKB functions `0x43a350`/`0x43a1c0`/`0x43b740`).
 
+**Update 2026-12-12 (verified by user):** with loop mode Repeat
+(variant `0xF1`, byte 3 = 0 as decoded), a macro bound to a key plays back
+on the physical keyboard — the whole upload + binding + record path is
+correct. The `0xF3` (Play once) variant does not play with byte 3 = 0, as
+expected while macro field `+0x68` is undecoded. New macros now default
+to Repeat; the editor warns on Play once. One OEM macro-bind capture in
+the VM (Play once) would give the byte-3 value directly.
+
 ### OEM macro file (`*.mly`, confirmed)
 
 The original utility also stores macros on disk in fixed-size `0x7F6` (2038)
