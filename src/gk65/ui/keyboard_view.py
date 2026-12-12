@@ -146,63 +146,62 @@ class KeyboardBoard(Gtk.DrawingArea):
         return scale, offset_x, offset_y
 
     def _compute_cap_rects(self) -> dict[int, tuple[float, float, float, float]]:
-        """Expanded keycap rectangles, centred on each layout key.
+        """Keycap rectangles filling midpoint cells between keys.
 
         The layout's virtual coordinates leave very wide gaps between
-        keys; the reference mockup's caps nearly fill their pitch.
-        Expand each cap toward its neighbours' pitch (clamped so caps
-        never overlap), keeping the original centre.
+        keys; the mockup's caps fill their cell with a uniform gap.
+        Each key's cell spans the midpoints to its neighbours (board
+        edges at the ends); the cap fills 84% of the cell, centred.
+        Cells are stored separately for hit-testing (clicking the gap
+        still selects the nearest key).
         """
         rows: dict[int, list[KeyDefinition]] = {}
         for key in self._layout:
             rows.setdefault(key.row, []).append(key)
         row_order = sorted(
-            (min(k.y for k in keys), row) for row, keys in rows.items()
+            (min(k.y for k in keys), max(k.y + k.height for k in keys), row)
+            for row, keys in rows.items()
         )
-        pitch_y_by_row: dict[int, float] = {}
-        ys = [y for y, _row in row_order]
-        for idx, (y, row) in enumerate(row_order):
-            if idx + 1 < len(ys):
-                pitch_y_by_row[row] = ys[idx + 1] - y
-            elif idx > 0:
-                pitch_y_by_row[row] = y - ys[idx - 1]
-            else:
-                pitch_y_by_row[row] = 44.0
+        cell_band: dict[int, tuple[float, float]] = {}
+        for idx, (top, bottom, row) in enumerate(row_order):
+            cell_top = 0.0 if idx == 0 else (row_order[idx - 1][1] + top) / 2
+            cell_bottom = (
+                float(self._layout.virtual_height)
+                if idx == len(row_order) - 1
+                else (bottom + row_order[idx + 1][0]) / 2
+            )
+            cell_band[row] = (cell_top, cell_bottom)
 
         rects: dict[int, tuple[float, float, float, float]] = {}
+        cells: dict[int, tuple[float, float, float, float]] = {}
         for row, keys in rows.items():
             ordered = sorted(keys, key=lambda k: k.x)
-            prev_right: float | None = None
+            cell_top, cell_bottom = cell_band[row]
+            cell_h = cell_bottom - cell_top
+            cap_h = cell_h * 0.84
+            cap_y = cell_top + (cell_h - cap_h) / 2
             for i, key in enumerate(ordered):
-                pitches = []
-                if i > 0:
-                    pitches.append(key.x - ordered[i - 1].x)
-                if i + 1 < len(ordered):
-                    pitches.append(ordered[i + 1].x - key.x)
-                pitch_x = min(pitches) if pitches else key.width * 1.3
-                left_bound = (
-                    ordered[i - 1].x + ordered[i - 1].width + 3
-                    if i > 0
-                    else max(0.0, key.x - 6)
+                cell_left = (
+                    0.0
+                    if i == 0
+                    else (ordered[i - 1].x + ordered[i - 1].width + key.x) / 2
                 )
-                right_bound = (
-                    ordered[i + 1].x - 3
-                    if i + 1 < len(ordered)
-                    else key.x + key.width + 6
+                cell_right = (
+                    float(self._layout.virtual_width)
+                    if i == len(ordered) - 1
+                    else (key.x + key.width + ordered[i + 1].x) / 2
                 )
-                cap_w = min(
-                    max(key.width, pitch_x * 0.80), right_bound - left_bound
-                )
-                cap_x = key.x + (key.width - cap_w) / 2
-                cap_x = max(cap_x, left_bound)
-                if prev_right is not None:
-                    cap_x = max(cap_x, prev_right + 3)
-                cap_x = min(cap_x, right_bound - cap_w)
-                pitch_y = pitch_y_by_row[row]
-                cap_h = max(key.height, pitch_y * 0.76)
-                cap_y = key.y + (key.height - cap_h) / 2
+                cell_w = cell_right - cell_left
+                cap_w = cell_w * 0.84
+                cap_x = cell_left + (cell_w - cap_w) / 2
                 rects[key.matrix_index] = (cap_x, cap_y, cap_w, cap_h)
-                prev_right = cap_x + cap_w
+                cells[key.matrix_index] = (
+                    cell_left,
+                    cell_top,
+                    cell_w,
+                    cell_h,
+                )
+        self._cell_rects = cells
         return rects
 
     def key_at(self, x: float, y: float) -> KeyDefinition | None:
@@ -212,10 +211,12 @@ class KeyboardBoard(Gtk.DrawingArea):
         layout_x = (x - offset_x) / scale
         layout_y = (y - offset_y) / scale
         for key in self._layout:
-            cap_x, cap_y, cap_w, cap_h = self._cap_rects[key.matrix_index]
+            # Hit-test against full cells, not the inset caps, so the
+            # gaps between caps still select the nearest key.
+            cell_x, cell_y, cell_w, cell_h = self._cell_rects[key.matrix_index]
             if (
-                cap_x <= layout_x <= cap_x + cap_w
-                and cap_y <= layout_y <= cap_y + cap_h
+                cell_x <= layout_x <= cell_x + cell_w
+                and cell_y <= layout_y <= cell_y + cell_h
             ):
                 return key
         return None
