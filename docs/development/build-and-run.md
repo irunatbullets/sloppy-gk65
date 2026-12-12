@@ -86,12 +86,18 @@ On systems without libfuse2:
 - **2026-12-12:** the GUI path was found broken in the frozen app (`gi`
   was not collected because the import is lazy; `ModuleNotFoundError: gi`).
   The build script now forces `--collect-all gi` plus hidden
-  `gi.repository.*` imports, and a local rebuild (188 MB) reaches real
-  GUI rendering under `--smoke-test`. **No release has been published yet**
-  (no tags; the CI workflow has never run) and a clean-machine GUI launch
-  without host GTK libraries is still unverified — the AppImage is not yet
-  a fully self-contained distribution. A Flatpak manifest would be the
-  robust route if that matters.
+  `gi.repository.*` imports, bundles the needed GI typelibs into
+  `gi_typelibs/`, and includes `gi._gi_cairo` when present (Ubuntu splits
+  it into `python3-gi-cairo`). Keycap text was switched from PangoCairo to
+  cairo's toy text API so drawing does not need the cairo foreign
+  converter at all. A CI-built AppImage (workflow run 49010666754) was
+  downloaded and smoke-tested successfully (`--version`, `--list-devices`,
+  GUI `--smoke-test` exit 0). **No release has been published yet** (no
+  tags; manual dispatches produce expiring artifacts only) and a
+  clean-machine launch without host GTK libraries is still unverified —
+  the AppImage is not yet a fully self-contained distribution. A Flatpak
+  manifest would be the robust route if that matters; the AppImage does
+  pick up the host GTK theme, which a Flatpak sandbox largely cannot.
 - The GTK window launch could **not** be verified in the headless agent
   environment (Broadway display init fails there, for the source app too).
   Launch on a real desktop session is still required for visual sign-off.

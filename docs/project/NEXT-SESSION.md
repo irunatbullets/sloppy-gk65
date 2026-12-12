@@ -28,11 +28,13 @@
   - Macro binding record byte 3 (`0xF3` variant) undecoded — one USBPcap
     capture of an OEM macro-bind Apply in the VM settles it; then one
     supervised hardware macro test.
-  - AppImage: no release has been published yet (no tags; workflow has
-    never run). Local build verified for CLI and GUI import/render after
-    the `gi` bundling fix; CI build unverified. Next step: tag `v1.0.0`
-    once the user is happy with the UI, and confirm the workflow run.
-    Long-term, a Flatpak would be the truly self-contained distribution.
+  - AppImage: no release has been published yet (no tags). CI workflow
+    verified end-to-end 2026-12-12 (run 49010666754): the CI-built
+    AppImage was downloaded and smoke-tested successfully (CLI + GUI
+    launch). Next step: tag `v1.0.0` once the user is happy with the UI
+    to publish the first release asset. Long-term, a Flatpak would be
+    the truly self-contained distribution (but wouldn't follow custom
+    host GTK themes the way the AppImage does).
   - Side LED (`AE 07`) argument meanings unknown; app doesn't send it.
   - Reflasher: bootloader entry is gated and hardened (fd re-verification,
     `--device`, strict framing), but there is still no flash path.
