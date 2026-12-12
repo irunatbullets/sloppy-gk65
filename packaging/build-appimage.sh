@@ -46,7 +46,25 @@ echo "Freezing the application with PyInstaller..."
 # (only on the GUI path), which PyInstaller's static analysis misses;
 # without this the AppImage dies with "No module named 'gi'" on launch.
 # The Gtk 4.0 hook in packaging/hooks then collects typelibs/binaries.
+# Explicitly bundle the typelib files the GUI needs as well: the hook
+# alone missed e.g. Gdk-4.0.typelib in the CI (Ubuntu) build, which
+# died with "Namespace Gdk not available" at launch. Typelibs land in
+# _internal/girepository-1.0 and AppRun prepends it to GI_TYPELIB_PATH.
+TYPELIB_ARGS=()
+for _dir in /usr/lib64/girepository-1.0 /usr/lib/x86_64-linux-gnu/girepository-1.0 /usr/lib/girepository-1.0; do
+    if [[ -f "$_dir/Gtk-4.0.typelib" ]]; then
+        for _t in Gtk-4.0 Gdk-4.0 Adw-1 Gio-2.0 GLib-2.0 GObject-2.0 \
+                  Pango-1.0 PangoCairo-1.0 cairo-1.0 GdkPixbuf-2.0 HarfBuzz-1.0; do
+            if [[ -f "$_dir/$_t.typelib" ]]; then
+                TYPELIB_ARGS+=(--add-data "$_dir/$_t.typelib:girepository-1.0")
+            fi
+        done
+        echo "Bundling typelibs from $_dir (${#TYPELIB_ARGS[@]} add-data args)"
+        break
+    fi
+done
 "$PYINSTALLER" --noconfirm --clean --windowed --name GK65 --onedir \
+    "${TYPELIB_ARGS[@]}" \
     --collect-all gi \
     --hidden-import gi.repository.Gtk \
     --hidden-import gi.repository.Adw \
@@ -82,6 +100,7 @@ DESKTOP
 cat > "$APPDIR/AppRun" <<'APPRUN'
 #!/bin/sh
 HERE="$(dirname "$(readlink -f "$0")")"
+export GI_TYPELIB_PATH="$HERE/usr/bin/_internal/girepository-1.0${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
 exec "$HERE/usr/bin/GK65" "$@"
 APPRUN
 chmod +x "$APPDIR/AppRun"
