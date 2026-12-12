@@ -30,6 +30,21 @@ SelectCallback = Callable[[int], None]
 _RADIUS = 8.0
 
 
+def _linear_gradient(cr: cairo.Context, x0: float, y0: float, x1: float, y1: float):
+    """Create a linear gradient across pycairo versions.
+
+    pycairo >= 1.24 exposes ``cairo.LinearGradient``; older bindings had
+    ``Context.create_linear_gradient`` (removed in some builds, which
+    broke the board draw in 1.28).  Prefer the module constructor.
+    """
+    factory = getattr(cairo, "LinearGradient", None) or getattr(
+        cr, "create_linear_gradient", None
+    )
+    if factory is None:  # pragma: no cover - no gradient support at all
+        return cairo.SolidPattern(1.0, 1.0, 1.0)
+    return factory(x0, y0, x1, y1)
+
+
 def _rounded_rectangle(
     cr: cairo.Context, x: float, y: float, width: float, height: float, radius: float
 ) -> None:
@@ -212,9 +227,7 @@ class KeyboardBoard(Gtk.DrawingArea):
             _rounded_rectangle(cr, key.x, key.y, key.width, key.height, _RADIUS)
             cr.set_source_rgba(*fill)
             cr.fill_preserve()
-            sheen = cr.create_linear_gradient(
-                key.x, key.y, key.x, key.y + key.height
-            )
+            sheen = _linear_gradient(cr, key.x, key.y, key.x, key.y + key.height)
             sheen.add_color_stop_rgba(0.0, 1.0, 1.0, 1.0, 0.10)
             sheen.add_color_stop_rgba(0.5, 1.0, 1.0, 1.0, 0.0)
             cr.set_source(sheen)

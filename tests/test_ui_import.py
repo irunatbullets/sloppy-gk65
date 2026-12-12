@@ -32,6 +32,30 @@ def test_ui_classes_are_exposed():
     assert issubclass(MainWindow, Adw.ApplicationWindow)
 
 
+def test_keycap_sheen_gradient_paints():
+    """Regression: pycairo 1.28 has no Context.create_linear_gradient.
+
+    Exercise the exact paint calls _draw uses for the keycap sheen on an
+    offscreen surface (widget creation itself needs a display).
+    """
+    cairo = pytest.importorskip("cairo")
+    from gk65.ui.keyboard_view import _linear_gradient, _rounded_rectangle
+
+    surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 200, 80)
+    cr = cairo.Context(surface)
+    _rounded_rectangle(cr, 10, 10, 150, 40, 8)
+    cr.set_source_rgba(0.2, 0.5, 0.9, 0.5)
+    cr.fill_preserve()
+    sheen = _linear_gradient(cr, 10, 10, 10, 50)
+    sheen.add_color_stop_rgba(0.0, 1.0, 1.0, 1.0, 0.10)
+    sheen.add_color_stop_rgba(0.5, 1.0, 1.0, 1.0, 0.0)
+    cr.set_source(sheen)
+    cr.fill_preserve()
+    cr.set_source_rgba(0.0, 0.0, 0.0, 1.0)
+    cr.set_line_width(1.0)
+    cr.stroke()  # must not raise
+
+
 def test_key_chooser_rows_are_activatable_for_click_selection():
     """Adw.ActionRow defaults to non-activatable; a click must still choose."""
     from gk65.ui.key_chooser import KeyChooserDialog
