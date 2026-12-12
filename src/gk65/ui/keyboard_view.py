@@ -1,7 +1,7 @@
 """Interactive keyboard board rendered from the GK65 layout.
 
 The widget is deliberately self-contained: it reads the controller's keymap,
-paints the physical layout with Cairo/Pango and reports the matrix index of a
+paints the physical layout with Cairo and reports the matrix index of a
 clicked key.  It performs no device I/O.
 """
 
@@ -15,10 +15,12 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
-gi.require_version("Pango", "1.0")
-gi.require_version("PangoCairo", "1.0")
+# NOTE: no Pango/PangoCairo here. Passing a cairo.Context into
+# PangoCairo needs PyGObject's cairo foreign converter (_gi_cairo),
+# which some distros (Ubuntu python3-gi) do not ship; the frozen
+# AppImage died on it. Keycap text uses cairo's toy text API instead.
 
-from gi.repository import Gdk, Gtk, Pango, PangoCairo  # noqa: E402
+from gi.repository import Gdk, Gtk  # noqa: E402
 
 from ..application import AppController  # noqa: E402
 from ..model.keymap import LAYER_BASE, LAYER_FN, LAYER_LABELS  # noqa: E402
@@ -38,6 +40,35 @@ _HARDWARE_SHORT = {
     0x08: "Effect",
     0x0C: "WinLock",
 }
+
+
+def _draw_centered_text(
+    cr: cairo.Context,
+    text: str,
+    cx: float,
+    cy: float,
+    max_width: float,
+    size: float,
+    bold: bool,
+    color: tuple[float, float, float, float],
+) -> None:
+    """Draw one centred line of keycap text with cairo's toy API."""
+    cr.save()
+    cr.select_font_face(
+        "Sans",
+        cairo.FONT_SLANT_NORMAL,
+        cairo.FONT_WEIGHT_BOLD if bold else cairo.FONT_WEIGHT_NORMAL,
+    )
+    cr.set_font_size(size)
+    shown = text
+    while len(shown) > 1 and cr.text_extents(shown).x_advance > max_width:
+        shown = shown[:-1] + "…"
+    extents = cr.text_extents(shown)
+    font = cr.font_extents()  # (ascent, descent, ...) plain tuple in pycairo
+    cr.set_source_rgba(*color)
+    cr.move_to(cx - extents.x_advance / 2, cy + (font[0] - font[1]) / 2)
+    cr.show_text(shown)
+    cr.restore()
 
 
 def _board_target_label(binding) -> str:
@@ -446,17 +477,6 @@ class KeyboardBoard(Gtk.DrawingArea):
             cr.stroke()
 
             label = key.short_label
-            layout = PangoCairo.create_layout(cr)
-            layout.set_alignment(Pango.Alignment.CENTER)
-            layout.set_ellipsize(Pango.EllipsizeMode.END)
-            layout.set_width(int((cap_w - 6) * Pango.SCALE))
-            layout.set_font_description(
-                Pango.FontDescription.from_string(
-                    "Sans 11" if len(label) <= 1 else "Sans 9.5"
-                )
-            )
-            layout.set_text(label, -1)
-            text_w, text_h = layout.get_pixel_size()
             # Dark text on bright colours (white/yellow/cyan...),
             # light text on dark ones; dimmed when the effect is off.
             luminance = (0.2126 * red + 0.7152 * green + 0.0722 * blue) * alpha
@@ -466,12 +486,16 @@ class KeyboardBoard(Gtk.DrawingArea):
                 text_color = (0.10, 0.10, 0.12, 0.92)
             else:
                 text_color = (0.95, 0.95, 0.97, 0.9)
-            cr.set_source_rgba(*text_color)
-            cr.move_to(
-                cap_x + (cap_w - text_w) / 2,
-                cap_y + (cap_h - text_h) / 2,
+            _draw_centered_text(
+                cr,
+                label,
+                cap_x + cap_w / 2,
+                cap_y + cap_h / 2,
+                cap_w - 6,
+                11 if len(label) <= 1 else 9.5,
+                False,
+                text_color,
             )
-            PangoCairo.show_layout(cr, layout)
         cr.restore()
 
 
@@ -487,56 +511,32 @@ class KeyboardBoard(Gtk.DrawingArea):
         cap_rect: tuple[float, float, float, float] | None = None,
     ) -> None:
         cap_x, cap_y, cap_w, cap_h = cap_rect or (key.x, key.y, key.width, key.height)
-        layout = PangoCairo.create_layout(cr)
-        layout.set_alignment(Pango.Alignment.CENTER)
-        layout.set_ellipsize(Pango.EllipsizeMode.END)
-        layout.set_width(int((cap_w - 6) * Pango.SCALE))
-
         color = palette["dim_text"] if disabled else palette["text"]
+        center_x = cap_x + cap_w / 2
+        center_y = cap_y + cap_h / 2
 
         if secondary is None:
-            size = 11 if len(primary) > 1 else 12.5
-            weight = "Bold " if modified and not disabled else ""
-            layout.set_font_description(
-                Pango.FontDescription.from_string(f"Sans {weight}{size}")
+            _draw_centered_text(
+                cr,
+                primary,
+                center_x,
+                center_y,
+                cap_w - 6,
+                11 if len(primary) > 1 else 12.5,
+                bool(modified and not disabled),
+                color,
             )
-            layout.set_text(primary, -1)
-            text_w, text_h = layout.get_pixel_size()
-            cr.set_source_rgba(*color)
-            cr.move_to(
-                cap_x + (cap_w - text_w) / 2,
-                cap_y + (cap_h - text_h) / 2,
-            )
-            PangoCairo.show_layout(cr, layout)
             return
 
         # Two-line form (wide keys in compare mode, or disabled wide
         # keys): primary label over a secondary line.
-        top = PangoCairo.create_layout(cr)
-        top.set_alignment(Pango.Alignment.CENTER)
-        top.set_ellipsize(Pango.EllipsizeMode.END)
-        top.set_width(int((cap_w - 6) * Pango.SCALE))
-        top.set_font_description(Pango.FontDescription.from_string("Sans 9.5"))
-        top.set_text(primary, -1)
-        top_w, top_h = top.get_pixel_size()
-
-        bottom = PangoCairo.create_layout(cr)
-        bottom.set_alignment(Pango.Alignment.CENTER)
-        bottom.set_ellipsize(Pango.EllipsizeMode.END)
-        bottom.set_width(int((cap_w - 6) * Pango.SCALE))
-        bottom.set_font_description(Pango.FontDescription.from_string("Sans Bold 8.5"))
-        bottom.set_text(secondary or "", -1)
-        bottom_w, bottom_h = bottom.get_pixel_size()
-
-        total = top_h + bottom_h
-        y = cap_y + (cap_h - total) / 2
-        cr.set_source_rgba(*color)
-        cr.move_to(cap_x + (cap_w - top_w) / 2, y)
-        PangoCairo.show_layout(cr, top)
+        _draw_centered_text(
+            cr, primary, center_x, center_y - 6, cap_w - 6, 9.5, False, color
+        )
         accent = palette["changed_border"] if modified and not disabled else color
-        cr.set_source_rgba(*accent)
-        cr.move_to(cap_x + (cap_w - bottom_w) / 2, y + top_h)
-        PangoCairo.show_layout(cr, bottom)
+        _draw_centered_text(
+            cr, secondary, center_x, center_y + 7, cap_w - 6, 8.5, True, accent
+        )
 
     # ------------------------------------------------------------------
     # Interaction
