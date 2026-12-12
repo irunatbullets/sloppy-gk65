@@ -593,7 +593,7 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _build_inspector_card(self) -> Gtk.Widget:
         """Selected-key editor card under the board (mockup layout):
-        header row with status badge + edit button, Base/Fn assignment
+        header row with status badge, Base/Fn assignment
         boxes side by side, and an info note on the right."""
         card = Gtk.Frame()
         card.add_css_class("card")
@@ -614,18 +614,6 @@ class MainWindow(Adw.ApplicationWindow):
         self._inspector_badge.set_valign(Gtk.Align.CENTER)
         self._inspector_badge.set_visible(False)
         header_row.append(self._inspector_badge)
-        header_spacer = Gtk.Box()
-        header_spacer.set_hexpand(True)
-        header_row.append(header_spacer)
-        self._inspector_edit_btn = Gtk.Button.new_from_icon_name(
-            "document-edit-symbolic"
-        )
-        self._inspector_edit_btn.set_valign(Gtk.Align.CENTER)
-        self._inspector_edit_btn.set_tooltip_text(
-            "Edit this key's assignment on the current layer"
-        )
-        self._inspector_edit_btn.connect("clicked", self._inspector_edit)
-        header_row.append(self._inspector_edit_btn)
         inner.append(header_row)
 
         body = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=18)
@@ -714,12 +702,6 @@ class MainWindow(Adw.ApplicationWindow):
         card.set_child(inner)
         return card
 
-    def _inspector_edit(self, _button: Gtk.Button) -> None:
-        if self._selected_key is not None:
-            self._open_key_chooser(
-                self._selected_key, self._controller.current_layer
-            )
-
     def _inspector_change(self, layer: str) -> None:
         if self._selected_key is not None:
             self._open_key_chooser(self._selected_key, layer)
@@ -749,7 +731,6 @@ class MainWindow(Adw.ApplicationWindow):
             self._inspector_info_label.set_text(
                 "Click a key on the board to edit its assignment."
             )
-            self._inspector_edit_btn.set_sensitive(False)
         else:
             physical = self._controller.layout.get(selected)
             self._inspector_title.set_markup(
@@ -778,14 +759,14 @@ class MainWindow(Adw.ApplicationWindow):
                 self._inspector_badge.set_visible(True)
                 self._inspector_info_label.set_text(
                     "This key has been remapped. "
-                    "Use the Change… buttons to edit its assignments."
+                    "The undo icon restores that layer's factory function."
                 )
             else:
                 self._inspector_badge.set_visible(False)
                 self._inspector_info_label.set_text(
-                    "This key uses its factory assignment on both layers."
+                    "This key uses its factory assignment on both layers. "
+                    "Use a Change… button to remap it."
                 )
-            self._inspector_edit_btn.set_sensitive(editable)
         for layer, (keycap_label, value_label, change_btn, reset_btn, disable_btn) in (
             self._inspector_rows.items()
         ):
