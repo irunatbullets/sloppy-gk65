@@ -10,7 +10,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("Pango", "1.0")
 
-from gi.repository import Adw, Gio, GLib, Gtk, Pango  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
 from ..appinfo import __version__  # noqa: E402
 from ..application import AppController, ChangeEvent  # noqa: E402
@@ -176,9 +176,48 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _on_banner_button(self, *_args) -> None:
         if not self._keyboard_ready():
-            self._reconnect_device()
+            from ..transport import gk65_config_permission_problem
+
+            if gk65_config_permission_problem():
+                self._show_permission_fix()
+            else:
+                self._reconnect_device()
         else:
             self._on_new_layout(None)
+
+    def _show_permission_fix(self) -> None:
+        """First-run help: install the one-time udev rule via terminal."""
+        from ..transport import UDEV_SETUP_COMMAND
+
+        dialog = Adw.AlertDialog(
+            heading="Allow the app to talk to your keyboard",
+            body=(
+                "Linux blocks the keyboard's configuration channel by "
+                "default. Run this once in a terminal, enter your "
+                "password when asked, then replug the keyboard:"
+            ),
+        )
+        command_label = Gtk.Label(label=UDEV_SETUP_COMMAND)
+        command_label.set_xalign(0)
+        command_label.set_wrap(True)
+        command_label.set_selectable(True)
+        command_label.add_css_class("monospace")
+        dialog.set_extra_child(command_label)
+        dialog.add_response("close", "Close")
+        dialog.add_response("copy", "Copy Command")
+        dialog.set_response_appearance("copy", Adw.ResponseAppearance.SUGGESTED)
+        dialog.set_default_response("close")
+        dialog.set_close_response("close")
+
+        def on_response(_dialog: Adw.AlertDialog, response: str) -> None:
+            if response == "copy":
+                display = Gdk.Display.get_default()
+                if display is not None:
+                    display.get_clipboard().set_text(UDEV_SETUP_COMMAND)
+                    self._toast("Command copied - paste it in a terminal")
+
+        dialog.connect("response", on_response)
+        dialog.present(self)
 
     def _keyboard_ready(self) -> bool:
         explicit_mock = os.environ.get("GK65_BACKEND", "").strip().lower() == "mock"
@@ -1114,8 +1153,14 @@ class MainWindow(Adw.ApplicationWindow):
         # The read-only Default profile can still be (re)applied to the keyboard.
         self._apply_button.set_sensitive(keyboard_ready)
         if not keyboard_ready:
-            self._banner.set_title("Please plug in your keyboard")
-            self._banner.set_button_label("Reconnect")
+            from ..transport import gk65_config_permission_problem
+
+            if gk65_config_permission_problem():
+                self._banner.set_title("Keyboard permissions not set up")
+                self._banner.set_button_label("How to fix")
+            else:
+                self._banner.set_title("Please plug in your keyboard")
+                self._banner.set_button_label("Reconnect")
             self._banner.set_revealed(True)
         elif locked:
             self._banner.set_title(
@@ -1340,7 +1385,34 @@ class MainWindow(Adw.ApplicationWindow):
             self._toast(self._controller.status, "info")
 
     def _on_apply(self, _button: Gtk.Button | None) -> None:
-        if self._controller.apply():
+        if self._controller.is_mock:
+            self._do_apply(confirmed=False)
+            return
+        # Real keyboard: explicit confirmation replaces the CLI
+        # --allow-write env var for GUI-initiated sends.
+        dialog = Adw.AlertDialog(
+            heading="Send this layout to your keyboard?",
+            body=(
+                "This overwrites the keyboard's onboard configuration with "
+                "the selected profile. There is no read-back, but you can "
+                "restore the factory keymap anytime in Settings."
+            ),
+        )
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("send", "Send Layout")
+        dialog.set_response_appearance("send", Adw.ResponseAppearance.SUGGESTED)
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
+
+        def on_response(_dialog: Adw.AlertDialog, response: str) -> None:
+            if response == "send":
+                self._do_apply(confirmed=True)
+
+        dialog.connect("response", on_response)
+        dialog.present(self)
+
+    def _do_apply(self, confirmed: bool) -> None:
+        if self._controller.apply(confirmed=confirmed):
             self._toast(self._controller.status)
             self._refresh_all()
         else:
@@ -1422,8 +1494,9 @@ class MainWindow(Adw.ApplicationWindow):
         dialog = Adw.AlertDialog(
             heading="Restore the factory keymap on the keyboard?",
             body=(
-                "This rewrites the factory base and Fn layers on the keyboard and "
-                "commits them with ResetMatrix. Your local profile is not changed."
+                "This rewrites the factory base matrix on the keyboard and "
+                "clears any custom Fn assignments. "
+                "Your local profile is not changed."
             ),
         )
         dialog.add_response("cancel", "Cancel")
@@ -1435,7 +1508,7 @@ class MainWindow(Adw.ApplicationWindow):
         def on_response(_dialog: Adw.AlertDialog, response: str) -> None:
             if response != "restore":
                 return
-            if self._controller.factory_restore():
+            if self._controller.factory_restore(confirmed=True):
                 self._toast(self._controller.status)
             else:
                 self._toast(self._controller.status, "error")
