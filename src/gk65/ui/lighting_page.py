@@ -418,7 +418,9 @@ class LightingPage(Gtk.Box):
         self._speed_row.set_visible(active and lighting.supports_speed)
         self._direction_row.set_visible(active and lighting.supports_direction)
         self._color_row.set_sensitive(active and lighting.supports_color)
-        self._color_selector.set_sensitive(not lighting.colorful)
+        # Colorful is just another choice alongside the static colours:
+        # clicking a colour selects it (and clears Colorful), so the
+        # palette is never disabled.
         self._colorful_button.set_sensitive(active and lighting.supports_color)
         self._paint_toggle.set_sensitive(lighting.effect == 21)
 

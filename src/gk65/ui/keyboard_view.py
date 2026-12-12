@@ -371,12 +371,15 @@ class KeyboardBoard(Gtk.DrawingArea):
             )
             layout.set_text(label, -1)
             text_w, text_h = layout.get_pixel_size()
-            text_color = (0.95, 0.95, 0.97, 0.9) if intensity > 0.35 else (
-                0.85,
-                0.85,
-                0.88,
-                0.55,
-            )
+            # Dark text on bright colours (white/yellow/cyan...),
+            # light text on dark ones; dimmed when the effect is off.
+            luminance = (0.2126 * red + 0.7152 * green + 0.0722 * blue) * alpha
+            if intensity <= 0.35:
+                text_color = (0.85, 0.85, 0.88, 0.55)
+            elif luminance > 0.45:
+                text_color = (0.10, 0.10, 0.12, 0.92)
+            else:
+                text_color = (0.95, 0.95, 0.97, 0.9)
             cr.set_source_rgba(*text_color)
             cr.move_to(
                 key.x + (key.width - text_w) / 2,

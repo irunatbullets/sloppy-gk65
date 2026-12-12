@@ -54,10 +54,10 @@ class MainWindow(Adw.ApplicationWindow):
         self._refreshing_profile = False
         self._last_toast: str | None = None
 
-        self.set_default_size(1_280, 800)
-        # Minimum width keeps board + inspector side by side without
-        # clipping either column.
-        self.set_size_request(1_080, 640)
+        self.set_default_size(1_280, 900)
+        # Minimum size keeps the stacked keys page (board on top,
+        # assignments/editor below) from clipping its lower panels.
+        self.set_size_request(1_080, 820)
 
         self._toast_overlay = Adw.ToastOverlay()
         self._toolbar = Adw.ToolbarView()
@@ -128,7 +128,6 @@ class MainWindow(Adw.ApplicationWindow):
 
         self._apply_button = Gtk.Button(label="Send Layout to Keyboard")
         self._apply_button.add_css_class("suggested-action")
-        self._apply_button.add_css_class("pill")
         self._apply_button.set_tooltip_text(
             "Save the selected local profile and send it to the keyboard "
             "(hardware writes require explicit approval; read-back is not supported)"
@@ -418,9 +417,8 @@ class MainWindow(Adw.ApplicationWindow):
         self._toolbar.add_bottom_bar(bar)
 
     def _build_keys_page(self) -> None:
-        scrolled = Gtk.ScrolledWindow()
-        scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-
+        # No outer scroll: board stays put, the assignments list scrolls
+        # in its own area under a fixed header (see below).
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         box.set_margin_top(18)
         box.set_margin_bottom(24)
@@ -523,18 +521,40 @@ class MainWindow(Adw.ApplicationWindow):
         footer.append(self._key_summary)
         box.append(footer)
 
-        # Under the board: current assignments (left) and the selected-key
-        # editor (right).  Full-width board on top uses the space better
-        # than a narrow side-by-side split.
+        # Under the board: current assignments (left, fixed header with
+        # its own scroll area) and the selected-key editor (right).
         bottom = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-        left_column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        bottom.set_vexpand(True)
+        left_column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         left_column.set_hexpand(True)
-        self._assignments_group = Adw.PreferencesGroup(
-            title="Current assignments",
-            description="Every key that differs from the factory layout, by layer.",
+
+        self._assignments_container = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL, spacing=6
         )
+        assignments_title = Gtk.Label(label="Current assignments")
+        assignments_title.set_xalign(0)
+        assignments_title.add_css_class("heading")
+        self._assignments_container.append(assignments_title)
+        assignments_desc = Gtk.Label(
+            label="Every key that differs from the factory layout, by layer."
+        )
+        assignments_desc.set_xalign(0)
+        assignments_desc.add_css_class("dim-label")
+        self._assignments_container.append(assignments_desc)
+        self._assignments_list = Gtk.ListBox()
+        self._assignments_list.set_selection_mode(Gtk.SelectionMode.NONE)
+        self._assignments_list.add_css_class("boxed-list")
         self._assignment_rows: list[Gtk.Widget] = []
-        left_column.append(self._assignments_group)
+        assignments_scroll = Gtk.ScrolledWindow()
+        assignments_scroll.set_policy(
+            Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC
+        )
+        assignments_scroll.set_vexpand(True)
+        assignments_scroll.set_min_content_height(100)
+        assignments_scroll.set_child(self._assignments_list)
+        self._assignments_container.append(assignments_scroll)
+        left_column.append(self._assignments_container)
+
         self._reset_button = Gtk.Button(label="Reset All Remaps")
         self._reset_button.add_css_class("flat")
         self._reset_button.set_halign(Gtk.Align.START)
@@ -544,32 +564,27 @@ class MainWindow(Adw.ApplicationWindow):
         bottom.append(self._build_inspector_card())
         box.append(bottom)
 
-        clamp = Adw.Clamp()
-        clamp.set_maximum_size(1_040)
-        clamp.set_tightening_threshold(720)
-        clamp.set_child(box)
-        scrolled.set_child(clamp)
-
-        self._keys_page = scrolled
-        self._view_stack.add_titled(scrolled, "keys", "Keyboard").set_icon_name(
+        self._keys_page = box
+        self._view_stack.add_titled(box, "keys", "Keyboard").set_icon_name(
             "input-keyboard-symbolic"
         )
 
     def _build_inspector_card(self) -> Gtk.Widget:
         """Selected-key editor card (bottom-right of the Keys page)."""
         card = Gtk.Frame()
-        card.set_size_request(320, -1)
+        card.set_size_request(330, -1)
+        card.set_valign(Gtk.Align.START)
         card.add_css_class("card")
         card.add_css_class("keyboard-frame")
-        inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        inner.set_margin_top(6)
-        inner.set_margin_bottom(6)
-        inner.set_margin_start(6)
-        inner.set_margin_end(6)
+        inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        inner.set_margin_top(4)
+        inner.set_margin_bottom(4)
+        inner.set_margin_start(4)
+        inner.set_margin_end(4)
 
         self._inspector_title = Gtk.Label(label="No key selected")
         self._inspector_title.set_xalign(0)
-        self._inspector_title.add_css_class("title-2")
+        self._inspector_title.add_css_class("heading")
         inner.append(self._inspector_title)
 
         self._inspector_subtitle = Gtk.Label(
@@ -583,40 +598,42 @@ class MainWindow(Adw.ApplicationWindow):
 
         self._inspector_rows: dict[str, tuple[Gtk.Label, Gtk.Button, Gtk.Button, Gtk.Button]] = {}
         for layer in (LAYER_BASE, LAYER_FN):
-            row_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            # One compact row per layer, same type sizes as the
+            # assignments rows opposite: Base | value | Change | icons.
+            row_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
             name_label = Gtk.Label(label=LAYER_LABELS[layer])
             name_label.set_xalign(0)
-            name_label.add_css_class("heading")
+            name_label.set_size_request(44, -1)
             row_box.append(name_label)
             value_label = Gtk.Label(label="—")
             value_label.set_xalign(0)
-            value_label.set_wrap(True)
+            value_label.set_hexpand(True)
+            value_label.set_ellipsize(Pango.EllipsizeMode.END)
             row_box.append(value_label)
 
-            buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
             change_btn = Gtk.Button(label="Change…")
-            change_btn.add_css_class("pill")
-            change_btn.set_hexpand(True)
+            change_btn.set_valign(Gtk.Align.CENTER)
             change_btn.connect(
                 "clicked",
                 lambda _b, l=layer: self._inspector_change(l),
             )
-            buttons.append(change_btn)
+            row_box.append(change_btn)
             reset_btn = Gtk.Button.new_from_icon_name("edit-undo-symbolic")
             reset_btn.add_css_class("flat")
+            reset_btn.set_valign(Gtk.Align.CENTER)
             reset_btn.set_tooltip_text("Restore factory function for this layer")
             reset_btn.connect(
                 "clicked", lambda _b, l=layer: self._inspector_reset(l)
             )
-            buttons.append(reset_btn)
+            row_box.append(reset_btn)
             disable_btn = Gtk.Button.new_from_icon_name("action-unavailable-symbolic")
             disable_btn.add_css_class("flat")
+            disable_btn.set_valign(Gtk.Align.CENTER)
             disable_btn.set_tooltip_text("Disable this key on this layer")
             disable_btn.connect(
                 "clicked", lambda _b, l=layer: self._inspector_disable(l)
             )
-            buttons.append(disable_btn)
-            row_box.append(buttons)
+            row_box.append(disable_btn)
             inner.append(row_box)
             self._inspector_rows[layer] = (
                 value_label,
@@ -1037,7 +1054,7 @@ class MainWindow(Adw.ApplicationWindow):
 
         # Rebuild the per-key assignment list so the mapping is always visible.
         for row in self._assignment_rows:
-            self._assignments_group.remove(row)
+            self._assignments_list.remove(row)
         self._assignment_rows.clear()
         for layer in (LAYER_BASE, LAYER_FN):
             if layer not in self._controller.available_layers:
@@ -1060,9 +1077,9 @@ class MainWindow(Adw.ApplicationWindow):
                     lambda _button, i=matrix_index, l=layer: self._reset_single_key(i, l),
                 )
                 row.add_suffix(reset)
-                self._assignments_group.add(row)
+                self._assignments_list.append(row)
                 self._assignment_rows.append(row)
-        self._assignments_group.set_visible(bool(self._assignment_rows))
+        self._assignments_container.set_visible(bool(self._assignment_rows))
         self._refresh_inspector()
 
     def _reset_single_key(self, matrix_index: int, layer: str) -> None:
