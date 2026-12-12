@@ -151,11 +151,13 @@ for _lib in /usr/lib64/librsvg-2.so.2* /usr/lib/x86_64-linux-gnu/librsvg-2.so.2*
         echo "Bundled $(basename "$_lib") for the SVG pixbuf loader"
     fi
 done
-# Generate loaders.cache with bare (relative) loader filenames.
-# Ubuntu's gdk-pixbuf 2.42 (the CI build's) discovers loaders from
-# the cache; entries generated with build-host absolute paths won't
-# resolve inside the AppImage mount, but bare filenames resolve
-# against the module dir. AppRun points GDK_PIXBUF_MODULE_FILE here.
+# Generate a loaders.cache *template* with @LOADERS_DIR@ placeholder
+# paths. Ubuntu's gdk-pixbuf 2.42 (the CI build's) discovers loaders
+# from the cache, but neither build-host absolute paths (won't exist
+# inside the AppImage mount) nor bare relative entries (resolved
+# against the process CWD, verified) work at runtime. AppRun therefore
+# substitutes the real mount path into the template at launch and
+# points GDK_PIXBUF_MODULE_FILE at the generated cache.
 if [[ -d "$PIXBUF_LOADER_DEST" ]]; then
     _query="$(command -v gdk-pixbuf-query-loaders || command -v gdk-pixbuf-query-loaders-64 || true)"
     if [[ -z "$_query" ]]; then
@@ -165,9 +167,9 @@ if [[ -d "$PIXBUF_LOADER_DEST" ]]; then
     fi
     if [[ -n "$_query" && -x "$_query" ]]; then
         (cd "$PIXBUF_LOADER_DEST" && "$_query" ./libpixbufloader-*.so) \
-            | sed -E 's#"[^"]*/(libpixbufloader-[^"]+)"#"\1"#g' \
-            > "$APPDIR/usr/bin/_internal/lib/gdk-pixbuf/loaders.cache"
-        echo "Generated pixbuf loaders.cache with $($_query --version 2>/dev/null || echo gdk-pixbuf-query-loaders)"
+            | sed -E 's#"[^"]*/(libpixbufloader-[^"]+)"#"@LOADERS_DIR@/\1"#g' \
+            > "$APPDIR/usr/bin/_internal/lib/gdk-pixbuf/loaders.cache.template"
+        echo "Generated pixbuf loaders.cache.template"
     else
         echo "WARNING: gdk-pixbuf-query-loaders not found; no loaders.cache generated" >&2
     fi
@@ -189,7 +191,13 @@ HERE="$(dirname "$(readlink -f "$0")")"
 export GI_TYPELIB_PATH="$HERE/usr/bin/_internal/gi_typelibs:$HERE/usr/bin/_internal/girepository-1.0${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
 export XDG_DATA_DIRS="$HERE/usr/share${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"
 export GDK_PIXBUF_MODULEDIR="$HERE/usr/bin/_internal/lib/gdk-pixbuf/loaders"
-export GDK_PIXBUF_MODULE_FILE="$HERE/usr/bin/_internal/lib/gdk-pixbuf/loaders.cache"
+if [ -f "$HERE/usr/bin/_internal/lib/gdk-pixbuf/loaders.cache.template" ]; then
+    PIXBUF_CACHE="$(mktemp)"
+    if sed "s|@LOADERS_DIR@|$HERE/usr/bin/_internal/lib/gdk-pixbuf/loaders|g" \
+        "$HERE/usr/bin/_internal/lib/gdk-pixbuf/loaders.cache.template" > "$PIXBUF_CACHE"; then
+        export GDK_PIXBUF_MODULE_FILE="$PIXBUF_CACHE"
+    fi
+fi
 exec "$HERE/usr/bin/GK65" "$@"
 APPRUN
 chmod +x "$APPDIR/AppRun"
