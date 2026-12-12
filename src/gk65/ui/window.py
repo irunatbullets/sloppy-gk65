@@ -51,8 +51,10 @@ class MainWindow(Adw.ApplicationWindow):
         self._refreshing_profile = False
         self._last_toast: str | None = None
 
-        self.set_default_size(1_080, 780)
-        self.set_size_request(760, 600)
+        self.set_default_size(1_280, 800)
+        # Minimum width keeps board + inspector side by side without
+        # clipping either column.
+        self.set_size_request(1_080, 640)
 
         self._toast_overlay = Adw.ToastOverlay()
         self._toolbar = Adw.ToolbarView()
@@ -456,12 +458,14 @@ class MainWindow(Adw.ApplicationWindow):
 
         inspector_column = self._build_inspector_column()
 
-        paned = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL)
-        paned.set_wide_handle(True)
-        paned.set_start_child(main_column)
-        paned.set_end_child(inspector_column)
-        paned.set_position(620)
-        box.append(paned)
+        # Plain horizontal box, not a Paned: a fixed-position Paned inside
+        # the clamp/scroll area misallocated at small widths and clipped
+        # the inspector.  The box gives the board all remaining space;
+        # the window minimum size (see __init__) keeps both columns usable.
+        split = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        split.append(main_column)
+        split.append(inspector_column)
+        box.append(split)
 
         clamp = Adw.Clamp()
         clamp.set_maximum_size(1_040)
@@ -477,7 +481,7 @@ class MainWindow(Adw.ApplicationWindow):
     def _build_inspector_column(self) -> Gtk.Widget:
         """Right-hand column: selected-key inspector plus all remaps."""
         column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        column.set_size_request(280, -1)
+        column.set_size_request(300, -1)
 
         card = Gtk.Frame()
         card.add_css_class("card")
@@ -556,7 +560,14 @@ class MainWindow(Adw.ApplicationWindow):
             description="Every key that differs from the factory layout, by layer.",
         )
         self._assignment_rows: list[Gtk.Widget] = []
-        column.append(self._assignments_group)
+        # Cap the list height so a long remap list scrolls inside the
+        # column instead of stretching the whole page.
+        assignments_scroll = Gtk.ScrolledWindow()
+        assignments_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        assignments_scroll.set_propagate_natural_height(True)
+        assignments_scroll.set_max_content_height(300)
+        assignments_scroll.set_child(self._assignments_group)
+        column.append(assignments_scroll)
 
         self._reset_button = Gtk.Button(label="Reset All Remaps")
         self._reset_button.add_css_class("flat")
