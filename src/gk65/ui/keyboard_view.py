@@ -26,7 +26,7 @@ from ..model.layout import KeyDefinition  # noqa: E402
 
 SelectCallback = Callable[[int], None]
 
-_RADIUS = 8.0
+_RADIUS = 10.0
 
 #: Short board labels for hardware functions (full names do not fit a key).
 _HARDWARE_SHORT = {
@@ -220,7 +220,9 @@ class KeyboardBoard(Gtk.DrawingArea):
             if disabled:
                 fill = palette["disabled_fill"]
                 border = palette["disabled_border"]
-            elif modified:
+            elif key.matrix_index == self._highlight or modified:
+                # Selected and remapped keys share the accent fill
+                # (the blue Esc in the reference mockup).
                 fill = palette["changed_fill"]
                 border = palette["changed_border"]
             else:

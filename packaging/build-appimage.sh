@@ -42,7 +42,19 @@ if ! command -v file >/dev/null 2>&1; then
 fi
 
 echo "Freezing the application with PyInstaller..."
+# --collect-all gi + explicit hidden imports: the app imports gi lazily
+# (only on the GUI path), which PyInstaller's static analysis misses;
+# without this the AppImage dies with "No module named 'gi'" on launch.
+# The Gtk 4.0 hook in packaging/hooks then collects typelibs/binaries.
 "$PYINSTALLER" --noconfirm --clean --windowed --name GK65 --onedir \
+    --collect-all gi \
+    --hidden-import gi.repository.Gtk \
+    --hidden-import gi.repository.Adw \
+    --hidden-import gi.repository.Gdk \
+    --hidden-import gi.repository.Gio \
+    --hidden-import gi.repository.GLib \
+    --hidden-import gi.repository.Pango \
+    --hidden-import gi.repository.PangoCairo \
     --paths "$ROOT/src" \
     --additional-hooks-dir "$ROOT/packaging/hooks" \
     --add-data "$ROOT/src/gk65/data/gk65_layout.json:gk65/data" \

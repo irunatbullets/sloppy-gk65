@@ -68,6 +68,34 @@
   font-size: 0.85em;
 }
 
+.remapped-badge {
+  background-color: #3584e4;
+  color: white;
+  font-weight: 700;
+}
+
+.badge-disabled {
+  background-color: alpha(currentColor, 0.15);
+  font-weight: 700;
+}
+
+.assignment-box {
+  background-color: alpha(currentColor, 0.06);
+  border-radius: 12px;
+}
+
+.mini-keycap {
+  background-color: alpha(currentColor, 0.14);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-weight: 700;
+  min-width: 28px;
+}
+
+.conn-on { color: #3dd68c; }
+.conn-off { color: #e01b24; }
+.conn-sim { color: #e5a50f; }
+
 .legend-swatch {
   border-radius: 3px;
 }
