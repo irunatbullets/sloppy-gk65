@@ -151,10 +151,8 @@ Good habits:
   readout.
 - If something's wrong, fix the profile and send again, or restore the
   factory keymap in Settings. Recovery order matters: restore with this
-  app **first** (it can rewrite the base matrix even when Fn is broken),
-  then hold **Fn+Tab for 15 seconds** for a full factory reset —
-  `Fn+Tab` needs a working Fn layer, which is exactly what a bad write
-  can destroy. The official Windows utility (via the
+  app **first**, then hold **Fn+Tab for 15 seconds** for a full factory
+  reset. The official Windows utility (via the
   [Windows VM setup guide](windows-vm-setup/VM-GUIDE.md)) is the last
   resort after both of those.
 

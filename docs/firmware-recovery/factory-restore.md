@@ -63,9 +63,7 @@ matters:
    (including the Fn key record) even when Fn is currently broken, which
    brings the Fn layer back.
 2. Unplug/replug if needed, then hold **Fn+Tab for 15 seconds** for a full
-   factory reset. `Fn+Tab` is handled by the Fn layer itself, so it only
-   works once step 1 has restored Fn — try it in the other order and
-   nothing happens.
+   factory reset.
 3. Only if both fail: the Windows VM + OEM utility
    (`windows-vm-setup/VM-GUIDE.md` from the repo root).
 
