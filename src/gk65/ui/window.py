@@ -88,7 +88,8 @@ class MainWindow(Adw.ApplicationWindow):
     # ------------------------------------------------------------------
     def _build_header(self) -> None:
         header = Adw.HeaderBar()
-        header.set_title_widget(self._build_profile_controls())
+        self._header_title = Adw.WindowTitle(title="GK65", subtitle="")
+        header.set_title_widget(self._header_title)
 
         self._undo_button = Gtk.Button.new_from_icon_name("edit-undo-symbolic")
         self._undo_button.add_css_class("flat")
@@ -213,56 +214,76 @@ class MainWindow(Adw.ApplicationWindow):
             pass
 
     def _build_profile_controls(self) -> Gtk.Widget:
-        bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        """Vertical profile picker for the top of the sidebar.
+
+        Keeping profiles out of the header bar leaves the title clean and
+        puts the always-visible context (which profile am I editing?)
+        where users look for navigation-level controls.
+        """
+        bar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         bar.add_css_class("profile-bar")
+        bar.set_margin_top(12)
+        bar.set_margin_bottom(6)
+        bar.set_margin_start(12)
+        bar.set_margin_end(12)
         self._profile_controls = bar
 
         label = Gtk.Label(label="Profile")
-        label.add_css_class("dim-label")
+        label.set_xalign(0)
+        label.add_css_class("heading")
         bar.append(label)
 
         self._layout_model = Gtk.StringList()
         self._layout_dropdown = Gtk.DropDown(model=self._layout_model)
+        self._layout_dropdown.set_hexpand(True)
         self._layout_dropdown.set_tooltip_text(
             "The local profile being edited; every change is saved to it"
         )
         self._layout_dropdown.connect("notify::selected", self._on_layout_selected)
         bar.append(self._layout_dropdown)
 
+        buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
         add_btn = Gtk.Button.new_from_icon_name("list-add-symbolic")
         add_btn.set_tooltip_text("Create a new profile")
         add_btn.connect("clicked", self._on_new_layout)
-        bar.append(add_btn)
+        add_btn.set_hexpand(True)
+        buttons.append(add_btn)
 
         self._delete_layout_btn = Gtk.Button.new_from_icon_name(
             "user-trash-symbolic"
         )
         self._delete_layout_btn.set_tooltip_text("Delete the current profile")
         self._delete_layout_btn.connect("clicked", self._on_delete_layout)
-        bar.append(self._delete_layout_btn)
+        self._delete_layout_btn.set_hexpand(True)
+        buttons.append(self._delete_layout_btn)
 
         rename_btn = Gtk.Button.new_from_icon_name("document-edit-symbolic")
         rename_btn.add_css_class("flat")
         rename_btn.set_tooltip_text("Rename profile")
         rename_btn.connect("clicked", self._on_rename_layout)
-        bar.append(rename_btn)
+        rename_btn.set_hexpand(True)
+        buttons.append(rename_btn)
         self._rename_layout_btn = rename_btn
 
         copy_btn = Gtk.Button.new_from_icon_name("edit-copy-symbolic")
         copy_btn.add_css_class("flat")
         copy_btn.set_tooltip_text("Duplicate profile")
         copy_btn.connect("clicked", self._on_duplicate_layout)
-        bar.append(copy_btn)
+        copy_btn.set_hexpand(True)
+        buttons.append(copy_btn)
         self._duplicate_layout_btn = copy_btn
 
         reset_layout_btn = Gtk.Button.new_from_icon_name("view-refresh-symbolic")
         reset_layout_btn.add_css_class("flat")
         reset_layout_btn.set_tooltip_text("Reset profile to factory assignments")
         reset_layout_btn.connect("clicked", self._on_reset_layout)
-        bar.append(reset_layout_btn)
+        reset_layout_btn.set_hexpand(True)
+        buttons.append(reset_layout_btn)
         self._reset_layout_btn = reset_layout_btn
+        bar.append(buttons)
 
         self._profile_badge = Gtk.Label(label="")
+        self._profile_badge.set_xalign(0)
         self._profile_badge.add_css_class("dim-label")
         self._profile_badge.add_css_class("status-badge")
         bar.append(self._profile_badge)
@@ -298,6 +319,13 @@ class MainWindow(Adw.ApplicationWindow):
             content.append(Gtk.Label(label=label, xalign=0))
             row.set_child(content)
             self._nav_list.append(row)
+        sidebar.append(self._build_profile_controls())
+        profile_sep = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
+        profile_sep.set_margin_start(12)
+        profile_sep.set_margin_end(12)
+        profile_sep.set_margin_top(6)
+        profile_sep.set_margin_bottom(6)
+        sidebar.append(profile_sep)
         sidebar.append(self._nav_list)
 
         version = Gtk.Label(label=f"GK65 {__version__}")
@@ -359,9 +387,8 @@ class MainWindow(Adw.ApplicationWindow):
 
         hint = Gtk.Label(
             label=(
-                "Click any key to remap or disable it. Any number of profiles are "
-                "saved locally; the selected profile is sent to the keyboard's "
-                "single active onboard configuration."
+                "Click any key to remap or disable it. Changes save to the "
+                "selected profile instantly; Send Layout writes them to the keyboard."
             )
         )
         hint.set_xalign(0)
@@ -369,10 +396,13 @@ class MainWindow(Adw.ApplicationWindow):
         hint.add_css_class("dim-label")
         box.append(hint)
 
+        # Board card: layer switch lives on the board it controls.
+        frame = Gtk.Frame()
+        frame.add_css_class("card")
+        frame.add_css_class("keyboard-frame")
+        board_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+
         layer_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        layer_label = Gtk.Label(label="Layer")
-        layer_label.add_css_class("dim-label")
-        layer_row.append(layer_label)
         self._base_layer_button = Gtk.ToggleButton(label="Base")
         self._base_layer_button.set_active(True)
         self._fn_layer_button = Gtk.ToggleButton(label="Fn")
@@ -388,6 +418,7 @@ class MainWindow(Adw.ApplicationWindow):
         layer_row.append(layer_link)
         self._layer_hint = Gtk.Label(label="")
         self._layer_hint.add_css_class("dim-label")
+        self._layer_hint.set_hexpand(True)
         layer_row.append(self._layer_hint)
         self._compare_button = Gtk.ToggleButton(label="Compare layers")
         self._compare_button.set_tooltip_text(
@@ -397,25 +428,28 @@ class MainWindow(Adw.ApplicationWindow):
         layer_row.append(self._compare_button)
         self._fn_layer_button.set_visible(self._controller.has_fn_layer)
         self._layer_hint.set_visible(self._controller.has_fn_layer)
-        box.append(layer_row)
+        board_box.append(layer_row)
 
-        frame = Gtk.Frame()
-        frame.add_css_class("card")
-        frame.add_css_class("keyboard-frame")
         self._board = KeyboardBoard(self._controller, self._on_key_selected)
-        frame.set_child(self._board)
+        board_box.append(self._board)
+        frame.set_child(board_box)
         box.append(frame)
 
-        legend = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
-        legend.append(self._legend_item("legend-factory", "Factory"))
-        legend.append(self._legend_item("legend-remapped", "Remapped"))
-        legend.append(self._legend_item("legend-disabled", "Disabled"))
-        box.append(legend)
-
+        # One footer row: legend left, remap summary centre, reset right.
+        footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+        footer.append(self._legend_item("legend-factory", "Factory"))
+        footer.append(self._legend_item("legend-remapped", "Remapped"))
+        footer.append(self._legend_item("legend-disabled", "Disabled"))
         self._key_summary = Gtk.Label(label="")
-        self._key_summary.set_xalign(0)
+        self._key_summary.set_xalign(1)
+        self._key_summary.set_hexpand(True)
         self._key_summary.add_css_class("dim-label")
-        box.append(self._key_summary)
+        footer.append(self._key_summary)
+        self._reset_button = Gtk.Button(label="Reset All Remaps")
+        self._reset_button.add_css_class("flat")
+        self._reset_button.connect("clicked", self._on_reset_remaps)
+        footer.append(self._reset_button)
+        box.append(footer)
 
         self._assignments_group = Adw.PreferencesGroup(
             title="Current assignments",
@@ -423,13 +457,6 @@ class MainWindow(Adw.ApplicationWindow):
         )
         self._assignment_rows: list[Gtk.Widget] = []
         box.append(self._assignments_group)
-
-        reset_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        self._reset_button = Gtk.Button(label="Reset All Remaps")
-        self._reset_button.set_halign(Gtk.Align.START)
-        self._reset_button.connect("clicked", self._on_reset_remaps)
-        reset_box.append(self._reset_button)
-        box.append(reset_box)
 
         clamp = Adw.Clamp()
         clamp.set_maximum_size(1_040)
@@ -723,6 +750,9 @@ class MainWindow(Adw.ApplicationWindow):
         device = "Simulated device" if self._controller.is_mock else self._controller.device_name
         backup = " · backup saved" if self._controller.device_backup is not None else ""
         self._device_badge.set_text(device + backup)
+        if hasattr(self, "_header_title"):
+            kind = "simulated" if self._controller.is_mock else "hardware"
+            self._header_title.set_subtitle(f"{device} · {kind}")
 
         parts = [
             f"{self._controller.keymap.modified_count} remaps",

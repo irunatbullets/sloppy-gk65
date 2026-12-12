@@ -201,10 +201,9 @@ class LightingPage(Gtk.Box):
 
         hint = Gtk.Label(
             label=(
-                "Choose an effect, colour, brightness and speed. The preview "
-                "updates immediately and shows this app's settings; the "
-                "keyboard's current lighting cannot be read back. Click a key "
-                "on the board to give it its own colour."
+                "Choose an effect and colour — the preview shows this app's "
+                "settings (the keyboard can't be read back). In Custom mode, "
+                "click keys on the board to paint them."
             )
         )
         hint.set_xalign(0)
@@ -251,9 +250,12 @@ class LightingPage(Gtk.Box):
         )
         paint_hint.add_css_class("dim-label")
         paint_row.append(paint_hint)
-        box.append(paint_row)
+        # Painting only applies to the Custom effect; the row is shown
+        # only then (see refresh), so other modes stay uncluttered.
+        self._paint_row = paint_row
 
         box.append(self._build_presets())
+        box.append(paint_row)
         box.append(self._build_controls())
 
         reset_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
@@ -423,6 +425,7 @@ class LightingPage(Gtk.Box):
             self._effect_description.set_text(lighting.led_effect.description)
             self._brightness_value.set_text(f"{lighting.brightness}/10")
             self._speed_value.set_text(f"{lighting.speed}/10")
+            self._paint_row.set_visible(lighting.effect == 21)
             for mode, button in self._preset_buttons.items():
                 button.set_active(mode == lighting.effect)
             self._summary.set_text(lighting.summary())
