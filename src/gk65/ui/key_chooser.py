@@ -117,6 +117,7 @@ class KeyChooserDialog(Adw.Dialog):
         scrolled.set_vexpand(True)
 
         self._list = Gtk.ListBox()
+        self._list.set_search_entry(self._search)
         self._list.set_selection_mode(Gtk.SelectionMode.NONE)
         self._list.add_css_class("boxed-list")
         self._list.set_margin_top(2)
@@ -130,6 +131,10 @@ class KeyChooserDialog(Adw.Dialog):
 
         toolbar.set_content(content)
         self.set_child(toolbar)
+        # Focus the search entry when the dialog appears: without this,
+        # typing goes to the list's own typeahead after the first jump
+        # and the entry stops filtering (the "search worked once" bug).
+        self.connect("map", lambda *_args: self._search.grab_focus())
 
     # ------------------------------------------------------------------
     def _add_section(self, title: str) -> Gtk.ListBoxRow:
