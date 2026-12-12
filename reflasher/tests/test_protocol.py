@@ -29,7 +29,8 @@ def test_boot_frame_is_65_bytes():
 def test_payload_sizes():
     assert payload_size(0x04) == 63
     assert payload_size(0x00) == 64
-    assert payload_size(0x01) == 64
+    with pytest.raises(ProtocolError):
+        payload_size(0x01)
 
 
 def test_rejects_oversized_payload():

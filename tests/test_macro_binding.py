@@ -81,6 +81,18 @@ def test_macro_function_rejects_zero_id():
         keymap.set_key(22, KeyFunction(0xF0, 0))
 
 
+def test_base_macro_binding_survives_profile_round_trip():
+    # Regression: base overrides used to serialize as bare codes, so a
+    # macro binding reload became a standard key with the slot number.
+    keymap = Keymap(gk65_layout())
+    keymap.set_key(22, KeyFunction(0xF3, 2), LAYER_BASE)
+    restored = Keymap.from_dict(gk65_layout(), keymap.to_dict())
+    assert restored.binding(22, LAYER_BASE).function == KeyFunction(0xF3, 2)
+    # Standard keys keep the legacy integer format.
+    keymap.set_key(23, KeyFunction(0x02, 0x42), LAYER_BASE)
+    assert keymap.to_dict()["23"] == 0x42
+
+
 def test_macro_function_allowed_on_both_layers():
     keymap = Keymap(gk65_layout())
     keymap.set_key(22, KeyFunction(0xF1, 3), LAYER_BASE)
@@ -97,22 +109,17 @@ def test_macro_matrix_record_uses_oem_byte_order():
     assert payload[22 * 6:22 * 6 + 6] == bytes([22, 0xF3, 3, 0x00, 0x00, 0x00])
 
 
-def _ack_reader(acks):
-    pending = list(acks)
-
-    def read(fd, timeout_ms=100):
-        return pending.pop(0) if pending else None
-
-    return read
-
-
 def test_macro_binding_record_is_sent_without_reset(monkeypatch):
     monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
     sent = []
     monkeypatch.setattr(
         transport, "write_raw", lambda fd, rid, data: sent.append(bytes(data))
     )
-    monkeypatch.setattr(transport, "read_reports_blocking", _ack_reader([b"\x04\xa0"] * 14))
+    monkeypatch.setattr(
+        transport,
+        "read_reports_blocking",
+        lambda fd, timeout_ms=100: (bytes([0x04]) + sent[-1]) if sent else None,
+    )
 
     transport.write_keymap(0, "base", {22: {"type": 0xF3, "code": 1}})
 

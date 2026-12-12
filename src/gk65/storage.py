@@ -191,10 +191,15 @@ def _parse_profile_data(data: Mapping[str, Any], *, default_name: str = "Layout 
     raw_overrides = data.get("overrides", {})
     if not isinstance(raw_overrides, dict):
         raise ProfileError("profile overrides must be an object")
-    overrides: dict[int, int | None] = {}
+    overrides: dict[int, Any] = {}
     for raw_index, raw_code in raw_overrides.items():
         matrix_index = _parse_index(raw_index)
-        overrides[matrix_index] = _parse_code(raw_code, matrix_index)
+        # Base overrides are legacy ints for standard keys, or typed
+        # function dicts for media/hardware/macro assignments.
+        if isinstance(raw_code, Mapping):
+            overrides[matrix_index] = _parse_function(raw_code, matrix_index)
+        else:
+            overrides[matrix_index] = _parse_code(raw_code, matrix_index)
 
     raw_fn = data.get("fn_overrides", {})
     if not isinstance(raw_fn, dict):

@@ -128,7 +128,7 @@ class AppController:
 
     @property
     def connected(self) -> bool:
-        return self._connected
+        return self._connected and self.backend.is_connected
 
     @property
     def device_name(self) -> str:
@@ -138,7 +138,9 @@ class AppController:
     @property
     def is_mock(self) -> bool:
         info = self.backend.info
-        return True if info is None else info.is_mock
+        # No info (e.g. hardware disconnected) is NOT mock: treating it
+        # as mock would route hardware writes through the mock path.
+        return False if info is None else info.is_mock
 
     @property
     def profile_loaded(self) -> bool:
@@ -194,9 +196,15 @@ class AppController:
         )
 
     def _apply_slot_to_editor(self, slot: LayoutSlot) -> None:
-        self.keymap = Keymap.from_profile(self.layout, slot.overrides, slot.fn_overrides)
-        self.macros = MacroLibrary.from_list(slot.macros)
-        self.lighting = LightingState.from_dict(slot.lighting)
+        # Build all three first: if any validation fails, the editor
+        # keeps its previous consistent state instead of a mix of
+        # new keymap + old macros/lighting.
+        keymap = Keymap.from_profile(self.layout, slot.overrides, slot.fn_overrides)
+        macros = MacroLibrary.from_list(slot.macros)
+        lighting = LightingState.from_dict(slot.lighting)
+        self.keymap = keymap
+        self.macros = macros
+        self.lighting = lighting
         self._reset_undo()
 
     # ------------------------------------------------------------------
@@ -990,7 +998,7 @@ class AppController:
             return False, "verification mismatch: " + ", ".join(mismatches)
         return True, "verified"
 
-    def apply(self) -> bool:
+    def apply(self, confirmed: bool = False) -> bool:
         """Send the selected local layout to the keyboard.
 
         On the mock backend every layer is written and read back for
@@ -1006,14 +1014,19 @@ class AppController:
         if not getattr(self.backend.info, "is_mock", True):
             import os
             if os.environ.get("GK65_ALLOW_HARDWARE_WRITE", "").strip() != "1":
-                self._last_error = (
-                    "Refusing to write to real GK65 hardware: set "
-                    "GK65_ALLOW_HARDWARE_WRITE=1 only for explicitly approved "
-                    "supervised tests. Layouts were saved locally only."
-                )
-                self._set_status(self._last_error, "error")
-                self._notify("apply")
-                return False
+                if not confirmed:
+                    self._last_error = (
+                        "Refusing to write to real GK65 hardware: set "
+                        "GK65_ALLOW_HARDWARE_WRITE=1 only for explicitly "
+                        "approved supervised tests, or confirm the send "
+                        "in the app. Layouts were saved locally only."
+                    )
+                    self._set_status(self._last_error, "error")
+                    self._notify("apply")
+                    return False
+                # The GUI confirmation dialog is the explicit opt-in
+                # (equivalent to --allow-write on the CLI).
+                os.environ["GK65_ALLOW_HARDWARE_WRITE"] = "1"
             return self._apply_to_hardware()
         if not self.save_profile():
             return False
@@ -1096,6 +1109,21 @@ class AppController:
                 _transport.build_layer_payload(
                     layer_name, assignments, phys_indices
                 )
+            # Macro bindings must reference existing slots, and every
+            # macro must encode, before lighting is written.
+            macro_ids = self._macro_binding_ids(layers)
+            if macro_ids:
+                available = len(self.macros)
+                stale = sorted(i for i in macro_ids if not 1 <= i <= available)
+                if stale:
+                    raise RuntimeError(
+                        "macro binding refers to missing macro slot(s) "
+                        f"{stale}; re-bind the key or restore the macro"
+                    )
+                from .macro_protocol import encode_macro
+
+                for macro in self.macros.to_list():
+                    encode_macro(macro)
         except Exception as exc:
             self._last_error = (
                 f"Refusing to send: {exc} "
@@ -1114,15 +1142,8 @@ class AppController:
             self.backend.write_lighting(self.lighting.to_dict())
             _LOG.info("lighting packet(s) sent")
             written.append("lighting")
-            macro_ids = self._macro_binding_ids(layers)
             if macro_ids:
                 available = len(self.macros)
-                stale = sorted(i for i in macro_ids if not 1 <= i <= available)
-                if stale:
-                    raise RuntimeError(
-                        "macro binding refers to missing macro slot(s) "
-                        f"{stale}; re-bind the key or restore the macro"
-                    )
                 current = "macros"
                 self.backend.write_macros(self.macros.to_list())
                 _LOG.info("macro library uploaded (%d macros)", available)
@@ -1174,7 +1195,7 @@ class AppController:
                     ids.add(int(value.get("code", 0)))
         return ids
 
-    def factory_restore(self) -> bool:
+    def factory_restore(self, confirmed: bool = False) -> bool:
         """Restore the keyboard's factory base and Fn keymaps.
 
         Writes the factory base matrix and an empty (all-placeholder)
@@ -1187,14 +1208,16 @@ class AppController:
             import os
 
             if os.environ.get("GK65_ALLOW_HARDWARE_WRITE", "").strip() != "1":
-                self._last_error = (
-                    "Refusing to write to real GK65 hardware: set "
-                    "GK65_ALLOW_HARDWARE_WRITE=1 for an explicitly approved "
-                    "factory restore."
-                )
-                self._set_status(self._last_error, "error")
-                self._notify("apply")
-                return False
+                if not confirmed:
+                    self._last_error = (
+                        "Refusing to write to real GK65 hardware: set "
+                        "GK65_ALLOW_HARDWARE_WRITE=1 for an explicitly "
+                        "approved factory restore, or confirm it in the app."
+                    )
+                    self._set_status(self._last_error, "error")
+                    self._notify("apply")
+                    return False
+                os.environ["GK65_ALLOW_HARDWARE_WRITE"] = "1"
         factory = Keymap(self.keymap.layout)
         try:
             self.backend.write_keymap(

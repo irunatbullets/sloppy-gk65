@@ -16,6 +16,7 @@ from .device import (
     enumerate_interfaces,
     find_boot_device,
     find_vendor_config,
+    interface_from_path,
 )
 from .image import ImageError, load_image
 
@@ -41,6 +42,10 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
         action="store_true",
         help="actually send the command; without it this is a dry run",
     )
+    boot.add_argument(
+        "--device",
+        help="explicit hidraw path (default: auto-detect the GK65 vendor interface)",
+    )
     return parser.parse_args(argv)
 
 
@@ -59,11 +64,19 @@ def _cmd_list() -> int:
 def _cmd_image_info(image_path: str) -> int:
     image = load_image(image_path)
     print(json.dumps(image.to_dict(), indent=2))
-    return 0
+    # Unrecognised images are a failure, not a success: scripts must not
+    # mistake exit 0 for "verified GK65 image".
+    return 0 if image.is_known else 1
 
 
-def _cmd_enter_bootloader(allow: bool) -> int:
-    interface = find_vendor_config()
+def _cmd_enter_bootloader(allow: bool, device_path: str | None = None) -> int:
+    if device_path is not None:
+        interface = interface_from_path(device_path)
+        if interface is None:
+            print(f"no HID interface found at {device_path}")
+            return 1
+    else:
+        interface = find_vendor_config()
     if interface is None:
         print(
             "GK65 vendor interface not found "
@@ -100,7 +113,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: {exc}")
             return 1
     if args.command == "enter-bootloader":
-        return _cmd_enter_bootloader(args.allow_bootloader)
+        return _cmd_enter_bootloader(args.allow_bootloader, args.device)
     return 2
 
 

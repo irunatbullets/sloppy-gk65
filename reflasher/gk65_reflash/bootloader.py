@@ -11,6 +11,7 @@ vendor interface.
 """
 from __future__ import annotations
 
+import fcntl
 import os
 
 from .device import APP_PID, APP_VID, HidInterface
@@ -18,6 +19,7 @@ from .device import APP_PID, APP_VID, HidInterface
 REPORT_ID_CONFIG = 0x04
 REPORT_SIZE = 64
 TO_BOOTLOADER = bytes([0xA5, 0x01])
+HIDIOCGRAWINFO = 0x80084803
 
 
 class BootloaderError(RuntimeError):
@@ -52,7 +54,34 @@ def send_to_bootloader(interface: HidInterface, *, allow: bool = False) -> bool:
     except OSError as exc:
         raise BootloaderError(f"cannot open {interface.path}: {exc}") from exc
     try:
-        os.write(fd, build_to_bootloader_report())
+        _verify_fd(fd, interface.path)
+        report = build_to_bootloader_report()
+        try:
+            written = os.write(fd, report)
+        except OSError as exc:
+            raise BootloaderError(
+                f"failed to write ToBootloader report to {interface.path}: {exc}"
+            ) from exc
+        if written != len(report):
+            raise BootloaderError(
+                f"short write to {interface.path}: {written}/{len(report)} bytes"
+            )
     finally:
         os.close(fd)
     return True
+
+
+def _verify_fd(fd: int, path: str) -> None:
+    """Re-check VID/PID from the opened fd itself (not caller-supplied
+    dataclass fields, which an in-process caller could forge)."""
+    info = bytearray(8)
+    try:
+        fcntl.ioctl(fd, HIDIOCGRAWINFO, info, True)
+    except OSError as exc:
+        raise BootloaderError(f"cannot verify {path} via HIDIOCGRAWINFO: {exc}") from exc
+    vid = int.from_bytes(info[4:6], "little")
+    pid = int.from_bytes(info[6:8], "little")
+    if (vid, pid) != (APP_VID, APP_PID):
+        raise BootloaderError(
+            f"{path} is not a GK65 application interface: {vid:04x}:{pid:04x}"
+        )

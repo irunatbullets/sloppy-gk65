@@ -235,6 +235,37 @@ def enumerate_devices(*, vendor_id: int = VID, product_id: int = PID) -> list[di
     return devices
 
 
+def gk65_config_permission_problem() -> str | None:
+    """Return the config node's path if present but not openable, else None.
+
+    Used for first-run guidance: the GK65 is plugged in (found via sysfs,
+    so this works whatever hidraw number it currently has) but Linux
+    permissions block opening it - typically the one-time udev rule
+    from the README has not been installed on this machine yet.
+    """
+    for device in enumerate_devices():
+        if device["is_vendor_config_interface"]:
+            if not os.access(device["path"], os.R_OK | os.W_OK):
+                return device["path"]
+            return None
+    return None
+
+
+UDEV_RULE_FILENAME = "70-gk65-hid.rules"
+UDEV_RULE_CONTENT = (
+    'KERNEL=="hidraw*", SUBSYSTEM=="hidraw", '
+    'ATTRS{idVendor}=="3532", ATTRS{idProduct}=="c0c2", '
+    'MODE="0666", TAG+="uaccess"\n'
+)
+UDEV_SETUP_COMMAND = (
+    "sudo tee /etc/udev/rules.d/70-gk65-hid.rules <<'EOF'\n"
+    + UDEV_RULE_CONTENT
+    + "EOF\n"
+    "sudo udevadm control --reload-rules && "
+    "sudo udevadm trigger --subsystem-match=hidraw"
+)
+
+
 def find_device(*, vendor_id: int = VID, product_id: int = PID) -> int:
     """Open the GK65 vendor config HID interface and return an fd.
 
@@ -617,6 +648,8 @@ def hardware_code(function_type: int, code: int, flags: int = 0) -> int:
             )
         return 0xFC | (usage << 16)
     if t == 0x04:  # media
+        if flags:
+            raise ValueError("media functions with non-zero flags are unsupported")
         try:
             return MEDIA_HARDWARE_CODES[code]
         except KeyError:
@@ -624,6 +657,10 @@ def hardware_code(function_type: int, code: int, flags: int = 0) -> int:
                 f"media code 0x{code:02X} has no LWKB hardware code"
             ) from None
     if t == 0x08:  # keyboard hardware function
+        if flags:
+            raise ValueError(
+                "hardware functions with non-zero flags are unsupported"
+            )
         try:
             return HARDWARE_FUNCTION_CODES[code]
         except KeyError:
@@ -635,12 +672,16 @@ def hardware_code(function_type: int, code: int, flags: int = 0) -> int:
 
 def _assignment_parts(value: Any) -> tuple[int, int, int]:
     if isinstance(value, Mapping):
-        return (
-            int(value.get("type", 0x02)) & 0xFF,
-            int(value.get("code", 0)) & 0xFF,
-            int(value.get("flags", 0)) & 0xFF,
+        parts = (
+            int(value.get("type", 0x02)),
+            int(value.get("code", 0)),
+            int(value.get("flags", 0)),
         )
-    return 0x02, int(value) & 0xFF, 0x00
+    else:
+        parts = (0x02, int(value), 0)
+    if isinstance(value, bool) or any(not 0 <= part <= 0xFF for part in parts):
+        raise ValueError(f"key function values out of byte range: {value!r}")
+    return parts
 
 
 def build_matrix_record(index: int, value: Any) -> bytes:
@@ -648,6 +689,8 @@ def build_matrix_record(index: int, value: Any) -> bytes:
     i = int(index)
     t, code, flags = _assignment_parts(value)
     if t in FUNCTION_MACRO_TYPES:
+        if flags:
+            raise ValueError("macro records with non-zero flags are unsupported")
         # OEM type-5 conversion: <variant> <buffer id> <byte3> <00>.
         # The buffer id is overwritten by ApplySetting with the uploaded
         # macro's id; byte 3 (OEM macro field +0x68) is only non-zero for
@@ -804,17 +847,37 @@ def write_keymap(
     ]
     acks: list[bytes] = []
     for chunk_num, chunk in enumerate(chunks, start=1):
-        write_raw(
-            fd, REPORT_ID_CONFIG,
-            build_matrix_chunk_packet(subcmd, chunk_num, chunk),
-        )
-        ack = read_reports_blocking(fd, timeout_ms=500)
+        packet = build_matrix_chunk_packet(subcmd, chunk_num, chunk)
+        write_raw(fd, REPORT_ID_CONFIG, packet)
+        ack = _read_echo_ack(fd, bytes([REPORT_ID_CONFIG]) + packet)
         if ack is None:
             raise RuntimeError(
                 f"GK65 did not acknowledge matrix chunk {chunk_num}/{len(chunks)}"
             )
         acks.append(ack)
     return acks
+
+
+def _read_echo_ack(fd, expected: bytes, timeout_ms: int = 500) -> bytes | None:
+    """Wait for the device's echo of the packet just sent.
+
+    The GK65 echoes every vendor-interface write back verbatim (seen in
+    the 2026-12-11 USBPcap capture), so acceptance means an exact echo.
+    Unrelated reports arriving meanwhile are ignored until the deadline,
+    instead of counting as this chunk's acknowledgement.
+    """
+    import time
+
+    deadline = time.monotonic() + timeout_ms / 1000.0
+    while True:
+        remaining_ms = int((deadline - time.monotonic()) * 1000)
+        if remaining_ms <= 0:
+            return None
+        report = read_reports_blocking(fd, timeout_ms=remaining_ms)
+        if report is None:
+            return None
+        if report == expected:
+            return report
 
 
 def read_macros(fd) -> list[dict[str, Any]]:

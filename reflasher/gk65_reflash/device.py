@@ -91,41 +91,47 @@ def classify_descriptor(descriptor: bytes) -> tuple[bool, bool]:
     return b"\x85\x04" in descriptor, b"\x06\x00\xff" in descriptor
 
 
+def interface_from_path(hidraw: str) -> HidInterface | None:
+    """Build the interface record for one explicit hidraw path, or None."""
+    sysfs = Path(f"/sys/class/hidraw/{Path(hidraw).name}/device")
+    try:
+        uevent = parse_uevent((sysfs / "uevent").read_text())
+    except OSError:
+        return None
+    ids = ids_from_hid_id(uevent.get("HID_ID", ""))
+    if ids is None:
+        return None
+    vid, pid = ids
+    try:
+        descriptor = (sysfs / "report_descriptor").read_bytes()
+    except OSError:
+        descriptor = b""
+    has_report_id_4, has_vendor_page = classify_descriptor(descriptor)
+    return HidInterface(
+        path=hidraw,
+        vid=vid,
+        pid=pid,
+        name=uevent.get("HID_NAME", ""),
+        phys=uevent.get("HID_PHYS", ""),
+        has_report_id_4=has_report_id_4,
+        has_vendor_page=has_vendor_page,
+    )
+
+
 def enumerate_interfaces(
     *, vendor_id: int | None = None, product_id: int | None = None
 ) -> list[HidInterface]:
     """List HID interfaces from sysfs, optionally filtered by USB identity."""
     interfaces: list[HidInterface] = []
     for hidraw in sorted(glob.glob("/dev/hidraw*")):
-        sysfs = Path(f"/sys/class/hidraw/{Path(hidraw).name}/device")
-        try:
-            uevent = parse_uevent((sysfs / "uevent").read_text())
-        except OSError:
+        interface = interface_from_path(hidraw)
+        if interface is None:
             continue
-        ids = ids_from_hid_id(uevent.get("HID_ID", ""))
-        if ids is None:
+        if vendor_id is not None and interface.vid != vendor_id:
             continue
-        vid, pid = ids
-        if vendor_id is not None and vid != vendor_id:
+        if product_id is not None and interface.pid != product_id:
             continue
-        if product_id is not None and pid != product_id:
-            continue
-        try:
-            descriptor = (sysfs / "report_descriptor").read_bytes()
-        except OSError:
-            descriptor = b""
-        has_report_id_4, has_vendor_page = classify_descriptor(descriptor)
-        interfaces.append(
-            HidInterface(
-                path=hidraw,
-                vid=vid,
-                pid=pid,
-                name=uevent.get("HID_NAME", ""),
-                phys=uevent.get("HID_PHYS", ""),
-                has_report_id_4=has_report_id_4,
-                has_vendor_page=has_vendor_page,
-            )
-        )
+        interfaces.append(interface)
     return interfaces
 
 

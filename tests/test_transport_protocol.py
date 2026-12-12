@@ -10,6 +10,17 @@ from gk65 import transport
 from gk65.model.lighting import LightingState
 
 
+def test_config_permission_problem_detection(monkeypatch):
+    config = {"path": "/dev/hidraw9", "is_vendor_config_interface": True}
+    monkeypatch.setattr(transport, "enumerate_devices", lambda **kw: [config])
+    monkeypatch.setattr(transport.os, "access", lambda path, mode: False)
+    assert transport.gk65_config_permission_problem() == "/dev/hidraw9"
+    monkeypatch.setattr(transport.os, "access", lambda path, mode: True)
+    assert transport.gk65_config_permission_problem() is None
+    monkeypatch.setattr(transport, "enumerate_devices", lambda **kw: [])
+    assert transport.gk65_config_permission_problem() is None
+
+
 def test_matrix_payload_geometry():
     payload = transport.build_matrix_payload({})
     assert len(payload) == 756
@@ -207,11 +218,23 @@ def test_write_keymap_requires_explicit_opt_in(monkeypatch):
         transport.write_keymap(0, "base", {})
 
 
-def _ack_reader(acks):
-    pending = list(acks)
+def _echo_reader(sent, fail_after=None):
+    """Echo the most recently sent packet back, like the real device.
+
+    ``sent`` entries are either ``(rid, packet)`` tuples or plain packet
+    bytes.  After ``fail_after`` successful echoes, returns None.
+    """
+    calls = {"n": 0}
 
     def read(fd, timeout_ms=100):
-        return pending.pop(0) if pending else None
+        if not sent:
+            return None
+        calls["n"] += 1
+        if fail_after is not None and calls["n"] > fail_after:
+            return None
+        last = sent[-1]
+        packet = last[1] if isinstance(last, tuple) else last
+        return bytes([0x04]) + bytes(packet)
 
     return read
 
@@ -219,17 +242,16 @@ def _ack_reader(acks):
 def test_write_keymap_sends_fourteen_acked_chunks(monkeypatch):
     monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
     sent = []
-    acks = [bytes([0x04, 0xA0, 0x02, 0x04, n]) for n in range(1, 15)]
     monkeypatch.setattr(
         transport,
         "write_raw",
         lambda fd, rid, data: sent.append((rid, bytes(data))),
     )
-    monkeypatch.setattr(transport, "read_reports_blocking", _ack_reader(acks))
+    monkeypatch.setattr(transport, "read_reports_blocking", _echo_reader(sent))
 
     result = transport.write_keymap(0, "base", {21: 0x1B})
 
-    assert result == acks
+    assert result == [bytes([0x04]) + packet for _rid, packet in sent]
     assert len(sent) == 14
     for chunk_number, (rid, packet) in enumerate(sent, start=1):
         assert rid == transport.REPORT_ID_CONFIG
@@ -245,14 +267,11 @@ def test_write_keymap_sends_fourteen_acked_chunks(monkeypatch):
 def test_write_keymap_stops_when_a_chunk_is_not_acknowledged(monkeypatch):
     monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
     sent = []
-    responses = [b"\x04\xa0\x02\x04\x01", b"\x04\xa0\x02\x04\x02"]
     monkeypatch.setattr(
         transport, "write_raw", lambda fd, rid, data: sent.append(bytes(data))
     )
     monkeypatch.setattr(
-        transport,
-        "read_reports_blocking",
-        lambda fd, timeout_ms=100: responses.pop(0) if responses else None,
+        transport, "read_reports_blocking", _echo_reader(sent, fail_after=2)
     )
 
     with pytest.raises(RuntimeError, match="chunk 3/14"):
@@ -261,14 +280,36 @@ def test_write_keymap_stops_when_a_chunk_is_not_acknowledged(monkeypatch):
     assert sent[2][5] == 0x02  # Fn layer
 
 
-def test_fn_write_is_not_automatically_committed(monkeypatch):
+def test_write_keymap_ignores_non_echo_reports(monkeypatch):
+    # A stale/unrelated report arriving before the real echo must not
+    # count as this chunk's acknowledgement.
     monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
     sent = []
-    acks = [bytes([0x04, 0xA0, 0x02, 0x04, n]) for n in range(1, 15)]
     monkeypatch.setattr(
         transport, "write_raw", lambda fd, rid, data: sent.append(bytes(data))
     )
-    monkeypatch.setattr(transport, "read_reports_blocking", _ack_reader(acks))
+    calls = {"n": 0}
+
+    def read(fd, timeout_ms=100):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return b"\x04\xde\xad\xbe\xef"  # unrelated report
+        if not sent:
+            return None
+        return bytes([0x04]) + sent[-1]
+
+    monkeypatch.setattr(transport, "read_reports_blocking", read)
+    result = transport.write_keymap(0, "base", {})
+    assert len(result) == 14
+
+
+def test_fn_write_is_not_automatically_committed(monkeypatch):
+    monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
+    sent = []
+    monkeypatch.setattr(
+        transport, "write_raw", lambda fd, rid, data: sent.append(bytes(data))
+    )
+    monkeypatch.setattr(transport, "read_reports_blocking", _echo_reader(sent))
 
     result = transport.write_keymap(0, "fn", {})
 
@@ -280,11 +321,10 @@ def test_fn_write_is_not_automatically_committed(monkeypatch):
 def test_base_write_is_not_followed_by_reset_matrix(monkeypatch):
     monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
     sent = []
-    acks = [bytes([0x04, 0xA0, 0x02, 0x04, n]) for n in range(1, 15)]
     monkeypatch.setattr(
         transport, "write_raw", lambda fd, rid, data: sent.append(bytes(data))
     )
-    monkeypatch.setattr(transport, "read_reports_blocking", _ack_reader(acks))
+    monkeypatch.setattr(transport, "read_reports_blocking", _echo_reader(sent))
 
     transport.write_keymap(0, "base", {})
 

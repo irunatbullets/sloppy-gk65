@@ -24,7 +24,11 @@ class ProtocolError(ValueError):
 
 
 def payload_size(report_id: int) -> int:
-    return PAYLOAD_APP if report_id == REPORT_ID_APP else PAYLOAD_BOOT
+    if report_id == REPORT_ID_APP:
+        return PAYLOAD_APP
+    if report_id == REPORT_ID_BOOT:
+        return PAYLOAD_BOOT
+    raise ProtocolError(f"unknown report ID: {report_id:#04x}")
 
 
 def frame_report(report_id: int, payload: bytes) -> bytes:

@@ -461,12 +461,24 @@ class Keymap:
             for physical in self._layout
         }
 
-    def to_dict(self) -> dict[str, int | None]:
-        """Serialise the base layer using the legacy flat integer format."""
-        return {
-            str(matrix_index): (None if function is None else function.code)
-            for matrix_index, function in self._overrides.items()
-        }
+    def to_dict(self) -> dict[str, Any]:
+        """Serialise the base layer overrides for storage.
+
+        Standard keys keep the legacy flat integer format; typed
+        functions (media/hardware/macro) are stored as record dicts so
+        their type survives a profile save/load round-trip.  (Storing
+        only the bare code silently turned base-layer macro bindings
+        into standard keys on reload.)
+        """
+        result: dict[str, Any] = {}
+        for matrix_index, function in self._overrides.items():
+            if function is None:
+                result[str(matrix_index)] = None
+            elif function.type == FUNCTION_STANDARD:
+                result[str(matrix_index)] = function.code
+            else:
+                result[str(matrix_index)] = function.to_dict()
+        return result
 
     def fn_to_dict(self) -> dict[str, Any]:
         """Serialise the Fn layer, preserving function type and flags."""

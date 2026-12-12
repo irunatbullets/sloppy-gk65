@@ -121,6 +121,8 @@ def _validate_layer(layer: str) -> str:
 
 
 def _validate_assignment(matrix_index: int, value: Any) -> Any:
+    if isinstance(value, bool):
+        raise BackendError(f"invalid keycode: {value!r}")
     if value is None:
         return None
     if isinstance(value, Mapping):
