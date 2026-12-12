@@ -6,13 +6,17 @@ The VM passes the physical GK65 USB device directly to Windows. Keyboard configu
 
 ## 1. Install virtualisation tools (one time)
 
-Run:
+Install libvirt/QEMU and Virtual Machine Manager for your distribution:
 
-```bash
-ujust setup-virtualization
-```
+- **Bluefin/ublue:** `ujust setup-virtualization`
+- **Fedora/RHEL:** `sudo dnf install @virtualization`
+- **Debian/Ubuntu:** `sudo apt install qemu-kvm libvirt-daemon-system virt-manager`
+- **Arch:** `sudo pacman -S qemu-full libvirt virt-manager` (then enable `libvirtd`)
 
-Reboot when installation is complete.
+Reboot when installation is complete. The commands below use the Flatpak
+build of virt-manager (`flatpak run --command=virsh org.virt_manager.virt-manager`);
+if you installed it from your distro instead, use plain `virsh` and
+`virt-manager`.
 
 ## 2. Obtain Tiny10 and create the VM (one time)
 
@@ -23,7 +27,7 @@ This VM uses **Tiny10 23H2** by NTDEV, a lightweight modified Windows 10 install
 3. Open **Virtual Machine Manager**.
 4. Create a new virtual machine using the downloaded ISO as installation media.
 5. Configure the VM and allocate its virtual disk.
-6. Name the VM `GK65`.
+6. Name the VM `GK65-Windows` (the commands in this guide use this name).
 7. Install Tiny10 and complete the initial Windows setup.
 
 Keep the ISO somewhere safe if you may need to recreate the VM later.
@@ -36,7 +40,7 @@ The keyboard must be explicitly passed through to the VM so Windows can access i
 
 1. Connect the GK65 to the Linux machine.
 2. Open **Virtual Machine Manager**.
-3. Select `GK65` and open its hardware details.
+3. Select `GK65-Windows` and open its hardware details.
 4. Click **Add Hardware**.
 5. Select **USB Host Device**.
 6. Find the GK65 (USB ID `3532:c0c2`).
@@ -78,7 +82,7 @@ Open the VM display:
 flatpak run --command=spicy org.virt_manager.virt-manager -h 127.0.0.1 -p 5900
 ```
 
-Alternatively, open **Virtual Machine Manager** and double-click `GK65`.
+Alternatively, open **Virtual Machine Manager** and double-click `GK65-Windows`.
 
 ## 6. Install the official Geeky utility (one time)
 
@@ -97,7 +101,7 @@ The utility should detect the keyboard once USB passthrough is working.
 
 Whenever you need the Geeky utility:
 
-1. Start `GK65`.
+1. Start `GK65-Windows`.
 2. Open the VM display using `spicy`.
 3. Configure the keyboard using the Geeky utility.
 4. Shut down Windows normally when finished.
@@ -130,7 +134,7 @@ flatpak run --command=virsh org.virt_manager.virt-manager destroy GK65-Windows
 
 This is equivalent to pulling the power on a physical machine, so use it only when a normal shutdown is not possible.
 
-Then start the VM again using the command in section 4.
+Then start the VM again using the command in section 5.
 
 ### Viewer shortcuts
 
@@ -144,23 +148,31 @@ pkill -x spicy
 
 ## VM files and migration
 
-The VM already exists on this machine.
-
-- Virtual disk: `~/Downloads/GK65-VM/`
-- Domain XML: `~/Projects/gk65/GK65-Windows.xml`
+A VM like this consists of two files: the virtual disk image (usually a
+`.qcow2` file, wherever you chose to put it when creating the VM — on the
+author's machine that's `~/Downloads/GK65-VM/disk.qcow2`) and its domain
+XML definition. Remember where both live on your machine; the exact paths
+are up to you.
 
 To move the VM to another machine:
 
-1. Copy the virtual disk and XML file.
-2. Install and configure virtualisation tools on the new machine.
-3. Recreate the USB udev rule.
-4. Update the disk paths in the XML to match the new machine.
-5. Define the VM:
+1. Shut the VM down normally.
+2. Export its definition (or reuse the XML you originally defined it from):
 
 ```bash
-flatpak run --command=virsh org.virt_manager.virt-manager define domain.xml
+virsh dumpxml GK65-Windows > GK65-Windows.xml
 ```
 
-6. Start the VM as described in section 4.
+3. Copy the disk image and the XML file to the new machine.
+4. Install and configure virtualisation tools on the new machine
+   (section 1) and recreate the USB udev rule (section 4).
+5. Update the disk/source paths in the XML to match the new machine.
+6. Define the VM (point `define` at wherever you saved the XML):
+
+```bash
+flatpak run --command=virsh org.virt_manager.virt-manager define GK65-Windows.xml
+```
+
+7. Start the VM as described in section 5.
 
 The Windows installation and Geeky utility are already on the virtual disk, so there is no need to reinstall Tiny10 or the Geeky utility when migrating the VM.

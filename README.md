@@ -29,8 +29,8 @@ app shows you a live readout of what each keypress actually sends — press
 ### 1. Plug the keyboard in
 
 Connect the GK65 by USB. If you run the Windows VM for this keyboard (see
-`JUST-USE-A-VIRTUAL-MACHINE/`), shut it down first — while the VM is running
-it owns the keyboard and Linux can't see it.
+the [Windows VM setup guide](windows-vm-setup/VM-GUIDE.md)), shut it down
+first — while the VM is running it owns the keyboard and Linux can't see it.
 
 ### 2. One-time permission step
 
@@ -147,8 +147,9 @@ Good habits:
   readout.
 - If something's wrong, fix the profile and send again, or restore the
   factory keymap in Settings.
-- The official Windows utility (via the Windows VM in
-  `JUST-USE-A-VIRTUAL-MACHINE/`) remains the ultimate recovery path.
+- The official Windows utility (via the
+  [Windows VM setup guide](windows-vm-setup/VM-GUIDE.md)) remains the
+  ultimate recovery path.
 
 ## If something goes wrong
 
@@ -234,8 +235,9 @@ verification. For firmware recovery, use the Windows VM guide.
 - `docs/journal/` — dated engineering notes (start with `2026-12-12.md`
   for the big decode/fix write-up)
 - `docs/reverse-engineering/` — static analysis of the OEM Windows app
-- `docs/firmware-recovery/` + `JUST-USE-A-VIRTUAL-MACHINE/` — recovery
-  procedures and the Windows VM setup
+- `docs/firmware-recovery/` — recovery procedures and firmware notes
+- [Windows VM setup](windows-vm-setup/VM-GUIDE.md) — running the official
+  Geeky utility in a Windows VM (USB passthrough, install, everyday use)
 - `docs/project/` — brief, roadmap and task tracker
 
 ## AI assistance disclosure
