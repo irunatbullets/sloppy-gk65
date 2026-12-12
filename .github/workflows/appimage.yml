@@ -27,7 +27,7 @@ jobs:
             python3-gi python3-gi-cairo python3-cairo python3-venv xvfb \
             gir1.2-gtk-4.0 gir1.2-adw-1 \
             libgtk-4-1 libadwaita-1-0 \
-            librsvg2-common \
+            librsvg2-common libgdk-pixbuf2.0-bin \
             curl
 
       - name: Prepare virtualenv
