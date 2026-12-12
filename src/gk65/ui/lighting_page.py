@@ -412,9 +412,11 @@ class LightingPage(Gtk.Box):
         lighting = self._controller.lighting
         active = lighting.enabled and lighting.effect != 1
         self._effect_row.set_sensitive(lighting.enabled)
-        self._brightness_row.set_sensitive(active)
-        self._speed_row.set_sensitive(active and lighting.supports_speed)
-        self._direction_row.set_sensitive(active and lighting.supports_direction)
+        # Hide controls the current effect cannot use, rather than
+        # greying them out — fewer dead-looking widgets.
+        self._brightness_row.set_visible(active)
+        self._speed_row.set_visible(active and lighting.supports_speed)
+        self._direction_row.set_visible(active and lighting.supports_direction)
         self._color_row.set_sensitive(active and lighting.supports_color)
         self._color_selector.set_sensitive(not lighting.colorful)
         self._colorful_button.set_sensitive(active and lighting.supports_color)

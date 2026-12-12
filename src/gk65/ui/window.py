@@ -45,6 +45,7 @@ class MainWindow(Adw.ApplicationWindow):
         super().__init__(application=application, title="GK65")
         self._controller = controller
         self._selected_macro_id: str | None = None
+        self._selected_key: int | None = None
         self._refreshing_macros = False
         self._refreshing_layer = False
         self._refreshing_profile = False
@@ -396,7 +397,13 @@ class MainWindow(Adw.ApplicationWindow):
         hint.add_css_class("dim-label")
         box.append(hint)
 
-        # Board card: layer switch lives on the board it controls.
+        # VIA-style layout: the board is the workspace (left), and a
+        # selected key is edited in the inspector column (right) instead
+        # of opening a modal chooser on every click.  The layer switch
+        # lives on the board card it controls.
+        main_column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        main_column.set_hexpand(True)
+
         frame = Gtk.Frame()
         frame.add_css_class("card")
         frame.add_css_class("keyboard-frame")
@@ -433,9 +440,9 @@ class MainWindow(Adw.ApplicationWindow):
         self._board = KeyboardBoard(self._controller, self._on_key_selected)
         board_box.append(self._board)
         frame.set_child(board_box)
-        box.append(frame)
+        main_column.append(frame)
 
-        # One footer row: legend left, remap summary centre, reset right.
+        # One footer row: legend left, remap summary right.
         footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
         footer.append(self._legend_item("legend-factory", "Factory"))
         footer.append(self._legend_item("legend-remapped", "Remapped"))
@@ -445,18 +452,16 @@ class MainWindow(Adw.ApplicationWindow):
         self._key_summary.set_hexpand(True)
         self._key_summary.add_css_class("dim-label")
         footer.append(self._key_summary)
-        self._reset_button = Gtk.Button(label="Reset All Remaps")
-        self._reset_button.add_css_class("flat")
-        self._reset_button.connect("clicked", self._on_reset_remaps)
-        footer.append(self._reset_button)
-        box.append(footer)
+        main_column.append(footer)
 
-        self._assignments_group = Adw.PreferencesGroup(
-            title="Current assignments",
-            description="Every key that differs from the factory layout, by layer.",
-        )
-        self._assignment_rows: list[Gtk.Widget] = []
-        box.append(self._assignments_group)
+        inspector_column = self._build_inspector_column()
+
+        paned = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL)
+        paned.set_wide_handle(True)
+        paned.set_start_child(main_column)
+        paned.set_end_child(inspector_column)
+        paned.set_position(620)
+        box.append(paned)
 
         clamp = Adw.Clamp()
         clamp.set_maximum_size(1_040)
@@ -468,6 +473,141 @@ class MainWindow(Adw.ApplicationWindow):
         self._view_stack.add_titled(scrolled, "keys", "Keyboard").set_icon_name(
             "input-keyboard-symbolic"
         )
+
+    def _build_inspector_column(self) -> Gtk.Widget:
+        """Right-hand column: selected-key inspector plus all remaps."""
+        column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        column.set_size_request(280, -1)
+
+        card = Gtk.Frame()
+        card.add_css_class("card")
+        card.add_css_class("keyboard-frame")
+        inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        inner.set_margin_top(6)
+        inner.set_margin_bottom(6)
+        inner.set_margin_start(6)
+        inner.set_margin_end(6)
+
+        self._inspector_title = Gtk.Label(label="No key selected")
+        self._inspector_title.set_xalign(0)
+        self._inspector_title.add_css_class("title-2")
+        inner.append(self._inspector_title)
+
+        self._inspector_subtitle = Gtk.Label(
+            label="Click a key on the board to edit it."
+        )
+        self._inspector_subtitle.set_xalign(0)
+        self._inspector_subtitle.set_wrap(True)
+        self._inspector_subtitle.add_css_class("dim-label")
+        inner.append(self._inspector_subtitle)
+        inner.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL))
+
+        self._inspector_rows: dict[str, tuple[Gtk.Label, Gtk.Button, Gtk.Button, Gtk.Button]] = {}
+        for layer in (LAYER_BASE, LAYER_FN):
+            row_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            name_label = Gtk.Label(label=LAYER_LABELS[layer])
+            name_label.set_xalign(0)
+            name_label.add_css_class("heading")
+            row_box.append(name_label)
+            value_label = Gtk.Label(label="—")
+            value_label.set_xalign(0)
+            value_label.set_wrap(True)
+            row_box.append(value_label)
+
+            buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+            change_btn = Gtk.Button(label="Change…")
+            change_btn.add_css_class("pill")
+            change_btn.set_hexpand(True)
+            change_btn.connect(
+                "clicked",
+                lambda _b, l=layer: self._inspector_change(l),
+            )
+            buttons.append(change_btn)
+            reset_btn = Gtk.Button.new_from_icon_name("edit-undo-symbolic")
+            reset_btn.add_css_class("flat")
+            reset_btn.set_tooltip_text("Restore factory function for this layer")
+            reset_btn.connect(
+                "clicked", lambda _b, l=layer: self._inspector_reset(l)
+            )
+            buttons.append(reset_btn)
+            disable_btn = Gtk.Button.new_from_icon_name("action-unavailable-symbolic")
+            disable_btn.add_css_class("flat")
+            disable_btn.set_tooltip_text("Disable this key on this layer")
+            disable_btn.connect(
+                "clicked", lambda _b, l=layer: self._inspector_disable(l)
+            )
+            buttons.append(disable_btn)
+            row_box.append(buttons)
+            inner.append(row_box)
+            self._inspector_rows[layer] = (
+                value_label,
+                change_btn,
+                reset_btn,
+                disable_btn,
+            )
+            if layer == LAYER_FN:
+                self._inspector_fn_row = row_box
+
+        card.set_child(inner)
+        column.append(card)
+
+        self._assignments_group = Adw.PreferencesGroup(
+            title="Current assignments",
+            description="Every key that differs from the factory layout, by layer.",
+        )
+        self._assignment_rows: list[Gtk.Widget] = []
+        column.append(self._assignments_group)
+
+        self._reset_button = Gtk.Button(label="Reset All Remaps")
+        self._reset_button.add_css_class("flat")
+        self._reset_button.set_halign(Gtk.Align.START)
+        self._reset_button.connect("clicked", self._on_reset_remaps)
+        column.append(self._reset_button)
+        return column
+
+    def _inspector_change(self, layer: str) -> None:
+        if self._selected_key is not None:
+            self._open_key_chooser(self._selected_key, layer)
+
+    def _inspector_reset(self, layer: str) -> None:
+        if self._selected_key is not None and self._controller.reset_key(
+            self._selected_key, layer
+        ):
+            self._refresh_all()
+
+    def _inspector_disable(self, layer: str) -> None:
+        if self._selected_key is not None and self._controller.disable_key(
+            self._selected_key, layer
+        ):
+            self._refresh_all()
+
+    def _refresh_inspector(self) -> None:
+        if not hasattr(self, "_inspector_title"):
+            return
+        editable = self._keyboard_ready() and not self._controller.active_layout_locked
+        selected = self._selected_key
+        if selected is None:
+            self._inspector_title.set_text("No key selected")
+            self._inspector_subtitle.set_text("Click a key on the board to edit it.")
+        else:
+            physical = self._controller.layout.get(selected)
+            self._inspector_title.set_text(physical.label)
+            self._inspector_subtitle.set_text(f"Matrix index {selected}")
+        self._inspector_fn_row.set_visible(self._controller.has_fn_layer)
+        for layer, (value_label, change_btn, reset_btn, disable_btn) in (
+            self._inspector_rows.items()
+        ):
+            if selected is None:
+                value_label.set_text("—")
+                for button in (change_btn, reset_btn, disable_btn):
+                    button.set_sensitive(False)
+                continue
+            binding = self._controller.keymap.binding(selected, layer)
+            value_label.set_text(
+                "Disabled" if binding.disabled else binding.label
+            )
+            for button in (change_btn, reset_btn, disable_btn):
+                button.set_sensitive(editable)
 
     def _legend_item(self, css_class: str, text: str) -> Gtk.Widget:
         item = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
@@ -858,6 +998,7 @@ class MainWindow(Adw.ApplicationWindow):
                 self._assignments_group.add(row)
                 self._assignment_rows.append(row)
         self._assignments_group.set_visible(bool(self._assignment_rows))
+        self._refresh_inspector()
 
     def _reset_single_key(self, matrix_index: int, layer: str) -> None:
         if self._controller.reset_key(matrix_index, layer):
@@ -961,10 +1102,15 @@ class MainWindow(Adw.ApplicationWindow):
         return tuple(choices)
 
     def _on_key_selected(self, matrix_index: int) -> None:
+        """Select a key in the inspector (no modal dialog on click)."""
+        self._selected_key = matrix_index
+        self._board.set_highlight(matrix_index)
+        self._refresh_inspector()
+
+    def _open_key_chooser(self, matrix_index: int, layer: str) -> None:
         from .key_chooser import KeyChooserDialog
 
         physical = self._controller.layout.get(matrix_index)
-        layer = self._controller.current_layer
         binding = self._controller.keymap.binding(matrix_index, layer)
         chooser = KeyChooserDialog(
             physical_label=physical.label,
