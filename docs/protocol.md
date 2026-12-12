@@ -224,7 +224,7 @@ Observed record types:
 | Type | Meaning | Confidence |
 | --- | --- | --- |
 | `0x02` | Windows virtual-key code (for example `0x1B` Esc, `0x51` Q) | Confirmed by values and by `Funkey.ini` reference data |
-| `0x04` | Media function | Confirmed by Fn records `0x22`–`0x28` under Z/X/C/V/B/N/M; exact HID output unknown |
+| `0x04` | Media function | Confirmed by Fn records `0x22`–`0x28` under Z/X/C/V/B/N/M; identified by the user from the keyboard's host output 2026-12-12: Z=`0x22` Play/Pause, X=`0x23` Stop, C=`0x24` Previous Track, V=`0x25` Next Track, B=`0x28` Mute, N=`0x27` Volume down, M=`0x26` Volume up |
 | `0x08` | Keyboard hardware function | Confirmed by Fn comments (effect loop, light on/off, winlock, speed ±, brightness ±) |
 
 Static inspection also found a mapper at `0x438540` producing `0xB0`–`0xB4`

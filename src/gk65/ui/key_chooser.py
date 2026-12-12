@@ -245,7 +245,7 @@ class KeyChooserDialog(Adw.Dialog):
         if function.is_hardware:
             return f"Hardware function 0x{function.code:02X}"
         if function.is_media:
-            return f"Media function 0x{function.code:02X}"
+            return "Media function"
         return f"Virtual key 0x{function.code:02X}"
 
     def _function_title(self, function: KeyFunction) -> str:

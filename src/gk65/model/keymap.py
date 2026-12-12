@@ -65,9 +65,35 @@ HARDWARE_FUNCTIONS: dict[int, str] = {
     0x0C: "Windows key lock",
 }
 
-#: Media function codes seen in ``[FN]``.  Their user-facing meaning is not
-#: recoverable from the available material, so no names are invented.
+#: Media function codes seen in ``[FN]`` (the factory Fn functions of
+#: Z/X/C/V/B/N/M).  Names identified by the user from the keyboard's
+#: own HID output on the host readout, 2026-12-12, in physical-key
+#: order Z X C V B N M = codes 22 23 24 25 28 27 26.
 MEDIA_FUNCTIONS: frozenset[int] = frozenset({0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28})
+
+#: User-facing names and keycap short labels for the media functions
+#: above.  Other media codes exist in the OEM encoding table
+#: (``MEDIA_HARDWARE_CODES`` in transport) but are not offered in the
+#: picker until their meanings are identified.
+MEDIA_FUNCTION_NAMES: dict[int, str] = {
+    0x22: "Play/Pause",
+    0x23: "Stop",
+    0x24: "Previous Track",
+    0x25: "Next Track",
+    0x26: "Volume up",
+    0x27: "Volume down",
+    0x28: "Mute",
+}
+
+MEDIA_FUNCTION_SHORT_LABELS: dict[int, str] = {
+    0x22: "Play",
+    0x23: "Stop",
+    0x24: "Prev",
+    0x25: "Next",
+    0x26: "Vol+",
+    0x27: "Vol−",
+    0x28: "Mute",
+}
 
 
 class KeymapError(ValueError):
@@ -126,7 +152,7 @@ class KeyFunction:
             )
         if self.is_macro:
             return f"Macro {self.code}"
-        return f"Media 0x{self.code:02X}"
+        return MEDIA_FUNCTION_NAMES.get(self.code, f"Media 0x{self.code:02X}")
 
     @property
     def short_label(self) -> str:
@@ -138,6 +164,10 @@ class KeyFunction:
             return self.label
         if self.is_macro:
             return f"M{self.code}"
+        if self.is_media:
+            return MEDIA_FUNCTION_SHORT_LABELS.get(
+                self.code, f"M{self.code:02X}"
+            )
         return f"M{self.code:02X}"
 
     def to_dict(self) -> dict[str, int]:

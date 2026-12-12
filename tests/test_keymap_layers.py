@@ -68,6 +68,26 @@ def test_assign_typed_fn_function_and_reset(layout):
     assert keymap.modified_count == 0
 
 
+def test_media_function_names(layout):
+    # Names identified from the keyboard's own HID output (host
+    # readout of Fn+Z X C V B N M), 2026-12-12.
+    expected = {
+        0x22: ("Play/Pause", "Play"),
+        0x23: ("Stop", "Stop"),
+        0x24: ("Previous Track", "Prev"),
+        0x25: ("Next Track", "Next"),
+        0x26: ("Volume up", "Vol+"),
+        0x27: ("Volume down", "Vol−"),
+        0x28: ("Mute", "Mute"),
+    }
+    for code, (label, short) in expected.items():
+        function = KeyFunction(FUNCTION_MEDIA, code)
+        assert function.label == label
+        assert function.short_label == short
+    # Unidentified media codes keep the hex fallback (not offered).
+    assert KeyFunction(FUNCTION_MEDIA, 0x30).label == "Media 0x30"
+
+
 def test_fn_assignment_equal_to_default_is_kept_explicit(layout):
     """Fn+CapsLock pinned to Caps Lock while base CapsLock is Escape:
     the layout default merely inherits the base keycode, and a sparse
