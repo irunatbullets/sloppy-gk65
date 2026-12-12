@@ -25,6 +25,7 @@ from ..model.keymap import (  # noqa: E402
     MEDIA_FUNCTIONS,
     KeyFunction,
 )
+from ..input_monitor import InputMonitor  # noqa: E402
 from ..storage import default_layouts_path, default_log_path  # noqa: E402
 from .keyboard_view import KeyboardBoard  # noqa: E402
 from .lighting_page import LightingPage  # noqa: E402
@@ -83,6 +84,16 @@ class MainWindow(Adw.ApplicationWindow):
         if not self._controller.connected:
             self._controller.connect()
         self._refresh_all()
+        self._key_history: list[str] = []
+        self._input_monitor = InputMonitor(self._on_physical_key)
+        opened = self._input_monitor.start()
+        if hasattr(self, "_readout_hint"):
+            self._readout_hint.set_text(
+                "Listening to your keyboard — press a key (try Fn+1) and see "
+                "what it sends. Fn is resolved by the keyboard itself."
+                if opened
+                else "Live readout unavailable: no GK65 input device found."
+            )
         self._setup_hotplug_monitor()
         self.connect("destroy", self._on_window_destroy)
 
@@ -207,7 +218,25 @@ class MainWindow(Adw.ApplicationWindow):
                 self._controller.disconnect()
         self._refresh_all()
 
+    def _on_physical_key(self, name: str, value: int) -> None:
+        """Worker-thread callback from the input monitor; marshal to GTK."""
+        GLib.idle_add(self._show_physical_key, name, value)
+
+    def _show_physical_key(self, name: str, value: int) -> bool:
+        if value == 1:  # press (ignore here; repeats/releases not shown)
+            self._last_key_label.set_text(name)
+            if not self._key_history or self._key_history[0] != name:
+                self._key_history.insert(0, name)
+                del self._key_history[6:]
+                self._key_history_label.set_text(
+                    "  ·  ".join(reversed(self._key_history))
+                )
+        return False
+
     def _on_window_destroy(self, _widget) -> None:
+        monitor = getattr(self, "_input_monitor", None)
+        if monitor is not None:
+            monitor.stop()
         if getattr(self, "_hidraw_monitor", None) is not None:
             self._hidraw_monitor.cancel()
             self._hidraw_monitor = None
@@ -390,8 +419,9 @@ class MainWindow(Adw.ApplicationWindow):
 
         hint = Gtk.Label(
             label=(
-                "Click any key to remap or disable it. Changes save to the "
-                "selected profile instantly; Send Layout writes them to the keyboard."
+                "Click a key to select it, then edit it in the panel below. "
+                "Press keys on your keyboard to see what they send, in the "
+                "readout under the board. Send Layout writes to the keyboard."
             )
         )
         hint.set_xalign(0)
@@ -399,13 +429,10 @@ class MainWindow(Adw.ApplicationWindow):
         hint.add_css_class("dim-label")
         box.append(hint)
 
-        # VIA-style layout: the board is the workspace (left), and a
-        # selected key is edited in the inspector column (right) instead
-        # of opening a modal chooser on every click.  The layer switch
-        # lives on the board card it controls.
-        main_column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        main_column.set_hexpand(True)
-
+        # VIA-style layout: the board is the workspace (top, full width),
+        # and a selected key is edited in the inspector (bottom right)
+        # instead of opening a modal chooser on every click.  The layer
+        # switch lives on the board card it controls.
         frame = Gtk.Frame()
         frame.add_css_class("card")
         frame.add_css_class("keyboard-frame")
@@ -441,8 +468,33 @@ class MainWindow(Adw.ApplicationWindow):
 
         self._board = KeyboardBoard(self._controller, self._on_key_selected)
         board_box.append(self._board)
+
+        # Live readout: what the keyboard itself just sent (the firmware
+        # resolves Fn, so Fn+1 shows up here exactly as the host sees it).
+        board_box.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL))
+        readout_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        readout_icon = Gtk.Image.new_from_icon_name("input-keyboard-symbolic")
+        readout_row.append(readout_icon)
+        readout_label = Gtk.Label(label="Last keypress:")
+        readout_label.add_css_class("dim-label")
+        readout_row.append(readout_label)
+        self._last_key_label = Gtk.Label(label="—")
+        self._last_key_label.add_css_class("title-3")
+        readout_row.append(self._last_key_label)
+        self._key_history_label = Gtk.Label(label="")
+        self._key_history_label.set_xalign(1)
+        self._key_history_label.set_hexpand(True)
+        self._key_history_label.set_ellipsize(Pango.EllipsizeMode.END)
+        self._key_history_label.add_css_class("dim-label")
+        readout_row.append(self._key_history_label)
+        board_box.append(readout_row)
+        self._readout_hint = Gtk.Label(label="")
+        self._readout_hint.set_xalign(0)
+        self._readout_hint.add_css_class("dim-label")
+        board_box.append(self._readout_hint)
+
         frame.set_child(board_box)
-        main_column.append(frame)
+        box.append(frame)
 
         # One footer row: legend left, remap summary right.
         footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
@@ -454,18 +506,28 @@ class MainWindow(Adw.ApplicationWindow):
         self._key_summary.set_hexpand(True)
         self._key_summary.add_css_class("dim-label")
         footer.append(self._key_summary)
-        main_column.append(footer)
+        box.append(footer)
 
-        inspector_column = self._build_inspector_column()
-
-        # Plain horizontal box, not a Paned: a fixed-position Paned inside
-        # the clamp/scroll area misallocated at small widths and clipped
-        # the inspector.  The box gives the board all remaining space;
-        # the window minimum size (see __init__) keeps both columns usable.
-        split = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-        split.append(main_column)
-        split.append(inspector_column)
-        box.append(split)
+        # Under the board: current assignments (left) and the selected-key
+        # editor (right).  Full-width board on top uses the space better
+        # than a narrow side-by-side split.
+        bottom = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        left_column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        left_column.set_hexpand(True)
+        self._assignments_group = Adw.PreferencesGroup(
+            title="Current assignments",
+            description="Every key that differs from the factory layout, by layer.",
+        )
+        self._assignment_rows: list[Gtk.Widget] = []
+        left_column.append(self._assignments_group)
+        self._reset_button = Gtk.Button(label="Reset All Remaps")
+        self._reset_button.add_css_class("flat")
+        self._reset_button.set_halign(Gtk.Align.START)
+        self._reset_button.connect("clicked", self._on_reset_remaps)
+        left_column.append(self._reset_button)
+        bottom.append(left_column)
+        bottom.append(self._build_inspector_card())
+        box.append(bottom)
 
         clamp = Adw.Clamp()
         clamp.set_maximum_size(1_040)
@@ -478,12 +540,10 @@ class MainWindow(Adw.ApplicationWindow):
             "input-keyboard-symbolic"
         )
 
-    def _build_inspector_column(self) -> Gtk.Widget:
-        """Right-hand column: selected-key inspector plus all remaps."""
-        column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        column.set_size_request(300, -1)
-
+    def _build_inspector_card(self) -> Gtk.Widget:
+        """Selected-key editor card (bottom-right of the Keys page)."""
         card = Gtk.Frame()
+        card.set_size_request(320, -1)
         card.add_css_class("card")
         card.add_css_class("keyboard-frame")
         inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
@@ -553,28 +613,7 @@ class MainWindow(Adw.ApplicationWindow):
                 self._inspector_fn_row = row_box
 
         card.set_child(inner)
-        column.append(card)
-
-        self._assignments_group = Adw.PreferencesGroup(
-            title="Current assignments",
-            description="Every key that differs from the factory layout, by layer.",
-        )
-        self._assignment_rows: list[Gtk.Widget] = []
-        # Cap the list height so a long remap list scrolls inside the
-        # column instead of stretching the whole page.
-        assignments_scroll = Gtk.ScrolledWindow()
-        assignments_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        assignments_scroll.set_propagate_natural_height(True)
-        assignments_scroll.set_max_content_height(300)
-        assignments_scroll.set_child(self._assignments_group)
-        column.append(assignments_scroll)
-
-        self._reset_button = Gtk.Button(label="Reset All Remaps")
-        self._reset_button.add_css_class("flat")
-        self._reset_button.set_halign(Gtk.Align.START)
-        self._reset_button.connect("clicked", self._on_reset_remaps)
-        column.append(self._reset_button)
-        return column
+        return card
 
     def _inspector_change(self, layer: str) -> None:
         if self._selected_key is not None:
