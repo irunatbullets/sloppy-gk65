@@ -72,7 +72,13 @@ class KeyStep:
     def label(self) -> str:
         prefix = "+".join(keycode_short_name(m) for m in self.modifiers)
         name = keycode_name(self.keycode)
-        return f"Key: {prefix}+{name}" if prefix else f"Key: {name}"
+        label = f"Key: {prefix}+{name}" if prefix else f"Key: {name}"
+        # Recorded steps keep the real press duration; surface it so a
+        # pause inside a key press doesn't look like a phantom delay
+        # after the Delay steps have been removed.
+        if self.hold_ms:
+            label += f" · hold {self.hold_ms} ms"
+        return label
 
     def to_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {

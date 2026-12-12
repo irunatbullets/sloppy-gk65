@@ -412,7 +412,8 @@ i.e. "cycle zero times", which is exactly why Play once never played.
 Fix: `build_matrix_record` sends `flags or 1` in the top byte for
 `0xF3` (our Play-once bindings carry flags=0 meaning count 1) and the
 parser decodes it back; golden-record tests added. Playback of the
-fixed encoding on hardware is the remaining verification. (The OEM's
+fixed encoding was verified by the user on hardware the same evening:
+the recorded Play once macro bound to `P` plays exactly once. (The OEM's
 own mode names are "cycle until the key is released", "cycle until the
 key is pressed again" and "specific cycle times" with a count field —
 our Repeat/`0xF1` behaves as the toggle-until-pressed-again mode and

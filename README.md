@@ -136,11 +136,9 @@ focused app as usual while recording). Modifiers you hold attach to the
 key pressed (`Ctrl+C`, `Shift+…`), pauses over 150 ms become delay
 steps, and hold times are kept. The capture is raw, so delete or reorder
 redundant steps afterwards, then bind and send as usual.
-Playback is **verified working** for the
-Repeat and While held modes (2026-12-12). The **Play once** mode's
-encoding was fixed on 2026-12-12 from an OEM USB capture (its record
-carries a cycle-count byte we were sending as 0) and is awaiting a
-hardware retest.
+Playback is **verified working** for all modes (2026-12-12; Play once
+needed its cycle-count byte fixed from an OEM USB capture — we had
+been sending 0, i.e. "cycle zero times").
 
 ### Settings page
 
@@ -226,7 +224,7 @@ verification. For firmware recovery, use the Windows VM guide.
 | Key remapping (Base + Fn) | Working; verified on hardware by typing, including the live readout |
 | Lighting effects & Colorful multi-colour | Working; verified on hardware |
 | Per-key colours (Custom effect) | Working; verified on hardware |
-| Macros | Playback **verified** for Repeat/While held (2026-12-12); Play once variant not yet working (one record byte undecoded) |
+| Macros | Playback **verified** for all modes (2026-12-12), after decoding Play once's cycle-count byte from an OEM capture |
 | Configuration read-back | Impossible — the firmware doesn't offer it (the OEM app is write-only too) |
 | Side LED strip | Not implemented (command decoded, meaning unknown) |
 | Firmware update | Not in this app — use the Windows VM + OEM utility |

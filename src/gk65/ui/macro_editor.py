@@ -249,11 +249,7 @@ class MacroEditor(Adw.Bin):
             if not self._name_row.has_focus():
                 self._name_row.set_text(macro.name)
             self._loop_row.set_selected(LOOP_MODES.index(macro.loop_mode))
-            self._loop_row.set_subtitle(
-                "Encoding fixed from OEM capture 2026-12-12 — now needs a hardware test"
-                if macro.loop_mode == "once"
-                else ""
-            )
+            self._loop_row.set_subtitle("")
             self._count_row.set_visible(macro.loop_mode == "repeat")
             self._count_row.set_value(macro.loop_count)
         finally:

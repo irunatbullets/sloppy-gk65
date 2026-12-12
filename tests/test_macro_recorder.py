@@ -49,7 +49,7 @@ def test_plain_press_produces_key_step_with_hold():
     assert step.keycode == ord("A")
     assert step.hold_ms == 120
     assert step.modifiers == ()
-    assert step.label == "Key: A"
+    assert step.label == "Key: A · hold 120 ms"
 
 
 def test_modifier_combo_ctrl_c():
@@ -59,7 +59,7 @@ def test_modifier_combo_ctrl_c():
     steps = _type(recorder, KEY_C, 0.05)
     recorder.feed(KEY_LEFTCTRL, RELEASE, now=0.2)
     assert len(steps) == 1
-    assert steps[0].label == "Key: Ctrl+C"
+    assert steps[0].label == "Key: Ctrl+C · hold 80 ms"
     assert steps[0].modifiers == (0x11,)
 
 
@@ -70,7 +70,7 @@ def test_shift_ctrl_combo_and_right_variants():
     recorder.feed(KEY_LEFTSHIFT, PRESS, now=0.01)
     steps = _type(recorder, KEY_A, 0.02)
     assert steps[0].modifiers == (0x11, 0x10)
-    assert steps[0].label == "Key: Ctrl+Shift+A"
+    assert steps[0].label == "Key: Ctrl+Shift+A · hold 80 ms"
 
 
 def test_long_gap_becomes_delay_step():
