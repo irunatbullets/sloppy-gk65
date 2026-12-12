@@ -32,6 +32,12 @@ class Gk65Application(Adw.Application):
 
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
+        # The design target is the dark mockup (deep navy surfaces,
+        # bright blue accent): always use the dark colour scheme and
+        # let style.css override Adwaita's palette to match.
+        Adw.StyleManager.get_default().set_color_scheme(
+            Adw.ColorScheme.PREFER_DARK
+        )
         self._install_css()
 
     def _install_css(self) -> None:

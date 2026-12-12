@@ -377,7 +377,6 @@ class MainWindow(Adw.ApplicationWindow):
             ("keys", "Keys", "input-keyboard-symbolic"),
             ("macros", "Macros", "document-edit-symbolic"),
             ("lighting", "Lighting", "display-brightness-symbolic"),
-            ("settings", "Settings", "emblem-system-symbolic"),
         ):
             row = Gtk.ListBoxRow()
             row.set_name(name)
@@ -430,11 +429,28 @@ class MainWindow(Adw.ApplicationWindow):
         self._assignments_container.append(self._reset_button)
         sidebar_content.append(self._assignments_container)
 
-        version = Gtk.Label(label=f"GK65 {__version__}")
-        version.add_css_class("dim-label")
-        version.set_margin_bottom(12)
-        version.set_margin_start(12)
-        sidebar_content.append(version)
+        # Settings lives in the sidebar footer, anchored at the bottom.
+        sep3 = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
+        sep3.set_margin_start(12)
+        sep3.set_margin_end(12)
+        sep3.set_margin_top(6)
+        sep3.set_margin_bottom(6)
+        sidebar_content.append(sep3)
+        self._settings_button = Gtk.Button()
+        self._settings_button.add_css_class("flat")
+        self._settings_button.set_margin_start(12)
+        self._settings_button.set_margin_end(12)
+        self._settings_button.set_margin_bottom(12)
+        settings_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        settings_box.set_margin_top(8)
+        settings_box.set_margin_bottom(8)
+        settings_box.set_margin_start(10)
+        settings_box.set_margin_end(10)
+        settings_box.append(Gtk.Image.new_from_icon_name("emblem-system-symbolic"))
+        settings_box.append(Gtk.Label(label="Settings", xalign=0))
+        self._settings_button.set_child(settings_box)
+        self._settings_button.connect("clicked", self._show_settings)
+        sidebar_content.append(self._settings_button)
         sidebar_toolbar.set_content(sidebar_content)
         sidebar_page = Adw.NavigationPage(title="Navigation", child=sidebar_toolbar)
 
@@ -452,11 +468,19 @@ class MainWindow(Adw.ApplicationWindow):
         self._toolbar.set_content(split)
         self._nav_list.select_row(self._nav_list.get_row_at_index(0))
 
+    def _show_settings(self, _button: Gtk.Button | None = None) -> None:
+        self._view_stack.set_visible_child_name("settings")
+        self._nav_list.unselect_all()
+        if hasattr(self, "_settings_button"):
+            self._settings_button.add_css_class("settings-active")
+
     def _on_nav_selected(
         self, _list: Gtk.ListBox, row: Gtk.ListBoxRow | None
     ) -> None:
         if row is None:
             return
+        if hasattr(self, "_settings_button"):
+            self._settings_button.remove_css_class("settings-active")
         self._view_stack.set_visible_child_name(row.get_name())
 
     def _build_status_bar(self) -> None:
@@ -568,6 +592,7 @@ class MainWindow(Adw.ApplicationWindow):
         readout_row.append(self._key_history_label)
         self._readout_hint = Gtk.Label(label="")
         self._readout_hint.set_xalign(1)
+        self._readout_hint.set_ellipsize(Pango.EllipsizeMode.END)
         self._readout_hint.add_css_class("dim-label")
         readout_row.append(self._readout_hint)
         board_box.append(readout_row)
@@ -757,7 +782,11 @@ class MainWindow(Adw.ApplicationWindow):
             self._inspector_edit_btn.set_sensitive(False)
         else:
             physical = self._controller.layout.get(selected)
-            self._inspector_title.set_text(f"Selected key: {physical.label}")
+            self._inspector_title.set_markup(
+                "Selected key: <b>{}</b>".format(
+                    GLib.markup_escape_text(physical.label, -1)
+                )
+            )
             current = keymap.binding(selected, self._controller.current_layer)
             modified_any = any(
                 keymap.is_modified_key(selected, layer)

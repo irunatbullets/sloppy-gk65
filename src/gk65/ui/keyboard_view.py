@@ -26,7 +26,7 @@ from ..model.layout import KeyDefinition  # noqa: E402
 
 SelectCallback = Callable[[int], None]
 
-_RADIUS = 10.0
+_RADIUS = 12.0
 
 #: Short board labels for hardware functions (full names do not fit a key).
 _HARDWARE_SHORT = {
@@ -173,15 +173,17 @@ class KeyboardBoard(Gtk.DrawingArea):
             style_manager = None
 
         if dark:
+            # Mockup-matched dark keys: solid blue-grey caps, bright
+            # blue for remapped/selected, near-white labels.
             return {
-                "default_fill": (0.85, 0.85, 0.88, 0.06),
-                "default_border": (0.85, 0.85, 0.88, 0.22),
-                "changed_fill": (0.36, 0.62, 0.98, 0.32),
-                "changed_border": (0.50, 0.72, 1.0, 0.95),
-                "disabled_fill": (0.55, 0.55, 0.58, 0.08),
-                "disabled_border": (0.55, 0.55, 0.58, 0.30),
-                "text": (0.95, 0.95, 0.97, 1.0),
-                "dim_text": (0.85, 0.85, 0.88, 0.55),
+                "default_fill": (0.20, 0.25, 0.34, 0.85),
+                "default_border": (0.32, 0.40, 0.54, 0.35),
+                "changed_fill": (0.14, 0.42, 0.90, 0.75),
+                "changed_border": (0.35, 0.62, 1.0, 1.0),
+                "disabled_fill": (0.30, 0.32, 0.36, 0.35),
+                "disabled_border": (0.45, 0.48, 0.55, 0.30),
+                "text": (0.93, 0.96, 1.0, 1.0),
+                "dim_text": (0.72, 0.78, 0.88, 0.55),
             }
         return {
             "default_fill": (0.20, 0.20, 0.24, 0.05),
