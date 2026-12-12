@@ -14,11 +14,12 @@ Milestones are completed one at a time, each with tests and documentation.
 4. **Application core** - transport, protocol and backend hardened; no fake
    success paths. *Largely done (2026-12-12 safety audit).*
 5. **GTK4 interface** - key remapping and macro editor on the real backend.
-   *Redesigned 2026-12-12 (split view, board + editor, live readout);
-   user eyeball pass outstanding.*
-6. **Hardware integration** - every operation physically verified. *In
-   progress: base/Fn writes, factory restore, lighting incl. Colorful and
-   custom per-key colours verified; macro playback is not.*
+   *Done: redesigned 2026-12-12 (split view, board + editor, live readout,
+   macro recording); iterated with the user's eyeball pass 2026-12-12/13.*
+6. **Hardware integration** - every operation physically verified. *Done,
+   except combo-step macro playback: base/Fn writes, factory restore,
+   lighting incl. Colorful and custom per-key colours, and macro playback
+   in all trigger modes verified on hardware.*
 7. **Testing and packaging** - AppImage build, launch test and release.
-   *AppImage builds locally with GTK bundled and reaches GUI rendering;
-   no release published yet (tag `v1.0.0` to publish).*
+   *CI verified 2026-12-12; no release published yet (tag `v1.0.0` to
+   publish and smoke-test the asset).*

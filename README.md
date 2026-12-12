@@ -111,6 +111,24 @@ replaces whatever the keyboard currently has, on every operating system.
 - The **remap count in the bottom-right status bar** (`N remaps · M on Fn`)
   opens the full list of changed keys, each with its own reset button.
 
+#### Workaround: `Fn+CapsLock` = Caps Lock (with CapsLock as Escape)
+
+A popular setup is Escape on the base CapsLock key and real Caps Lock
+on `Fn+CapsLock`. You can't quite do that directly: the firmware
+swallows a standard CapsLock function on the Fn layer (it produces no
+output at all, even though other functions — `C`, macros — work fine
+on that slot). The workaround is a one-step macro, which plays the
+CapsLock press directly:
+
+1. Keys page: set base **CapsLock → Escape**.
+2. Macros page: create a macro, **Add Key → Caps Lock**, playback
+   "Play specific number of times" = 1.
+3. Keys page, Fn layer: set **CapsLock →** that macro (Macros section
+   of the picker).
+4. **Send.** Now `CapsLock` types Escape and `Fn+CapsLock` toggles
+   Caps Lock. (Create the step before assigning, and Send after
+   changing either — the keyboard only changes on Send.)
+
 ### Lighting page
 
 Pick an effect from the dropdown (each has a plain-English description —

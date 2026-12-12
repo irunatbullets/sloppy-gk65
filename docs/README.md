@@ -7,7 +7,7 @@ latest journal entry and in [project/NEXT-SESSION.md](project/NEXT-SESSION.md).
 
 - [project/NEXT-SESSION.md](project/NEXT-SESSION.md) - handover: current state
 - [protocol.md](protocol.md) - HID protocol findings and confidence levels
-- [journal/2026-12-09.md](journal/2026-12-09.md) - latest engineering journal
+- [journal/2026-12-12.md](journal/2026-12-12.md) - latest engineering journal
 
 ## Project
 
@@ -33,7 +33,6 @@ latest journal entry and in [project/NEXT-SESSION.md](project/NEXT-SESSION.md).
 ## Hardware and recovery
 
 - [hardware-investigation-2026-12-07.md](hardware-investigation-2026-12-07.md) - first hardware session
-- [oem-fn-capture.md](oem-fn-capture.md) - capturing OEM Fn writes (partly superseded)
 - [firmware-recovery/README.md](firmware-recovery/README.md) - recovery investigation index
 - [firmware-recovery/factory-restore.md](firmware-recovery/factory-restore.md) - verified factory restore procedure
 - [firmware-recovery/recovery-log.md](firmware-recovery/recovery-log.md) - every recovery attempt
@@ -44,12 +43,8 @@ latest journal entry and in [project/NEXT-SESSION.md](project/NEXT-SESSION.md).
 - [firmware-recovery/extraction-analysis.md](firmware-recovery/extraction-analysis.md) - OEM updater payload analysis
 - [firmware-recovery/firmware-candidates.md](firmware-recovery/firmware-candidates.md) - candidate images and hashes
 
-## Assessment and review
-
-- [assessment-2026-12-06.md](assessment-2026-12-06.md) - early assessment (corrected 2026-12-08)
-- [ui-review-checklist.md](ui-review-checklist.md) - manual UI review checklist
-
 ## Journal
 
 - [2026-12-08.md](journal/2026-12-08.md)
 - [2026-12-09.md](journal/2026-12-09.md)
+- [2026-12-12.md](journal/2026-12-12.md)

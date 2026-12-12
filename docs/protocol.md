@@ -316,6 +316,12 @@ is still outstanding.
   Fn layer function itself (the data model suggests one function per physical
   key on the Fn layer, not a second combo table).
 * The exact UI rules for disallowing certain Fn assignments (`NotToSetFN`).
+  One concrete case (user hardware tests, 2026-12-12/13): the CapsLock
+  slot accepts explicit Fn records (`Fn+CapsLock=C` prints C, and a
+  macro bound there plays), but a standard CapsLock function on the Fn
+  layer emits no HID at all — apparently swallowed/reserved by the
+  firmware. The working configuration is base CapsLock=Escape plus
+  Fn+CapsLock bound to a one-step CapsLock macro (see README).
 * The meaning of the 95-entry special-case table at `0x4310ec` used for some
   `type == 0x02` Fn records.
 
