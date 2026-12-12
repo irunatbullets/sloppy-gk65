@@ -10,8 +10,9 @@ typing — keys still go to the focused application as usual.
 
 Recording is deliberately *raw*, like the OEM utility:
 
-- every key press becomes a key step on release, with the actual
-  hold time;
+- every key press becomes a key step on release — stamped with a
+  uniform quick hold (:data:`QUICK_HOLD_MS`) by default, or the
+  actual hold time when ``record_hold`` is set;
 - modifiers held at the moment of the press attach to that step as
   a combo (``Ctrl+C``, ``Shift+Ctrl+key``, ...);
 - a pause of at least :data:`DELAY_THRESHOLD_MS` between steps
@@ -33,6 +34,10 @@ from .model.macro import DelayStep, KeyStep, MacroStep
 
 #: Gaps at least this long (ms) become delay steps.
 DELAY_THRESHOLD_MS = 150
+
+#: Hold time (ms) stamped on every recorded key step when real hold
+#: times are not being preserved — a quick, uniform "BAM" press.
+QUICK_HOLD_MS = 10
 
 #: Largest delay/hold the macro model (and firmware) accepts.
 _MAX_MS = 60_000
@@ -127,9 +132,16 @@ class _PendingPress:
 
 @dataclass(slots=True)
 class MacroRecorder:
-    """Turn evdev key events into macro steps (raw recording)."""
+    """Turn evdev key events into macro steps (raw recording).
+
+    By default recorded keys get a uniform quick hold
+    (:data:`QUICK_HOLD_MS`); set ``record_hold`` to preserve the real
+    press durations instead.
+    """
 
     delay_threshold_ms: int = DELAY_THRESHOLD_MS
+    record_hold: bool = False
+    quick_hold_ms: int = QUICK_HOLD_MS
     _active: bool = field(default=False, init=False)
     _held_modifiers: dict[int, int] = field(default_factory=dict, init=False)
     _pending: dict[int, _PendingPress] = field(default_factory=dict, init=False)
@@ -206,8 +218,11 @@ class MacroRecorder:
             pending = self._pending.pop(code, None)
             if pending is None:
                 return []  # pressed before recording started
-            hold_ms = int(round((moment - pending.pressed_at) * 1000))
-            hold_ms = max(0, min(hold_ms, _MAX_MS))
+            if self.record_hold:
+                hold_ms = int(round((moment - pending.pressed_at) * 1000))
+                hold_ms = max(0, min(hold_ms, _MAX_MS))
+            else:
+                hold_ms = max(0, min(int(self.quick_hold_ms), _MAX_MS))
             self._last_step_end = moment
             self._emitted_any = True
             return [

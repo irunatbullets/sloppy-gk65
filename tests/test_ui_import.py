@@ -131,7 +131,12 @@ def test_macro_editor_recording_appends_steps():
     editor.record_event(30, 1)   # A down
     editor.record_event(30, 0)   # A up -> step
     steps = controller.get_macro(macro.id).steps
-    assert [step.label for step in steps] == ["Key: Ctrl+C", "Key: A"]
+    # Hold-times switch defaults off: quick uniform 10 ms holds.
+    assert [step.label for step in steps] == [
+        "Key: Ctrl+C · hold 10 ms",
+        "Key: A · hold 10 ms",
+    ]
+    assert all(step.hold_ms == 10 for step in steps)
 
     # Same-macro refresh (change events re-sync the editor) keeps going.
     editor.set_macro(macro.id)
@@ -140,6 +145,36 @@ def test_macro_editor_recording_appends_steps():
     editor.set_macro(other.id)
     assert not editor.is_recording
     assert editor._record_label.get_text() == "Record"
+
+
+def test_macro_editor_hold_switch_defaults_off():
+    """Record hold times defaults to off (quick holds) for every
+    macro and every recording; it never carries over."""
+    from gk65.application import AppController
+    from gk65.model.layout import gk65_layout
+    from gk65.storage import MemoryProfileStore
+    from gk65.ui.macro_editor import MacroEditor
+
+    controller = AppController(
+        layout=gk65_layout(), store=MemoryProfileStore()
+    )
+    first = controller.create_macro("First")
+    second = controller.create_macro("Second")
+    assert first is not None and second is not None
+    editor = MacroEditor(controller, on_delete=lambda _id: None, on_toast=lambda *_a: None)
+    editor.set_macro(first.id)
+    assert not editor._hold_switch.get_active()
+    editor._hold_switch.set_active(True)
+    editor.start_recording()
+    assert editor._recorder.record_hold
+    editor.stop_recording()
+    # Reset on stop...
+    assert not editor._hold_switch.get_active()
+    # ...and when switching macros.
+    editor._hold_switch.set_active(True)
+    editor.set_macro(second.id)
+    assert not editor._hold_switch.get_active()
+    assert not hasattr(editor, "_quick_holds_button")
 
 
 def test_macro_editor_playback_radio_modes():

@@ -68,6 +68,32 @@ def test_assign_typed_fn_function_and_reset(layout):
     assert keymap.modified_count == 0
 
 
+def test_fn_assignment_equal_to_default_is_kept_explicit(layout):
+    """Fn+CapsLock pinned to Caps Lock while base CapsLock is Escape:
+    the layout default merely inherits the base keycode, and a sparse
+    placeholder would fall through to base (Escape) on the firmware —
+    so an explicit Fn assignment equal to the default must be stored,
+    sent, and survive a profile round-trip."""
+    from gk65 import transport
+
+    keymap = Keymap(layout)
+    keymap.set_key(63, 0x1B, LAYER_BASE)   # CapsLock -> Esc
+    keymap.set_key(63, 0x14, LAYER_FN)     # Fn+CapsLock -> Caps Lock
+    assert keymap.override_assignments(LAYER_FN) == {
+        63: {"type": FUNCTION_STANDARD, "code": 0x14, "flags": 0}
+    }
+    payload = transport.build_fn_matrix_payload(
+        keymap.override_assignments(LAYER_FN),
+        physical_indices=[k.matrix_index for k in layout],
+    )
+    assert payload[63 * 6:63 * 6 + 6] == bytes.fromhex("3ffc00390000")
+
+    restored = Keymap.from_profile(layout, keymap.to_dict(), keymap.fn_to_dict())
+    assert restored.fn_to_dict() == keymap.fn_to_dict()
+    assert restored.keycode(63, LAYER_FN) == 0x14
+    assert restored.keycode(63, LAYER_BASE) == 0x1B
+
+
 def test_standard_assignment_on_fn_layer(layout):
     keymap = Keymap(layout)
     keymap.set_key(64, KeyFunction.standard(0x42), LAYER_FN)

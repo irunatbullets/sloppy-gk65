@@ -116,8 +116,20 @@ class MacroEditor(Adw.Bin):
         self._count_row.connect("notify::value", self._on_count_changed)
         self._playback_group.add(self._count_row)
 
+        # Recording hold times: off (default) stamps every recorded
+        # key with a quick uniform press; on keeps real durations.
+        self._hold_switch = Adw.SwitchRow(
+            title="Record hold times",
+            subtitle=(
+                "Off: recorded keys use a quick 10 ms press. "
+                "On: keep your real press durations."
+            ),
+        )
+        self._hold_switch.set_active(False)
+
         self._details_group = Adw.PreferencesGroup(title="Details")
         self._details_group.add(self._name_row)
+        self._details_group.add(self._hold_switch)
 
         self._steps_group = Adw.PreferencesGroup(
             title="Steps",
@@ -200,8 +212,14 @@ class MacroEditor(Adw.Bin):
     def set_macro(self, macro_id: str | None) -> None:
         # Switching to a *different* macro stops recording (steps were
         # going into the old one); a same-macro refresh must not.
-        if macro_id != self._macro_id and self._recorder.is_recording:
-            self.stop_recording()
+        if macro_id != self._macro_id:
+            if self._recorder.is_recording:
+                self.stop_recording()
+            # Hold-times default to off (quick holds) for every macro;
+            # the switch never carries over from the previous macro.
+            switch = getattr(self, "_hold_switch", None)
+            if switch is not None:
+                switch.set_active(False)
         self._macro_id = macro_id
         self.refresh()
 
@@ -215,6 +233,7 @@ class MacroEditor(Adw.Bin):
     def start_recording(self) -> None:
         if self._macro_id is None or self._recorder.is_recording:
             return
+        self._recorder.record_hold = self._hold_switch.get_active()
         self._recorder.start()
         self._sync_recording_ui()
         self._on_toast(
@@ -227,6 +246,8 @@ class MacroEditor(Adw.Bin):
         if not self._recorder.is_recording:
             return
         self._recorder.stop()
+        # Back to the safe default for the next recording.
+        self._hold_switch.set_active(False)
         self._sync_recording_ui()
         self.refresh()
 
@@ -271,6 +292,7 @@ class MacroEditor(Adw.Bin):
         self._add_key_button.set_sensitive(not recording)
         self._add_delay_button.set_sensitive(not recording)
         self._name_row.set_sensitive(not recording)
+        self._hold_switch.set_sensitive(not recording)
         for row in self._loop_rows.values():
             row.set_sensitive(not recording)
         self._count_row.set_sensitive(not recording)

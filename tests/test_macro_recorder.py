@@ -40,7 +40,7 @@ def test_evdev_to_vk_common_keys():
 
 
 def test_plain_press_produces_key_step_with_hold():
-    recorder = MacroRecorder()
+    recorder = MacroRecorder(record_hold=True)
     recorder.start()
     steps = _type(recorder, KEY_A, 10.0, hold=0.12)
     assert len(steps) == 1
@@ -52,8 +52,24 @@ def test_plain_press_produces_key_step_with_hold():
     assert step.label == "Key: A · hold 120 ms"
 
 
-def test_modifier_combo_ctrl_c():
+def test_quick_hold_is_default():
+    # Default: every recorded key gets the uniform quick hold,
+    # however long the physical press actually was.
     recorder = MacroRecorder()
+    assert not recorder.record_hold
+    recorder.start()
+    steps = _type(recorder, KEY_A, 0.0, hold=0.9)
+    assert steps[0].hold_ms == 10
+    assert steps[0].label == "Key: A · hold 10 ms"
+    # Opting into real holds preserves the duration.
+    recorder = MacroRecorder(record_hold=True)
+    recorder.start()
+    steps = _type(recorder, KEY_A, 0.0, hold=0.9)
+    assert steps[0].hold_ms == 900
+
+
+def test_modifier_combo_ctrl_c():
+    recorder = MacroRecorder(record_hold=True)
     recorder.start()
     assert recorder.feed(KEY_LEFTCTRL, PRESS, now=0.0) == []
     steps = _type(recorder, KEY_C, 0.05)
@@ -64,7 +80,7 @@ def test_modifier_combo_ctrl_c():
 
 
 def test_shift_ctrl_combo_and_right_variants():
-    recorder = MacroRecorder()
+    recorder = MacroRecorder(record_hold=True)
     recorder.start()
     recorder.feed(KEY_RIGHTCTRL, PRESS, now=0.0)
     recorder.feed(KEY_LEFTSHIFT, PRESS, now=0.01)
@@ -74,7 +90,7 @@ def test_shift_ctrl_combo_and_right_variants():
 
 
 def test_long_gap_becomes_delay_step():
-    recorder = MacroRecorder()
+    recorder = MacroRecorder(record_hold=True)
     recorder.start()
     _type(recorder, KEY_A, 0.0)  # released at 0.08
     # 500 ms pause, then B: press returns the delay step.
@@ -85,7 +101,7 @@ def test_long_gap_becomes_delay_step():
 
 
 def test_short_gap_no_delay_and_no_leading_delay():
-    recorder = MacroRecorder()
+    recorder = MacroRecorder(record_hold=True)
     recorder.start()
     # Long wait before the very first key: no leading delay baked in.
     steps = recorder.feed(KEY_A, PRESS, now=100.0)
@@ -97,7 +113,7 @@ def test_short_gap_no_delay_and_no_leading_delay():
 
 
 def test_autorepeat_ignored():
-    recorder = MacroRecorder()
+    recorder = MacroRecorder(record_hold=True)
     recorder.start()
     recorder.feed(KEY_A, PRESS, now=0.0)
     assert recorder.feed(KEY_A, REPEAT, now=0.03) == []
@@ -105,7 +121,7 @@ def test_autorepeat_ignored():
 
 
 def test_unknown_and_mouse_codes_ignored():
-    recorder = MacroRecorder()
+    recorder = MacroRecorder(record_hold=True)
     recorder.start()
     assert recorder.feed(KEY_MEDIA_PLAY, PRESS, now=0.0) == []
     assert recorder.feed(KEY_MOUSE_LEFT, PRESS, now=0.01) == []
@@ -113,13 +129,13 @@ def test_unknown_and_mouse_codes_ignored():
 
 
 def test_release_without_recording_press_ignored():
-    recorder = MacroRecorder()
+    recorder = MacroRecorder(record_hold=True)
     recorder.start()
     assert recorder.feed(KEY_A, RELEASE, now=0.0) == []
 
 
 def test_stop_discards_held_keys_and_inactive_feed():
-    recorder = MacroRecorder()
+    recorder = MacroRecorder(record_hold=True)
     assert recorder.feed(KEY_A, PRESS, now=0.0) == []  # not started
     recorder.start()
     recorder.feed(KEY_A, PRESS, now=0.0)
@@ -129,7 +145,7 @@ def test_stop_discards_held_keys_and_inactive_feed():
 
 
 def test_overlap_no_delay_while_key_held():
-    recorder = MacroRecorder()
+    recorder = MacroRecorder(record_hold=True)
     recorder.start()
     _type(recorder, KEY_A, 0.0)  # released 0.08
     recorder.feed(KEY_B, PRESS, now=0.7)  # delay step here
@@ -141,7 +157,7 @@ def test_overlap_no_delay_while_key_held():
 
 
 def test_recorded_steps_encode_as_combo():
-    recorder = MacroRecorder()
+    recorder = MacroRecorder(record_hold=True)
     recorder.start()
     recorder.feed(KEY_LEFTCTRL, PRESS, now=0.0)
     steps = _type(recorder, KEY_C, 0.02, hold=0.05)

@@ -918,10 +918,22 @@ class AppController:
         keymap = Keymap.from_profile(self.layout, base, fn)
         macro_lib = MacroLibrary.from_list(macros)
         light = LightingState.from_dict(lighting)
+        # Device read-back yields *effective* Fn assignments, not the
+        # explicit picks a saved profile stores; drop factory-equal
+        # entries so an imported profile stays sparse. (Explicit Fn
+        # picks equal to the default, preserved by Keymap, cannot be
+        # distinguished from defaults in a read-back — acceptable for
+        # an import; verification compares effective assignments.)
+        defaults = Keymap(self.layout)
+        fn_sparse = {
+            str(idx): (None if fnc is None else fnc.to_dict())
+            for idx, fnc in keymap.layer_overrides(LAYER_FN).items()
+            if fnc != defaults.binding(idx, LAYER_FN).function
+        }
         return LayoutSlot(
             overrides=keymap.to_dict(),
             macros=macro_lib.to_list(),
-            fn_overrides=keymap.fn_to_dict(),
+            fn_overrides=fn_sparse,
             lighting=light.to_dict(),
             name="Original device backup",
         )
@@ -1018,9 +1030,13 @@ class AppController:
         mismatches = []
         exp_k = Keymap.from_profile(self.layout, expected.overrides, expected.fn_overrides)
         act_k = Keymap.from_profile(self.layout, actual.overrides, actual.fn_overrides)
-        if exp_k.to_dict() != act_k.to_dict():
+        # Compare effective assignments, not sparse storage: an
+        # explicit Fn pick equal to the factory default (kept by
+        # Keymap) reads back from the device as that same effective
+        # function, with no sparse entry to match it against.
+        if exp_k.function_assignments(LAYER_BASE) != act_k.function_assignments(LAYER_BASE):
             mismatches.append("base keymap")
-        if exp_k.fn_to_dict() != act_k.fn_to_dict():
+        if exp_k.function_assignments(LAYER_FN) != act_k.function_assignments(LAYER_FN):
             mismatches.append("fn keymap")
         if MacroLibrary.from_list(expected.macros).to_list() != MacroLibrary.from_list(actual.macros).to_list():
             mismatches.append("macros")

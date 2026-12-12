@@ -133,8 +133,11 @@ the key picker when adding a step — the step becomes one combo.
 You can also **Record**: click Record, then press the keys on your GK65
 keyboard — each press becomes a step as you type (keys still go to the
 focused app as usual while recording). Modifiers you hold attach to the
-key pressed (`Ctrl+C`, `Shift+…`), pauses over 150 ms become delay
-steps, and hold times are kept. The capture is raw, so delete or reorder
+key pressed (`Ctrl+C`, `Shift+…`), and pauses over 150 ms become delay
+steps. Recorded keys get a quick uniform 10 ms press by default
+(BAM BAM); turn on **Record hold times** in the editor if you want your
+real press durations kept instead (the switch defaults back to off for
+every macro and recording). The capture is raw, so delete or reorder
 redundant steps afterwards, then bind and send as usual.
 Playback is **verified working** for all modes (2026-12-12; Play once
 needed its cycle-count byte fixed from an OEM USB capture — we had

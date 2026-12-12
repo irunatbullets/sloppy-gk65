@@ -198,6 +198,14 @@ class Keymap:
     Only changed keys are stored.  Returning a key to its factory function
     removes the override, which keeps saved profiles small and makes "reset"
     semantics unambiguous.
+
+    The Fn layer is the exception: an explicit Fn assignment is kept even
+    when it equals the layout's factory Fn function.  For keys absent from
+    the factory Fn table the layout default merely inherits the base
+    keycode, and a sparse placeholder on the wire makes the firmware fall
+    through to the *base* assignment — so e.g. Fn+CapsLock pinned to Caps
+    Lock while base CapsLock is Escape only works with an explicit Fn
+    record (verified on hardware 2026-12-12: the placeholder follows base).
     """
 
     def __init__(
@@ -212,8 +220,9 @@ class Keymap:
         self._fn_overrides: dict[int, KeyFunction | None] = {}
         self._load_layer(self._overrides, overrides, LAYER_BASE)
         self._load_layer(self._fn_overrides, fn_overrides, LAYER_FN)
+        # Only the base layer normalises factory-equal entries away;
+        # explicit Fn assignments are preserved (see class docstring).
         self._normalise(LAYER_BASE)
-        self._normalise(LAYER_FN)
 
     # ------------------------------------------------------------------
     # Introspection
@@ -385,7 +394,13 @@ class Keymap:
         if coerce is None:
             raise KeymapError("use disable() to disable a key")
         target = self._layer_dict(layer)
-        if coerce == self._default_function(physical, layer):
+        if layer == LAYER_FN:
+            # Keep explicit Fn assignments even when equal to the
+            # factory default: a sparse placeholder means "firmware
+            # default / fall through to base", which is not the same
+            # as pinning this function on the Fn layer.
+            target[matrix_index] = coerce
+        elif coerce == self._default_function(physical, layer):
             target.pop(matrix_index, None)
         else:
             target[matrix_index] = coerce
