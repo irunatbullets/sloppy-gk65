@@ -135,6 +135,7 @@ class MainWindow(Adw.ApplicationWindow):
 
         self._apply_button = Gtk.Button(label="Send Layout to Keyboard")
         self._apply_button.add_css_class("suggested-action")
+        self._apply_button.add_css_class("send-button")
         self._apply_button.set_tooltip_text(
             "Save the selected local profile and send it to the keyboard "
             "(hardware writes require explicit approval; read-back is not supported)"

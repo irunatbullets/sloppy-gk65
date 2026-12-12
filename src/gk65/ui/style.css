@@ -60,17 +60,10 @@
   );
 }
 
-/* Popovers (profile dropdown, remaps list) must lift clearly off
-   the surface behind them - a strong shadow plus a hairline border
-   keeps them readable over the sidebar and board alike. */
-popover {
-  box-shadow: 0 10px 36px alpha(black, 0.50);
-  border: 1px solid alpha(currentColor, 0.22);
-  border-radius: 14px;
-}
-
-popover contents {
-  border-radius: 14px;
+/* Slimmer Send button in the header (less vertical padding than
+   a stock Adwaita button). */
+button.send-button {
+  padding: 2px 14px;
 }
 
 .status-badge {
