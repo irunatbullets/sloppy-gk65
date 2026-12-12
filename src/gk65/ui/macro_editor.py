@@ -19,7 +19,7 @@ from .icons import icon_button, icon_image, set_widget_icon  # noqa: E402
 from ..application import AppController  # noqa: E402
 from ..macro_recorder import MacroRecorder  # noqa: E402
 from ..model.keymap import KeyFunction  # noqa: E402
-from ..model.macro import LOOP_MODES, Macro, MacroStep  # noqa: E402
+from ..model.macro import Macro, MacroStep  # noqa: E402
 from .key_chooser import KeyChooserDialog  # noqa: E402
 
 DeleteCallback = Callable[[str], None]
@@ -60,20 +60,50 @@ class MacroEditor(Adw.Bin):
         delegate = self._name_row.get_delegate()
         (delegate or self._name_row).add_controller(name_focus)
 
-        self._loop_row = Adw.ComboRow(title="Playback")
-        # Labels mirror the OEM utility's trigger modes.  "once" is
-        # its specific-cycle-times mode (count row below; 1 = play
-        # once), "repeat" cycles until the key is pressed again.
-        self._loop_row.set_model(
-            Gtk.StringList.new(
-                [
-                    "Play specific number of times",
-                    "Repeat until key is pressed again",
-                    "While held",
-                ]
+        # Playback modes as radio rows (mirroring the OEM utility's
+        # trigger modes).  A combo row ellipsised these labels into
+        # uselessness at this width; full titles + explanatory
+        # subtitles in rows stay readable.  "once" is the OEM's
+        # specific-cycle-times mode (count row below; 1 = play once).
+        self._selected_loop_mode: str = "once"
+        self._loop_buttons: dict[str, Gtk.CheckButton] = {}
+        self._loop_rows: dict[str, Adw.ActionRow] = {}
+        self._playback_group = Adw.PreferencesGroup(title="Playback")
+        first_button: Gtk.CheckButton | None = None
+        for mode, title, subtitle in (
+            (
+                "once",
+                "Play specific number of times",
+                "Play the macro the set number of times (1 = play once)",
+            ),
+            (
+                "repeat",
+                "Repeat until key is pressed again",
+                "Keep repeating until the assigned key is pressed again",
+            ),
+            (
+                "hold",
+                "While held",
+                "Keep repeating while the assigned key is held down",
+            ),
+        ):
+            button = Gtk.CheckButton(group=first_button)
+            if first_button is None:
+                first_button = button
+            button.set_valign(Gtk.Align.CENTER)
+            button.connect(
+                "toggled", lambda _b, m=mode: self._on_loop_toggled(m)
             )
-        )
-        self._loop_row.connect("notify::selected", self._on_loop_changed)
+            self._loop_buttons[mode] = button
+            row = Adw.ActionRow(title=title, subtitle=subtitle)
+            row.set_activatable(True)
+            row.add_prefix(button)
+            row.connect(
+                "activated",
+                lambda _r, m=mode: self._loop_buttons[m].set_active(True),
+            )
+            self._loop_rows[mode] = row
+            self._playback_group.add(row)
 
         self._count_row = Adw.SpinRow(
             title="Times to play",
@@ -84,11 +114,10 @@ class MacroEditor(Adw.Bin):
         )
         self._count_row.set_numeric(True)
         self._count_row.connect("notify::value", self._on_count_changed)
+        self._playback_group.add(self._count_row)
 
         self._details_group = Adw.PreferencesGroup(title="Details")
         self._details_group.add(self._name_row)
-        self._details_group.add(self._loop_row)
-        self._details_group.add(self._count_row)
 
         self._steps_group = Adw.PreferencesGroup(
             title="Steps",
@@ -146,6 +175,7 @@ class MacroEditor(Adw.Bin):
         box.set_margin_start(18)
         box.set_margin_end(18)
         box.append(self._details_group)
+        box.append(self._playback_group)
         box.append(self._steps_group)
         box.append(self._delete_button)
 
@@ -241,7 +271,8 @@ class MacroEditor(Adw.Bin):
         self._add_key_button.set_sensitive(not recording)
         self._add_delay_button.set_sensitive(not recording)
         self._name_row.set_sensitive(not recording)
-        self._loop_row.set_sensitive(not recording)
+        for row in self._loop_rows.values():
+            row.set_sensitive(not recording)
         self._count_row.set_sensitive(not recording)
         self._delete_button.set_sensitive(not recording)
         self._record_button.set_sensitive(self._macro_id is not None)
@@ -257,8 +288,8 @@ class MacroEditor(Adw.Bin):
         try:
             if not self._name_row.has_focus():
                 self._name_row.set_text(macro.name)
-            self._loop_row.set_selected(LOOP_MODES.index(macro.loop_mode))
-            self._loop_row.set_subtitle("")
+            self._selected_loop_mode = macro.loop_mode
+            self._loop_buttons[macro.loop_mode].set_active(True)
             self._count_row.set_visible(macro.loop_mode == "once")
             self._count_row.set_value(macro.loop_count)
         finally:
@@ -364,13 +395,12 @@ class MacroEditor(Adw.Bin):
         if not self._controller.rename_macro(self._macro_id, name):
             self._name_row.set_text(macro.name)
 
-    def _on_loop_changed(self, row: Adw.ComboRow, _pspec: object) -> None:
+    def _on_loop_toggled(self, mode: str) -> None:
         if self._refreshing or self._macro_id is None:
             return
-        selected = row.get_selected()
-        if selected < 0 or selected >= len(LOOP_MODES):
-            return
-        mode = LOOP_MODES[selected]
+        if not self._loop_buttons[mode].get_active():
+            return  # the newly-active button of the group reports instead
+        self._selected_loop_mode = mode
         self._controller.set_macro_loop(
             self._macro_id,
             mode,
@@ -380,8 +410,7 @@ class MacroEditor(Adw.Bin):
     def _on_count_changed(self, row: Adw.SpinRow, _pspec: object) -> None:
         if self._refreshing or self._macro_id is None:
             return
-        mode = LOOP_MODES[self._loop_row.get_selected()]
-        if mode != "once":
+        if self._selected_loop_mode != "once":
             return
         self._controller.set_macro_loop(self._macro_id, "once", int(row.get_value()))
 

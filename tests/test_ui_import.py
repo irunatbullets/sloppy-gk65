@@ -142,6 +142,38 @@ def test_macro_editor_recording_appends_steps():
     assert editor._record_label.get_text() == "Record"
 
 
+def test_macro_editor_playback_radio_modes():
+    """Playback is radio rows (not a combo whose long labels were
+    ellipsised): selecting a row/radio updates the macro's loop mode,
+    and the count row edits the specific-times count."""
+    from gk65.application import AppController
+    from gk65.model.layout import gk65_layout
+    from gk65.storage import MemoryProfileStore
+    from gk65.ui.macro_editor import MacroEditor
+
+    controller = AppController(
+        layout=gk65_layout(), store=MemoryProfileStore()
+    )
+    macro = controller.create_macro("Modes")
+    assert macro is not None
+    editor = MacroEditor(controller, on_delete=lambda _id: None, on_toast=lambda *_a: None)
+    editor.set_macro(macro.id)
+    assert editor._loop_buttons["once"].get_active()
+
+    editor._loop_buttons["repeat"].set_active(True)
+    assert controller.get_macro(macro.id).loop_mode == "repeat"
+
+    editor._loop_rows["hold"].emit("activated")
+    assert controller.get_macro(macro.id).loop_mode == "hold"
+
+    editor._loop_buttons["once"].set_active(True)
+    editor._count_row.set_value(3)
+    stored = controller.get_macro(macro.id)
+    assert stored.loop_mode == "once"
+    assert stored.loop_count == 3
+    assert stored.loop_label == "Play 3×"
+
+
 def test_key_chooser_modifier_chips_report_with_key():
     from gk65.model.keymap import KeyFunction
     from gk65.ui.key_chooser import KeyChooserDialog
