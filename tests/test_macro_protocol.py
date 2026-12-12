@@ -25,6 +25,23 @@ def test_empty_macro_is_header_only():
     assert encode_macro({"steps": []}) == MACRO_HEADER
 
 
+def test_combo_step_wraps_key_with_modifiers():
+    # Ctrl+C: modifier down, key down, key up, modifier up.
+    macro = {"steps": [{"type": "key", "keycode": 0x43, "modifiers": [0x11]}]}
+    payload = encode_macro(macro)
+    assert payload[31:] == bytes([0x02, 0xE0, 0x02, 0x06, 0x03, 0x06, 0x03, 0xE0])
+    # Ctrl+Shift+A wraps in both modifiers, released in reverse.
+    macro = {
+        "steps": [
+            {"type": "key", "keycode": 0x41, "modifiers": [0x11, 0x10]}
+        ]
+    }
+    payload = encode_macro(macro)
+    assert payload[31:] == bytes(
+        [0x02, 0xE0, 0x02, 0xE1, 0x02, 0x04, 0x03, 0x04, 0x03, 0xE1, 0x03, 0xE0]
+    )
+
+
 def test_key_step_down_hold_up():
     payload = encode_macro(
         {"steps": [{"type": "key", "keycode": 0x41, "hold_ms": 0x0123}]}

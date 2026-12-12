@@ -19,8 +19,25 @@ def test_create_macro_with_defaults():
     assert macro.name == "Typing"
     assert macro.step_count == 0
     assert macro.duration_ms == 0
-    assert macro.loop_mode == "repeat"
-    assert macro.loop_label == "Repeat 1×"
+    assert macro.loop_mode == "once"
+    assert macro.loop_label == LOOP_MODE_LABELS["once"]
+
+
+def test_combo_key_step_round_trip_and_label():
+    macro = Macro.create("Copy paste")
+    step = macro.add_key(ord("C"), modifiers=(0x11,))
+    assert step.modifiers == (0x11,)
+    assert step.label == "Key: Ctrl+C"
+    data = macro.steps[0].to_dict()
+    assert data["modifiers"] == [0x11]
+    from gk65.model.macro import step_from_dict
+
+    restored = step_from_dict(data)
+    assert restored.modifiers == (0x11,)
+    assert restored.label == "Key: Ctrl+C"
+    # Non-modifier codes are rejected as modifiers.
+    with pytest.raises(MacroError):
+        macro.add_key(ord("X"), modifiers=(0x41,))
 
 
 def test_key_and_delay_steps():

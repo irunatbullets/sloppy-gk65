@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any, ClassVar, Iterator, Mapping
 from uuid import uuid4
 
-from ..keycodes import is_known_keycode, keycode_name
+from ..keycodes import MODIFIER_CODES, is_known_keycode, keycode_name, keycode_short_name
 
 MAX_DELAY_MS = 60_000
 MAX_STEPS = 500
@@ -39,16 +39,30 @@ def _validate_delay(value: int, *, field_name: str = "delay") -> int:
 
 @dataclass(frozen=True, slots=True)
 class KeyStep:
-    """A key press inserted into a macro."""
+    """A key press inserted into a macro, optionally with modifiers held.
+
+    ``modifiers`` are VK codes for modifier keys held down together with
+    ``keycode`` (e.g. Ctrl+C is modifiers=(VK_CONTROL,), keycode=C),
+    encoded as modifier down/up events around the key press.
+    """
 
     keycode: int
     hold_ms: int = 0
+    modifiers: tuple[int, ...] = ()
     kind: ClassVar[str] = "key"
 
     def __post_init__(self) -> None:
         if not is_known_keycode(self.keycode):
             raise MacroError(f"unsupported keycode: 0x{self.keycode:02X}")
         _validate_delay(self.hold_ms, field_name="hold_ms")
+        object.__setattr__(
+            self, "modifiers", tuple(dict.fromkeys(int(m) for m in self.modifiers))
+        )
+        for modifier in self.modifiers:
+            if modifier not in MODIFIER_CODES:
+                raise MacroError(
+                    f"unsupported modifier keycode: 0x{modifier:02X}"
+                )
 
     @property
     def duration_ms(self) -> int:
@@ -56,10 +70,19 @@ class KeyStep:
 
     @property
     def label(self) -> str:
-        return f"Key: {keycode_name(self.keycode)}"
+        prefix = "+".join(keycode_short_name(m) for m in self.modifiers)
+        name = keycode_name(self.keycode)
+        return f"Key: {prefix}+{name}" if prefix else f"Key: {name}"
 
     def to_dict(self) -> dict[str, Any]:
-        return {"type": self.kind, "keycode": self.keycode, "hold_ms": self.hold_ms}
+        data: dict[str, Any] = {
+            "type": self.kind,
+            "keycode": self.keycode,
+            "hold_ms": self.hold_ms,
+        }
+        if self.modifiers:
+            data["modifiers"] = list(self.modifiers)
+        return data
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,7 +112,11 @@ def step_from_dict(data: Mapping[str, Any]) -> MacroStep:
     kind = data.get("type")
     if kind == KeyStep.kind:
         try:
-            return KeyStep(int(data["keycode"]), int(data.get("hold_ms", 0)))
+            return KeyStep(
+                int(data["keycode"]),
+                int(data.get("hold_ms", 0)),
+                tuple(int(m) for m in data.get("modifiers", ()) or ()),
+            )
         except (KeyError, TypeError, ValueError) as exc:
             if isinstance(exc, MacroError):
                 raise
@@ -111,10 +138,10 @@ class Macro:
     name: str
     id: str = field(default_factory=lambda: uuid4().hex)
     steps: list[MacroStep] = field(default_factory=list)
-    # Default to Repeat: Play once uses record variant 0xF3, whose
-    # byte 3 is not yet decoded (playback unverified for that variant
-    # only; Repeat/While held verified on hardware 2026-12-12).
-    loop_mode: str = "repeat"
+    # Play once is the default (product decision, 2026-12-12). Note its
+    # record variant 0xF3 has one undecoded byte and playback for that
+    # variant is unverified; Repeat/While held are verified.
+    loop_mode: str = "once"
     loop_count: int = 1
 
     def __post_init__(self) -> None:
@@ -177,8 +204,14 @@ class Macro:
             raise MacroError(f"a macro can contain at most {MAX_STEPS} steps")
         self.steps.insert(index, step)
 
-    def add_key(self, keycode: int, hold_ms: int = 0, index: int | None = None) -> KeyStep:
-        step = KeyStep(keycode, hold_ms)
+    def add_key(
+        self,
+        keycode: int,
+        hold_ms: int = 0,
+        index: int | None = None,
+        modifiers: tuple[int, ...] = (),
+    ) -> KeyStep:
+        step = KeyStep(keycode, hold_ms, tuple(modifiers))
         self.insert_step(len(self.steps) if index is None else index, step)
         return step
 

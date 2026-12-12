@@ -214,10 +214,24 @@ def encode_macro(macro: Mapping[str, Any]) -> bytes:
                 raise MacroEncodingError(f"step {index} has no valid keycode") from exc
             hold = int(step.get("hold_ms", 0))
             usage = vk_to_hid(keycode)
+            # Modifiers held around the key press (combo steps):
+            # modifier downs, key down, hold, key up, modifier ups.
+            mod_usages: list[int] = []
+            for raw_modifier in step.get("modifiers", ()) or ():
+                try:
+                    mod_usages.append(vk_to_hid(int(raw_modifier)))
+                except (TypeError, ValueError) as exc:
+                    raise MacroEncodingError(
+                        f"step {index} has invalid modifier: {raw_modifier!r}"
+                    ) from exc
+            for mod_usage in mod_usages:
+                payload += bytes([EVENT_KEY_DOWN, mod_usage])
             payload += bytes([EVENT_KEY_DOWN, usage])
             if hold:
                 payload += encode_delay(hold)
             payload += bytes([EVENT_KEY_UP, usage])
+            for mod_usage in reversed(mod_usages):
+                payload += bytes([EVENT_KEY_UP, mod_usage])
         elif kind == "delay":
             try:
                 duration = int(step["duration_ms"])

@@ -44,8 +44,15 @@ class MacroEditor(Adw.Bin):
 
         self._name_row = Adw.EntryRow(title="Name")
         self._name_row.set_show_apply_button(True)
+        # EntryRow has no subtitle in this libadwaita; use a tooltip.
+        self._name_row.set_tooltip_text("Saved when you press Enter ✓ or click away")
         self._name_row.connect("apply", self._commit_name)
         self._name_row.connect("entry-activated", self._commit_name)
+        # Also save when the field loses focus (clicking elsewhere),
+        # not only on the apply tick / Enter.
+        name_focus = Gtk.EventControllerFocus()
+        name_focus.connect("is-focus", self._on_name_focus)
+        self._name_row.add_controller(name_focus)
 
         self._loop_row = Adw.ComboRow(title="Playback")
         self._loop_row.set_model(
@@ -85,6 +92,29 @@ class MacroEditor(Adw.Bin):
         header_buttons.append(add_delay_button)
         self._steps_group.set_header_suffix(header_buttons)
 
+        # Modifier chips: toggled modifiers attach to the next key step
+        # added (e.g. Ctrl + Add Key + C builds one Ctrl+C step).
+        self._pending_modifiers: tuple[int, ...] = ()
+        self._modifier_buttons: dict[int, Gtk.ToggleButton] = {}
+        modifiers_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        modifiers_label = Gtk.Label(label="Modifiers for next key:")
+        modifiers_label.add_css_class("dim-label")
+        modifiers_bar.append(modifiers_label)
+        for vk_code, mod_label in (
+            (0x11, "Ctrl"),
+            (0x10, "Shift"),
+            (0x12, "Alt"),
+            (0x5B, "Win"),
+        ):
+            toggle = Gtk.ToggleButton(label=mod_label)
+            toggle.add_css_class("pill")
+            toggle.set_tooltip_text(
+                f"Hold {mod_label} while choosing the next key step"
+            )
+            toggle.connect("toggled", self._on_modifier_toggled)
+            self._modifier_buttons[vk_code] = toggle
+            modifiers_bar.append(toggle)
+
         self._delete_button = Gtk.Button(label="Delete Macro")
         self._delete_button.add_css_class("destructive-action")
         self._delete_button.add_css_class("pill")
@@ -97,6 +127,7 @@ class MacroEditor(Adw.Bin):
         box.set_margin_start(18)
         box.set_margin_end(18)
         box.append(self._details_group)
+        box.append(modifiers_bar)
         box.append(self._steps_group)
         box.append(self._delete_button)
 
@@ -120,6 +151,8 @@ class MacroEditor(Adw.Bin):
 
     def set_macro(self, macro_id: str | None) -> None:
         self._macro_id = macro_id
+        if hasattr(self, "_modifier_buttons"):
+            self._clear_pending_modifiers()
         self.refresh()
 
     def refresh(self) -> None:
@@ -224,6 +257,10 @@ class MacroEditor(Adw.Bin):
     # ------------------------------------------------------------------
     # Details
     # ------------------------------------------------------------------
+    def _on_name_focus(self, controller: Gtk.EventControllerFocus, _pspec: object) -> None:
+        if not controller.get_is_focus():
+            self._commit_name(self._name_row)
+
     def _commit_name(self, _row: Adw.EntryRow) -> None:
         if self._macro_id is None or self._refreshing:
             return
@@ -271,6 +308,18 @@ class MacroEditor(Adw.Bin):
         )
         chooser.present(self)
 
+    def _on_modifier_toggled(self, _button: Gtk.ToggleButton) -> None:
+        self._pending_modifiers = tuple(
+            vk_code
+            for vk_code, toggle in self._modifier_buttons.items()
+            if toggle.get_active()
+        )
+
+    def _clear_pending_modifiers(self) -> None:
+        for toggle in self._modifier_buttons.values():
+            toggle.set_active(False)
+        self._pending_modifiers = ()
+
     def _on_key_chosen(self, kind: str, keycode: object | None) -> None:
         # The chooser reports typed choices as ("function", KeyFunction)
         # for every row (standard keys included); accept those, plus the
@@ -288,7 +337,10 @@ class MacroEditor(Adw.Bin):
             code = keycode.code
         if code is None:
             return
-        self._controller.add_macro_key(self._macro_id, code)
+        if self._controller.add_macro_key(
+            self._macro_id, code, modifiers=self._pending_modifiers
+        ):
+            self._clear_pending_modifiers()
 
     def _on_add_delay(self, _button: Gtk.Button) -> None:
         if self._macro_id is None:

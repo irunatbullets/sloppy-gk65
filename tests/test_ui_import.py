@@ -92,6 +92,13 @@ def test_macro_add_key_accepts_chooser_function_choice():
     editor.set_macro(macro.id)
     editor._on_key_chosen("function", KeyFunction.standard(0x41))
     assert [step.keycode for step in controller.get_macro(macro.id).steps] == [0x41]
+    # Modifier chips attach to the next key step, then clear.
+    editor._modifier_buttons[0x11].set_active(True)  # Ctrl
+    editor._on_key_chosen("function", KeyFunction.standard(0x43))
+    steps = controller.get_macro(macro.id).steps
+    assert steps[-1].modifiers == (0x11,)
+    assert steps[-1].label == "Key: Ctrl+C"
+    assert not editor._modifier_buttons[0x11].get_active()
     # Reset/Disable choices add nothing.
     editor._on_key_chosen("reset", None)
     editor._on_key_chosen("disable", None)

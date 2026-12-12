@@ -790,8 +790,12 @@ class AppController:
         self._mark_changed("macro", macro_id)
         return True
 
-    def add_macro_key(self, macro_id: str, keycode: int) -> bool:
-        return self._mutate_macro(macro_id, lambda macro: macro.add_key(keycode))
+    def add_macro_key(
+        self, macro_id: str, keycode: int, modifiers: tuple[int, ...] = ()
+    ) -> bool:
+        return self._mutate_macro(
+            macro_id, lambda macro: macro.add_key(keycode, modifiers=tuple(modifiers))
+        )
 
     def add_macro_delay(self, macro_id: str, duration_ms: int = 100) -> bool:
         return self._mutate_macro(
