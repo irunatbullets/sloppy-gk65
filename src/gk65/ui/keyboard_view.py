@@ -246,22 +246,17 @@ class KeyboardBoard(Gtk.DrawingArea):
                 cr.set_line_width(2.0)
                 cr.stroke()
 
-            # Wide keys can show physical label + target; narrow keys
-            # would ellipsise a subtitle into "…", so a remapped narrow
-            # key shows its target label instead (inspector/tooltip give
-            # the full picture).  Disabled narrow keys just dim.
+            # A remapped key shows only its target label (blue): the
+            # physical label is in the inspector/tooltip, and a
+            # "physical → target" subtitle ellipsises into "…" on
+            # narrow keys.  Disabled keys dim (wide ones also say Off).
             wide = key.width >= 44
             if disabled:
                 primary = key.short_label
                 secondary = "Off" if wide else None
             elif modified:
-                target = _board_target_label(binding)
-                if wide:
-                    primary = key.short_label
-                    secondary = "→ " + target
-                else:
-                    primary = target
-                    secondary = None
+                primary = _board_target_label(binding)
+                secondary = None
             else:
                 primary = key.short_label
                 secondary = None
