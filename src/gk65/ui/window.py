@@ -116,8 +116,11 @@ class MainWindow(Adw.ApplicationWindow):
         self._main_header = header
         # Left-aligned app title (packed at start, not as the centred
         # title widget): a single "GK65" wordmark at the top-left,
-        # in line with the sidebar nav below.
+        # in line with the sidebar nav below.  An empty title widget
+        # suppresses the header bar's automatic centred window title,
+        # which would otherwise duplicate the wordmark in the middle.
         self._header_title = Adw.WindowTitle(title="GK65", subtitle="")
+        header.set_title_widget(Gtk.Label(label=""))
         header.pack_start(self._header_title)
 
         self._apply_button = Gtk.Button(label="Send Layout to Keyboard")
@@ -379,6 +382,12 @@ class MainWindow(Adw.ApplicationWindow):
             row.set_child(content)
             self._nav_list.append(row)
         sidebar_content.append(self._nav_list)
+
+        version = Gtk.Label(label=f"GK65 {__version__}")
+        version.add_css_class("dim-label")
+        version.set_margin_bottom(12)
+        version.set_margin_start(12)
+        sidebar_content.append(version)
         sidebar_toolbar.set_content(sidebar_content)
         sidebar_page = Adw.NavigationPage(title="Navigation", child=sidebar_toolbar)
 
