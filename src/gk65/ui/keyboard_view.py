@@ -15,12 +15,10 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
-# NOTE: no Pango/PangoCairo here. Passing a cairo.Context into
-# PangoCairo needs PyGObject's cairo foreign converter (_gi_cairo),
-# which some distros (Ubuntu python3-gi) do not ship; the frozen
-# AppImage died on it. Keycap text uses cairo's toy text API instead.
+gi.require_version("Pango", "1.0")
+gi.require_version("PangoCairo", "1.0")
 
-from gi.repository import Gdk, Gtk  # noqa: E402
+from gi.repository import Gdk, Gtk, Pango, PangoCairo  # noqa: E402
 
 from ..application import AppController  # noqa: E402
 from ..model.keymap import LAYER_BASE, LAYER_FN, LAYER_LABELS  # noqa: E402
@@ -52,7 +50,31 @@ def _draw_centered_text(
     bold: bool,
     color: tuple[float, float, float, float],
 ) -> None:
-    """Draw one centred line of keycap text with cairo's toy API."""
+    """Draw one centred line of keycap text.
+
+    Preferred path is Pango (proper font fallback for glyphs like the
+    arrow key labels, which cairo's toy API renders as boxes).  Where
+    PyGObject's cairo foreign converter is unavailable (some frozen
+    builds), fall back to the toy API instead of crashing.
+    """
+    try:
+        layout = PangoCairo.create_layout(cr)
+        layout.set_alignment(Pango.Alignment.CENTER)
+        layout.set_ellipsize(Pango.EllipsizeMode.END)
+        layout.set_width(int(max_width * Pango.SCALE))
+        weight = "Bold " if bold else ""
+        layout.set_font_description(
+            Pango.FontDescription.from_string(f"Sans {weight}{size}")
+        )
+        layout.set_text(text, -1)
+        text_w, text_h = layout.get_pixel_size()
+        cr.set_source_rgba(*color)
+        cr.move_to(cx - text_w / 2, cy - text_h / 2)
+        PangoCairo.show_layout(cr, layout)
+        return
+    except Exception:
+        pass  # fall through to the toy text API below
+
     cr.save()
     cr.select_font_face(
         "Sans",

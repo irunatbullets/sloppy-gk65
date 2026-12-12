@@ -56,6 +56,21 @@ def test_keycap_paint_calls():
     # a long label into a tiny width - must terminate and paint.
     _draw_centered_text(cr, "Bksp", 70, 42, 110, 12, True, (1, 1, 1, 1))
     _draw_centered_text(cr, "→ VeryLongTargetLabel", 160, 42, 24, 11, False, (1, 1, 1, 1))
+    # Arrow glyphs via the Pango path, and again with the converter
+    # missing (simulated) to exercise the toy fallback.
+    _draw_centered_text(cr, "↑", 30, 42, 40, 12, False, (1, 1, 1, 1))
+    from gk65.ui import keyboard_view
+
+    original = keyboard_view.PangoCairo.create_layout
+
+    def _boom(_cr):
+        raise TypeError("Couldn't find foreign struct converter for 'cairo.Context'")
+
+    keyboard_view.PangoCairo.create_layout = _boom
+    try:
+        _draw_centered_text(cr, "↑", 30, 42, 40, 12, False, (1, 1, 1, 1))
+    finally:
+        keyboard_view.PangoCairo.create_layout = original
 
 
 def test_key_chooser_rows_are_activatable_for_click_selection():
