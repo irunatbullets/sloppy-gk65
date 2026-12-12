@@ -80,7 +80,15 @@
 
 .assignment-box {
   background-color: alpha(currentColor, 0.06);
+  background-image: none;
   border-radius: 12px;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+}
+
+button.assignment-box:hover {
+  background-color: alpha(currentColor, 0.12);
 }
 
 .mini-keycap {

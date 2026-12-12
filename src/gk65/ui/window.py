@@ -647,31 +647,35 @@ class MainWindow(Adw.ApplicationWindow):
             header.append(disable_btn)
             column.append(header)
 
-            box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            # The assignment field itself is the button: clicking it
+            # opens the chooser for this layer (no separate Change button).
+            box = Gtk.Button()
             box.add_css_class("assignment-box")
-            box.set_margin_top(6)
-            box.set_margin_bottom(6)
-            box.set_margin_start(10)
-            box.set_margin_end(10)
+            box.set_tooltip_text(
+                f"Change the {LAYER_LABELS[layer]} assignment"
+            )
+            box.connect(
+                "clicked",
+                lambda _b, l=layer: self._inspector_change(l),
+            )
+            box_inner = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            box_inner.set_margin_top(6)
+            box_inner.set_margin_bottom(6)
+            box_inner.set_margin_start(10)
+            box_inner.set_margin_end(10)
             keycap_label = Gtk.Label(label="—")
             keycap_label.add_css_class("mini-keycap")
             keycap_label.set_valign(Gtk.Align.CENTER)
             keycap_label.set_justify(Gtk.Justification.CENTER)
-            box.append(keycap_label)
+            box_inner.append(keycap_label)
             value_label = Gtk.Label(label="—")
             value_label.set_xalign(0)
             value_label.set_hexpand(True)
             value_label.set_ellipsize(Pango.EllipsizeMode.END)
-            box.append(value_label)
+            box_inner.append(value_label)
+            box.set_child(box_inner)
             column.append(box)
-
-            change_btn = Gtk.Button(label="Change…")
-            change_btn.set_halign(Gtk.Align.START)
-            change_btn.connect(
-                "clicked",
-                lambda _b, l=layer: self._inspector_change(l),
-            )
-            column.append(change_btn)
+            change_btn = box
             body.append(column)
             self._inspector_rows[layer] = (
                 keycap_label,
@@ -750,7 +754,7 @@ class MainWindow(Adw.ApplicationWindow):
                 self._inspector_badge.set_visible(True)
                 self._inspector_info_label.set_text(
                     "This key is disabled on the current layer. "
-                    "Use a Change… button to assign it a function again."
+                    "Click its assignment box to assign a function again."
                 )
             elif modified_any:
                 self._inspector_badge.set_text("Remapped")
@@ -765,7 +769,7 @@ class MainWindow(Adw.ApplicationWindow):
                 self._inspector_badge.set_visible(False)
                 self._inspector_info_label.set_text(
                     "This key uses its factory assignment on both layers. "
-                    "Use a Change… button to remap it."
+                    "Click an assignment box to remap it."
                 )
         for layer, (keycap_label, value_label, change_btn, reset_btn, disable_btn) in (
             self._inspector_rows.items()
