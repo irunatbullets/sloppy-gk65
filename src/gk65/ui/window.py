@@ -114,20 +114,11 @@ class MainWindow(Adw.ApplicationWindow):
         # in _build_shell, aligned with the sidebar's own header cell).
         header = Adw.HeaderBar()
         self._main_header = header
+        # Left-aligned title (packed at start, not as the centred
+        # title widget): page name + device subtitle read top-left,
+        # in line with the sidebar nav below.
         self._header_title = Adw.WindowTitle(title="Keyboard", subtitle="")
-        header.set_title_widget(self._header_title)
-
-        self._undo_button = Gtk.Button.new_from_icon_name("edit-undo-symbolic")
-        self._undo_button.add_css_class("flat")
-        self._undo_button.set_tooltip_text("Undo (Ctrl+Z)")
-        self._undo_button.connect("clicked", self._on_undo)
-        header.pack_start(self._undo_button)
-
-        self._redo_button = Gtk.Button.new_from_icon_name("edit-redo-symbolic")
-        self._redo_button.add_css_class("flat")
-        self._redo_button.set_tooltip_text("Redo (Ctrl+Shift+Z)")
-        self._redo_button.connect("clicked", self._on_redo)
-        header.pack_start(self._redo_button)
+        header.pack_start(self._header_title)
 
         self._apply_button = Gtk.Button(label="Send Layout to Keyboard")
         self._apply_button.add_css_class("suggested-action")
@@ -137,6 +128,18 @@ class MainWindow(Adw.ApplicationWindow):
         )
         self._apply_button.connect("clicked", self._on_apply)
         header.pack_end(self._apply_button)
+
+        self._undo_button = Gtk.Button.new_from_icon_name("edit-undo-symbolic")
+        self._undo_button.add_css_class("flat")
+        self._undo_button.set_tooltip_text("Undo (Ctrl+Z)")
+        self._undo_button.connect("clicked", self._on_undo)
+        header.pack_end(self._undo_button)
+
+        self._redo_button = Gtk.Button.new_from_icon_name("edit-redo-symbolic")
+        self._redo_button.add_css_class("flat")
+        self._redo_button.set_tooltip_text("Redo (Ctrl+Shift+Z)")
+        self._redo_button.connect("clicked", self._on_redo)
+        header.pack_end(self._redo_button)
 
         menu_button = Gtk.MenuButton()
         menu_button.set_icon_name("open-menu-symbolic")
