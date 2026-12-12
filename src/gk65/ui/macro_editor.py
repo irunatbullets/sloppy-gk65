@@ -72,7 +72,6 @@ class MacroEditor(Adw.Bin):
         )
         add_key_button = Gtk.Button(label="Add Key")
         add_key_button.add_css_class("pill")
-        add_key_button.add_css_class("suggested-action")
         add_key_button.set_tooltip_text("Append a key press")
         add_key_button.connect("clicked", self._on_add_key)
         add_delay_button = Gtk.Button(label="Add Delay")
@@ -168,7 +167,7 @@ class MacroEditor(Adw.Bin):
     def _build_step_row(self, index: int, step: MacroStep) -> Adw.ActionRow:
         row = Adw.ActionRow(title=step.label)
         prefix = Gtk.Label(label=f"{index + 1}")
-        prefix.add_css_class("step-number")
+        prefix.add_css_class("dim-label")
         prefix.set_width_chars(2)
         row.add_prefix(prefix)
 

@@ -1,14 +1,13 @@
-/* GK65 theme: libadwaita base, plus depth/accent touches (2026-12-12). */
+/* GK65 theme: stock libadwaita with a few small additions.
+
+   Cohesion rule (2026-12-12 simplification): one accent colour
+   (#3584e4) is used only where it carries meaning — remapped keys
+   and checked states come from the stock theme.  No shadows,
+   gradients or extra rings competing with the content. */
 
 .keyboard-frame {
   padding: 14px;
   border-radius: 16px;
-  background-image: linear-gradient(
-    to bottom,
-    alpha(currentColor, 0.05),
-    alpha(currentColor, 0.015)
-  );
-  box-shadow: 0 3px 14px alpha(black, 0.10);
 }
 
 .profile-bar {
@@ -29,35 +28,15 @@
   border-radius: 10px;
 }
 
-.app-sidebar row:selected {
-  background-color: alpha(#3584e4, 0.20);
-}
-
-.app-sidebar row:selected label {
-  font-weight: 700;
-}
-
-button.suggested-action.pill {
-  border-radius: 999px;
-  box-shadow: 0 1px 6px alpha(#3584e4, 0.35);
-}
-
 .palette-swatch {
   min-width: 0;
   min-height: 0;
   padding: 4px;
 }
 
-.palette-swatch:checked {
-  box-shadow: 0 0 0 2px alpha(#3584e4, 0.55);
-}
-
 .palette-swatch .swatch {
-  border-radius: 8px;
+  border-radius: 6px;
   border: 1px solid alpha(currentColor, 0.25);
-  box-shadow:
-    inset 0 1px 2px alpha(white, 0.45),
-    inset 0 -2px 4px alpha(black, 0.18);
 }
 
 .swatch-red { background-color: #ff0000; }
@@ -68,27 +47,9 @@ button.suggested-action.pill {
 .swatch-cyan { background-color: #00ffff; }
 .swatch-white { background-color: #ffffff; }
 
-.status-badge {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background-color: alpha(currentColor, 0.08);
-  font-size: 0.85em;
-}
-
-.status-icon-success { color: #3584e4; }
-.status-icon-warning { color: #e5a50f; }
-.status-icon-error { color: #e01b24; }
-
-.effect-preset {
-  min-width: 96px;
-}
-
-.effect-preset:checked {
-  background-color: #3584e4;
-  color: white;
-}
-
-.colorful-toggle {
+/* The Colorful (multi-colour) swatch: same size/shape as the palette
+   swatches above, rainbow fill instead of a flat colour. */
+.swatch-colorful {
   background-image: linear-gradient(
     90deg,
     #ff0000,
@@ -98,26 +59,13 @@ button.suggested-action.pill {
     #0000ff,
     #ff00ff
   );
-  color: white;
-  font-weight: 700;
-  text-shadow: 0 1px 3px alpha(black, 0.55);
 }
 
-.colorful-toggle:checked {
-  box-shadow: 0 0 0 2px alpha(#3584e4, 0.65);
-}
-
-.step-number {
-  min-width: 24px;
-  min-height: 24px;
+.status-badge {
+  padding: 2px 8px;
   border-radius: 999px;
-  background-color: alpha(#3584e4, 0.16);
-  color: #3584e4;
-  font-weight: 700;
-}
-
-.current-check {
-  color: #3584e4;
+  background-color: alpha(currentColor, 0.08);
+  font-size: 0.85em;
 }
 
 .legend-swatch {

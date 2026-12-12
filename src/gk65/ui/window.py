@@ -740,11 +740,6 @@ class MainWindow(Adw.ApplicationWindow):
         kind = self._controller.status_kind
         icon_name = _STATUS_ICONS.get(kind, _STATUS_ICONS["info"])
         self._status_icon.set_from_icon_name(icon_name)
-        for css in list(self._status_icon.get_css_classes()):
-            if css.startswith("status-icon-"):
-                self._status_icon.remove_css_class(css)
-        if kind in ("success", "warning", "error"):
-            self._status_icon.add_css_class(f"status-icon-{kind}")
         self._status_label.set_text(self._controller.status_line())
 
         device = "Simulated device" if self._controller.is_mock else self._controller.device_name

@@ -235,7 +235,6 @@ class KeyChooserDialog(Adw.Dialog):
                 )
                 if self._current is not None and function == self._current:
                     check = Gtk.Image.new_from_icon_name("object-select-symbolic")
-                    check.add_css_class("current-check")
                     row.add_suffix(check)
                 self._function_rows.append((row, function))
                 self._all_rows.append(row)

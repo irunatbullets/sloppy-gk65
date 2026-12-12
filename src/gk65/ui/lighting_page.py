@@ -182,7 +182,6 @@ class LightingPage(Gtk.Box):
         self._controller = controller
         self._on_toast = on_toast
         self._refreshing = False
-        self._preset_buttons: dict[int, Gtk.ToggleButton] = {}
 
         scrolled = Gtk.ScrolledWindow()
         scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
@@ -254,7 +253,6 @@ class LightingPage(Gtk.Box):
         # only then (see refresh), so other modes stay uncluttered.
         self._paint_row = paint_row
 
-        box.append(self._build_presets())
         box.append(paint_row)
         box.append(self._build_controls())
 
@@ -283,40 +281,6 @@ class LightingPage(Gtk.Box):
     # ------------------------------------------------------------------
     # Construction
     # ------------------------------------------------------------------
-    def _build_presets(self) -> Gtk.Widget:
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        heading = Gtk.Label(label="Effect presets")
-        heading.set_xalign(0)
-        heading.add_css_class("heading")
-        box.append(heading)
-
-        flow = Gtk.FlowBox()
-        flow.set_selection_mode(Gtk.SelectionMode.NONE)
-        flow.set_max_children_per_line(7)
-        flow.set_min_children_per_line(3)
-        flow.set_row_spacing(6)
-        flow.set_column_spacing(6)
-        flow.set_margin_top(2)
-        flow.set_margin_bottom(2)
-
-        for effect in LED_EFFECTS:
-            button = Gtk.ToggleButton(label=effect.name)
-            button.add_css_class("pill")
-            button.add_css_class("effect-preset")
-            button.set_tooltip_text(f"Lighting mode {effect.mode}: {effect.name}")
-            button.connect("clicked", self._on_preset_clicked, effect.mode)
-            self._preset_buttons[effect.mode] = button
-            flow.append(button)
-
-        box.append(flow)
-
-        self._effect_description = Gtk.Label(label="")
-        self._effect_description.set_xalign(0)
-        self._effect_description.set_wrap(True)
-        self._effect_description.add_css_class("dim-label")
-        box.append(self._effect_description)
-        return box
-
     def _build_controls(self) -> Gtk.Widget:
         group = Adw.PreferencesGroup()
         group.set_title("Lighting settings")
@@ -338,14 +302,20 @@ class LightingPage(Gtk.Box):
             selected=0, on_selected=self._on_palette_selected
         )
         self._color_selector.set_valign(Gtk.Align.CENTER)
-        self._colorful_button = Gtk.ToggleButton(label="Colorful")
-        self._colorful_button.add_css_class("pill")
-        self._colorful_button.add_css_class("colorful-toggle")
+        # Same size and shape as the palette swatches; the rainbow fill
+        # is the only difference.  No text label — the tooltip says it.
+        self._colorful_button = Gtk.ToggleButton()
+        self._colorful_button.add_css_class("palette-swatch")
         self._colorful_button.set_valign(Gtk.Align.CENTER)
         self._colorful_button.set_tooltip_text(
-            "Multi-colour: cycle through many colours instead of one "
-            "static colour (the OEM's Colorful choice)"
+            "Colorful — cycle through many colours (multi-colour) "
+            "instead of one static colour"
         )
+        colorful_swatch = Gtk.Box()
+        colorful_swatch.set_size_request(22, 22)
+        colorful_swatch.add_css_class("swatch")
+        colorful_swatch.add_css_class("swatch-colorful")
+        self._colorful_button.set_child(colorful_swatch)
         self._colorful_button.connect("toggled", self._on_colorful_toggled)
         color_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         color_box.set_valign(Gtk.Align.CENTER)
@@ -422,12 +392,10 @@ class LightingPage(Gtk.Box):
             else:
                 self._color_selector.set_selected(index)
             self._colorful_button.set_active(lighting.colorful)
-            self._effect_description.set_text(lighting.led_effect.description)
+            self._effect_row.set_subtitle(lighting.led_effect.description)
             self._brightness_value.set_text(f"{lighting.brightness}/10")
             self._speed_value.set_text(f"{lighting.speed}/10")
             self._paint_row.set_visible(lighting.effect == 21)
-            for mode, button in self._preset_buttons.items():
-                button.set_active(mode == lighting.effect)
             self._summary.set_text(lighting.summary())
             count = len(lighting.key_colors)
             self._clear_key_colors_button.set_label(
@@ -458,12 +426,6 @@ class LightingPage(Gtk.Box):
     def _on_change(self, event: ChangeEvent) -> None:
         if event.kind in ("lighting", "apply", "profile", "connection"):
             self.refresh()
-
-    def _on_preset_clicked(self, _button: Gtk.ToggleButton, mode: int) -> None:
-        if self._refreshing:
-            return
-        self._controller.set_lighting_effect(mode)
-        self.refresh()
 
     def _on_enabled_changed(self, row: Adw.SwitchRow, _pspec: object) -> None:
         if self._refreshing:
