@@ -16,6 +16,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gtk  # noqa: E402
 
 from ..application import AppController  # noqa: E402
+from ..model.keymap import KeyFunction  # noqa: E402
 from ..model.macro import LOOP_MODES, Macro, MacroStep  # noqa: E402
 from .key_chooser import KeyChooserDialog  # noqa: E402
 
@@ -264,10 +265,24 @@ class MacroEditor(Adw.Bin):
         )
         chooser.present(self)
 
-    def _on_key_chosen(self, kind: str, keycode: int | None) -> None:
-        if self._macro_id is None or kind != "key" or keycode is None:
+    def _on_key_chosen(self, kind: str, keycode: object | None) -> None:
+        # The chooser reports typed choices as ("function", KeyFunction)
+        # for every row (standard keys included); accept those, plus the
+        # legacy ("key", int) form. Reset/Disable choices add nothing.
+        if self._macro_id is None:
             return
-        self._controller.add_macro_key(self._macro_id, keycode)
+        code: int | None = None
+        if kind == "key" and isinstance(keycode, int):
+            code = keycode
+        elif (
+            kind == "function"
+            and isinstance(keycode, KeyFunction)
+            and keycode.is_standard
+        ):
+            code = keycode.code
+        if code is None:
+            return
+        self._controller.add_macro_key(self._macro_id, code)
 
     def _on_add_delay(self, _button: Gtk.Button) -> None:
         if self._macro_id is None:

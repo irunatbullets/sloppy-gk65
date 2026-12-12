@@ -101,6 +101,18 @@ rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/bin"
 cp -a "$DIST/GK65/." "$APPDIR/usr/bin/"
 cp "$ROOT/packaging/gk65.png" "$APPDIR/gk65.png"
+# Bundle the Adwaita symbolic icon theme: without it, symbolic icons
+# render as missing-image glyphs inside the AppImage on hosts whose
+# icon search path is not consulted the same way.
+for _theme in /usr/share/icons/Adwaita; do
+    if [[ -d "$_theme/symbolic" ]]; then
+        mkdir -p "$APPDIR/usr/share/icons/Adwaita"
+        cp "$_theme/index.theme" "$APPDIR/usr/share/icons/Adwaita/" 2>/dev/null || true
+        cp -r "$_theme/symbolic" "$APPDIR/usr/share/icons/Adwaita/"
+        echo "Bundled Adwaita symbolic icons from $_theme"
+        break
+    fi
+done
 cat > "$APPDIR/gk65.desktop" <<'DESKTOP'
 [Desktop Entry]
 Name=GK65 Keyboard
@@ -115,6 +127,7 @@ cat > "$APPDIR/AppRun" <<'APPRUN'
 #!/bin/sh
 HERE="$(dirname "$(readlink -f "$0")")"
 export GI_TYPELIB_PATH="$HERE/usr/bin/_internal/gi_typelibs:$HERE/usr/bin/_internal/girepository-1.0${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
+export XDG_DATA_DIRS="$HERE/usr/share${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"
 exec "$HERE/usr/bin/GK65" "$@"
 APPRUN
 chmod +x "$APPDIR/AppRun"

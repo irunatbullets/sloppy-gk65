@@ -73,6 +73,31 @@ def test_keycap_paint_calls():
         keyboard_view.PangoCairo.create_layout = original
 
 
+def test_macro_add_key_accepts_chooser_function_choice():
+    """Regression: the chooser emits ("function", KeyFunction) for every
+    row; the macro editor used to listen only for ("key", int), so
+    Add Key silently added nothing."""
+    from gk65.application import AppController
+    from gk65.model.keymap import KeyFunction
+    from gk65.model.layout import gk65_layout
+    from gk65.storage import MemoryProfileStore
+    from gk65.ui.macro_editor import MacroEditor
+
+    controller = AppController(
+        layout=gk65_layout(), store=MemoryProfileStore()
+    )
+    macro = controller.create_macro("Test")
+    assert macro is not None
+    editor = MacroEditor(controller, on_delete=lambda _id: None, on_toast=lambda *_a: None)
+    editor.set_macro(macro.id)
+    editor._on_key_chosen("function", KeyFunction.standard(0x41))
+    assert [step.keycode for step in controller.get_macro(macro.id).steps] == [0x41]
+    # Reset/Disable choices add nothing.
+    editor._on_key_chosen("reset", None)
+    editor._on_key_chosen("disable", None)
+    assert len(controller.get_macro(macro.id).steps) == 1
+
+
 def test_key_chooser_rows_are_activatable_for_click_selection():
     """Adw.ActionRow defaults to non-activatable; a click must still choose."""
     from gk65.ui.key_chooser import KeyChooserDialog

@@ -35,7 +35,7 @@ from .macro_editor import MacroEditor  # noqa: E402
 
 _STATUS_ICONS = {
     "info": "dialog-information-symbolic",
-    "success": "emblem-ok-symbolic",
+    "success": "object-select-symbolic",
     "warning": "dialog-warning-symbolic",
     "error": "dialog-error-symbolic",
 }
