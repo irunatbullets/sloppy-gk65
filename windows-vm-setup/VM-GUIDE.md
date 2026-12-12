@@ -150,7 +150,7 @@ pkill -x spicy
 
 A VM like this consists of two files: the virtual disk image (usually a
 `.qcow2` file, wherever you chose to put it when creating the VM — on the
-author's machine that's `~/Downloads/GK65-VM/disk.qcow2`) and its domain
+author's machine that's `~/VMs/GK65/disk.qcow2`) and its domain
 XML definition. Remember where both live on your machine; the exact paths
 are up to you.
 
