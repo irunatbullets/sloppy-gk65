@@ -25,7 +25,7 @@ class _FakeHardwareBackend:
     def disconnect(self):
         self.disconnected = True
 
-    def write_keymap(self, values, layer="base"):
+    def write_keymap(self, values, layer="base", physical_indices=None):
         self.writes.append((layer, len(values)))
         self.last_write_acks[layer] = [
             bytes([0x04, 0xA0, 0x02, 0x04, n]) for n in range(1, 15)
@@ -56,14 +56,15 @@ def test_cli_send_default_layout_both_layers(monkeypatch):
     _patch_backend(monkeypatch)
     assert main(["--send-default-layout", "--layer", "both"]) == 0
     backend = _FakeHardwareBackend.instances[-1]
-    assert backend.writes == [("base", 68), ("fn", 68), ("reset",)]
+    # Base is full (68 assignments); Fn is sparse (factory has no overrides).
+    assert backend.writes == [("base", 68), ("fn", 0)]
 
 
 def test_cli_factory_reset_sends_both_layers(monkeypatch):
     _patch_backend(monkeypatch)
     assert main(["--factory-reset"]) == 0
     backend = _FakeHardwareBackend.instances[-1]
-    assert backend.writes == [("base", 68), ("fn", 68), ("reset",)]
+    assert backend.writes == [("base", 68), ("fn", 0)]
 
 
 def test_cli_allow_write_and_debug_flags_set_environment(monkeypatch):
@@ -78,7 +79,7 @@ def test_cli_allow_write_and_debug_flags_set_environment(monkeypatch):
 
 def test_cli_send_default_layout_reports_failure(monkeypatch, capsys):
     class _FailingBackend(_FakeHardwareBackend):
-        def write_keymap(self, values, layer="base"):
+        def write_keymap(self, values, layer="base", physical_indices=None):
             raise RuntimeError("GK65 did not acknowledge matrix chunk 1/14")
 
     _patch_backend(monkeypatch, _FailingBackend)

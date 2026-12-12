@@ -55,7 +55,7 @@ def test_apply_writes_keymap_and_macros_to_mock(controller):
     assert controller.pending
     assert controller.apply()
     assert not controller.pending
-    assert controller.backend.read_keymap()[21] == 0x41
+    assert controller.backend.read_keymap()[21] == {"type": 2, "code": 0x41, "flags": 0}
     assert len(controller.backend.read_macros()) == 1
     assert [op.kind for op in controller.backend.operations][-2:] == [
         "write_keymap",

@@ -429,6 +429,22 @@ class Keymap:
             for physical in self._layout
         }
 
+    def override_assignments(
+        self, layer: str = LAYER_BASE
+    ) -> dict[int, dict[str, int] | None]:
+        """Only the custom assignments for one layer, serialised as records.
+
+        This is the sparse form the OEM Fn builder sends: keys at their
+        factory Fn function are omitted entirely (the firmware supplies
+        its built-in default for them), and only overrides are written.
+        """
+        return {
+            matrix_index: (
+                None if function is None else function.to_dict()
+            )
+            for matrix_index, function in self._layer_dict(layer).items()
+        }
+
     def function_assignments(
         self, layer: str = LAYER_BASE
     ) -> dict[int, dict[str, int] | None]:

@@ -349,14 +349,61 @@ def make_matrix_query_generic() -> bytes:
     return bytes([MATRIX_READ_CMD, 0x02, 0x00, 0x01])
 
 
-def parse_matrix_payload(payload: bytes) -> dict[int, dict[str, int] | int]:
-    """Parse a matrix-like payload into index->function mapping.
+_HID_TO_VK = {usage: vk for vk, usage in VK_TO_HID.items()}
+# _MASK_TO_VK is built next to MODIFIER_VK_TO_MASK below.
 
-    This is best-effort. We support two shapes:
-    - 6-byte records: (type, code, flags, 0, 0, 0) repeated
-    - 3-byte records: (type, code, flags) repeated
-    Returns dict keyed by matrix index (position in record list).
+
+def _decode_lwkb_record(rec: bytes) -> dict[str, int] | None:
+    """Decode one LWKB record, or return None if it is not an LWKB shape."""
+    if len(rec) != 6:
+        return None
+    hw = int.from_bytes(rec[1:5], "little")
+    if hw == 0:
+        return {"type": 0x02, "code": 0x00, "flags": 0} if rec[0] else None
+    if hw == 0xFF:
+        return {"type": 0x02, "code": VK_FN_PSEUDO, "flags": 0}
+    if hw == 0xFE:
+        return {"type": 0x02, "code": 0xFB, "flags": 0}
+    low = hw & 0xFF
+    if low == 0xFC:
+        mask, usage, second = (hw >> 8) & 0xFF, (hw >> 16) & 0xFF, (hw >> 24) & 0xFF
+        if mask and not usage and not second and mask in _MASK_TO_VK:
+            return {"type": 0x02, "code": _MASK_TO_VK[mask], "flags": 0}
+        code = _HID_TO_VK.get(usage, usage)
+        return {"type": 0x02, "code": code, "flags": mask}
+    for code, value in MEDIA_HARDWARE_CODES.items():
+        if hw == value:
+            return {"type": 0x04, "code": code, "flags": 0}
+    for code, value in HARDWARE_FUNCTION_CODES.items():
+        if hw == value:
+            return {"type": 0x08, "code": code, "flags": 0}
+    if low in FUNCTION_MACRO_TYPES:
+        return {"type": low, "code": (hw >> 8) & 0xFF, "flags": (hw >> 16) & 0xFF}
+    return None
+
+
+def parse_matrix_payload(payload: bytes) -> dict[int, dict[str, int] | int]:
+    """Parse a matrix payload into an index->function mapping.
+
+    LWKB records (the format this app sends) are decoded first.  Payloads
+    that do not look like LWKB fall back to the legacy heuristic:
+    6-byte ``(type, code, flags, 0, 0, 0)`` records, then 3-byte records.
+    Returns dict keyed by slot position in the record list.
     """
+    data = bytes(payload)
+    if len(data) >= 6:
+        lwkb: dict[int, dict[str, int] | int] = {}
+        decoded = 0
+        for i in range(min(len(data) // 6, MATRIX_RECORDS)):
+            rec = data[i * 6:(i + 1) * 6]
+            if rec == bytes(6):
+                continue
+            value = _decode_lwkb_record(rec)
+            if value is not None:
+                lwkb[i] = value
+                decoded += 1
+        if decoded:
+            return lwkb
     data = bytes(payload)
     # strip trailing zero padding for heuristic, but keep minimum
     # Try 6-byte records first when length is divisible/reasonable.
@@ -456,45 +503,215 @@ def read_keymap(fd, layer: str = "base") -> dict[int, Any]:
     )
 
 
+# ---------------------------------------------------------------------------
+# CDevLWKB record encoding
+#
+# Decoded 2026-12-12 from OemDrv.exe (C0C2) ``keyinfo_to_hardware_code``
+# at 0x43a6a0, the base builder at 0x43bac0 and the Fn builder at 0x43bb80,
+# and confirmed byte-for-byte against the 2026-12-11 USBPcap captures of a
+# real OEM Apply.  Each 6-byte record is:
+#
+#     <matrix index> <32-bit hardware code, little-endian> <0x00>
+#
+# The hardware code is *not* the CDevKB ``<usage> <type> <flags>`` triple
+# this module used until 2026-12-12 (that grafted the CDevKB record layout
+# onto the LWKB packet framing and was the reason custom remaps were
+# acknowledged but did not reliably take effect).
+# ---------------------------------------------------------------------------
+
+#: Hardware codes (u32) for sloppy65 media functions (Cfg.ini type 0x04),
+#: from the jump table at 0x43ab3c in ``keyinfo_to_hardware_code`` (OEM
+#: internal types 3/4, keyed by the Cfg.ini media code).
+MEDIA_HARDWARE_CODES: dict[int, int] = {
+    0x21: 0xA0,
+    0x22: 0x93,
+    0x23: 0x94,
+    0x24: 0x95,
+    0x25: 0x96,
+    0x26: 0x90,
+    0x27: 0x91,
+    0x28: 0x92,
+    0x30: 0xA2,
+    0x31: 0xA4,
+    0x32: 0xA1,
+    0x33: 0xA5,
+    0x34: 0xA3,
+    0x35: 0xA6,
+    0x36: 0xA7,
+    0x37: 0xA8,
+    0x38: 0xA9,
+    0x39: 0xAA,
+}
+
+#: Hardware codes (u32) for sloppy65 hardware functions (Cfg.ini type 0x08),
+#: from the indexed table at 0x43aa64/0x43aa98 (OEM internal type 8, keyed
+#: by the Cfg.ini hardware code).
+HARDWARE_FUNCTION_CODES: dict[int, int] = {
+    0x01: 0x09FB,
+    0x02: 0x0EFB,
+    0x04: 0x07FB,
+    0x05: 0x08FB,
+    0x06: 0x04FB,
+    0x07: 0x05FB,
+    0x08: 0x00FB,
+    0x09: 0x01FB,
+    0x0A: 0x02FB,
+    0x0B: 0x0DFB,
+    0x0C: 0x10FB,
+    0xA2: 0x00BF,
+}
+
+#: Modifier VK codes encoded as a modifier bitmask in hardware-code byte 1
+#: (record byte 2), matching the OEM factory matrix: LCtrl fc 01, LShift
+#: fc 02, LAlt fc 04, RCtrl fc 10, RShift fc 20, RAlt fc 40.  Generic
+#: modifiers map to their left-hand equivalent, as in ``VK_TO_HID``.
+MODIFIER_VK_TO_MASK: dict[int, int] = {
+    0xA2: 0x01,  # VK_LCONTROL
+    0x11: 0x01,  # VK_CONTROL (generic -> left)
+    0xA0: 0x02,  # VK_LSHIFT
+    0x10: 0x02,  # VK_SHIFT (generic -> left)
+    0xA4: 0x04,  # VK_LMENU
+    0x12: 0x04,  # VK_MENU (generic -> left)
+    0xA3: 0x10,  # VK_RCONTROL
+    0xA1: 0x20,  # VK_RSHIFT
+    0xA5: 0x40,  # VK_RMENU
+}
+
+VK_FN_PSEUDO = 0xFA  # pseudo-VK for the Fn key in the OEM internal model
+
+_MASK_TO_VK = {mask: vk for vk, mask in MODIFIER_VK_TO_MASK.items()}
+
+
+def hardware_code(function_type: int, code: int, flags: int = 0) -> int:
+    """Return the 32-bit LWKB hardware code for one key function.
+
+    ``function_type``/``code``/``flags`` use the sloppy65 model numbering
+    (Cfg.ini types 0x02 standard VK, 0x04 media, 0x08 hardware), *not* the
+    OEM internal entry types.  Raises ``ValueError`` for functions whose
+    LWKB encoding is unknown, rather than emitting a guessed record.
+    """
+    t = int(function_type) & 0xFF
+    code = int(code) & 0xFF
+    flags = int(flags) & 0xFF
+    if t == 0x02:  # standard virtual key
+        if flags:
+            raise ValueError(
+                "standard key combinations (non-zero flags) have no "
+                "confirmed LWKB encoding in this app's model"
+            )
+        if code == VK_FN_PSEUDO:
+            return 0xFF  # OEM: Fn key record is 73 ff 00 00 00 00
+        if code == 0xFB:
+            return 0xFE  # OEM pseudo-key 0xFB at 0x43a78e (not in catalog)
+        if code in MODIFIER_VK_TO_MASK:
+            return 0xFC | (MODIFIER_VK_TO_MASK[code] << 8)
+        if code == 0x5B:  # VK_LWIN: OEM encodes it as a plain usage 0xE3
+            return 0xFC | (0xE3 << 16)
+        if code == 0x5C:  # VK_RWIN: by symmetry with LWin (unproven)
+            return 0xFC | (0xE7 << 16)
+        usage = VK_TO_HID.get(code)
+        if usage is None:
+            raise ValueError(
+                f"no HID usage known for virtual key 0x{code:02X}; "
+                "refusing to guess an LWKB record"
+            )
+        return 0xFC | (usage << 16)
+    if t == 0x04:  # media
+        try:
+            return MEDIA_HARDWARE_CODES[code]
+        except KeyError:
+            raise ValueError(
+                f"media code 0x{code:02X} has no LWKB hardware code"
+            ) from None
+    if t == 0x08:  # keyboard hardware function
+        try:
+            return HARDWARE_FUNCTION_CODES[code]
+        except KeyError:
+            raise ValueError(
+                f"hardware function 0x{code:02X} has no LWKB hardware code"
+            ) from None
+    raise ValueError(f"unsupported key function type 0x{t:02X}")
+
+
+def _assignment_parts(value: Any) -> tuple[int, int, int]:
+    if isinstance(value, Mapping):
+        return (
+            int(value.get("type", 0x02)) & 0xFF,
+            int(value.get("code", 0)) & 0xFF,
+            int(value.get("flags", 0)) & 0xFF,
+        )
+    return 0x02, int(value) & 0xFF, 0x00
+
+
+def build_matrix_record(index: int, value: Any) -> bytes:
+    """Build one 6-byte LWKB record ``<idx> <hardware code LE> 00``."""
+    i = int(index)
+    t, code, flags = _assignment_parts(value)
+    if t in FUNCTION_MACRO_TYPES:
+        # OEM type-5 conversion: <variant> <buffer id> <byte3> <00>.
+        # The buffer id is overwritten by ApplySetting with the uploaded
+        # macro's id; byte 3 (OEM macro field +0x68) is only non-zero for
+        # loop mode 0 (variant 0xF3) and is not yet decoded, so 0 is sent.
+        hw = t | (code << 8)
+    else:
+        hw = hardware_code(t, code, flags)
+    return bytes([i]) + hw.to_bytes(4, "little") + b"\x00"
+
+
 def build_matrix_payload(assignments: Mapping[int, Any] | None = None) -> bytes:
-    """Build the 756-byte matrix payload (126 six-byte records).
+    """Build the 756-byte base-layer matrix payload (126 six-byte records).
 
-    Record layout, verified on hardware (2026-12-09)::
-
-        <matrix index> <HID usage> <type> <flags> 00 00
-
-    Byte 0 is the matrix index.  Byte 1 is the HID usage for standard keys:
-    the firmware does **not** translate Windows virtual keys, so ``Cfg.ini``
-    VK codes (and the app's keycode model, which follows them) must be mapped
-    through :data:`gk65.macro_protocol.VK_TO_HID` first.  Media/hardware
-    functions (type ``0x04``/``0x08``) keep their function code in byte 1.
-    Byte 2 is the function type and byte 3 the flags.
+    Slots without an assignment stay all-zero, matching the OEM base
+    builder (0x43bac0), which skips entries with no matrix index or with
+    an unconvertible function.  A ``None`` assignment (disabled key) also
+    leaves the slot all-zero.
     """
     matrix = bytearray(MATRIX_RECORDS * MATRIX_RECORD_SIZE)
     for idx, value in (assignments or {}).items():
         i = int(idx)
-        if not 0 <= i < MATRIX_RECORDS:
+        if not 0 <= i < MATRIX_RECORDS or value is None:
             continue
-        if isinstance(value, Mapping):
-            t = int(value.get("type", 0x02)) & 0xFF
-            code = int(value.get("code", 0)) & 0xFF
-            flags = int(value.get("flags", 0)) & 0xFF
-        elif value is None:
-            t, code, flags = 0x02, 0x00, 0x00
-        else:
-            t, code, flags = 0x02, int(value) & 0xFF, 0x00
         off = i * MATRIX_RECORD_SIZE
-        if t in FUNCTION_MACRO_TYPES:
-            # OEM macro record: <index> <0xF0-0xF3 variant> <buffer id> <flags>
-            matrix[off:off + MATRIX_RECORD_SIZE] = bytes(
-                [i, t, code, flags, 0x00, 0x00]
-            )
-            continue
-        usage = VK_TO_HID.get(code, code) if t == 0x02 else code
-        matrix[off:off + MATRIX_RECORD_SIZE] = bytes(
-            [i, usage, t, flags, 0x00, 0x00]
-        )
+        matrix[off:off + MATRIX_RECORD_SIZE] = build_matrix_record(i, value)
     return bytes(matrix)
+
+
+def build_fn_matrix_payload(
+    assignments: Mapping[int, Any] | None = None,
+    physical_indices: Any = (),
+) -> bytes:
+    """Build the sparse 756-byte Fn-layer payload the OEM sends.
+
+    Matching the OEM Fn builder (0x43bb80): every physical key slot gets
+    an ``<idx> 00 00 00 00 00`` placeholder (meaning "firmware default Fn
+    function"), and only keys with a custom Fn assignment carry a real
+    hardware-code record.  Non-physical slots stay all-zero.
+    """
+    matrix = bytearray(MATRIX_RECORDS * MATRIX_RECORD_SIZE)
+    for idx in physical_indices or ():
+        i = int(idx)
+        if 0 <= i < MATRIX_RECORDS:
+            matrix[i * MATRIX_RECORD_SIZE] = i
+    for idx, value in (assignments or {}).items():
+        i = int(idx)
+        if not 0 <= i < MATRIX_RECORDS or value is None:
+            continue
+        off = i * MATRIX_RECORD_SIZE
+        matrix[off:off + MATRIX_RECORD_SIZE] = build_matrix_record(i, value)
+    return bytes(matrix)
+
+
+def build_layer_payload(
+    layer: str,
+    assignments: Mapping[int, Any] | None = None,
+    physical_indices: Any = None,
+) -> bytes:
+    """Dispatch to the base or sparse-Fn payload builder."""
+    if layer == "fn":
+        return build_fn_matrix_payload(assignments, physical_indices or ())
+    if layer == "base":
+        return build_matrix_payload(assignments)
+    raise ValueError(f"Unknown layer: {layer}")
 
 
 def build_matrix_chunk_packet(subcmd: int, chunk_num: int, chunk: bytes) -> bytes:
@@ -524,9 +741,11 @@ def build_matrix_chunk_packet(subcmd: int, chunk_num: int, chunk: bytes) -> byte
 def reset_matrix(fd, timeout_ms: int = 1000) -> bytes:
     """Send ``A0 02 03`` (ResetMatrix) and wait for its acknowledgement.
 
-    Verified on hardware (2026-12-09): a Fn matrix write is **not applied**
-    until this command is sent afterwards. It is the OEM's final
-    ``ApplySetting`` step and the commit for the Fn table.
+    Observed behaviour (2026-12-09 tests, 2026-12-11 OEM USB capture):
+    this restores the firmware's factory matrix.  It is **not** a commit
+    step for custom writes — the OEM's normal Apply never sends it, and a
+    custom Fn remap followed by ResetMatrix returned to factory Fn
+    behaviour.  Do not send it after custom writes.
 
     SAFETY: requires ``GK65_ALLOW_HARDWARE_WRITE=1``.
     """
@@ -542,18 +761,24 @@ def reset_matrix(fd, timeout_ms: int = 1000) -> bytes:
     return ack
 
 
-def write_keymap(fd, layer: str | int, assignments: Mapping[int, Any]) -> list[bytes]:
+def write_keymap(
+    fd,
+    layer: str | int,
+    assignments: Mapping[int, Any],
+    physical_indices: Any = None,
+) -> list[bytes]:
     """Write one keymap layer using the OEM SetMatrix sequence.
 
     Returns the acknowledgement report for each of the 14 chunks. The GK65
     has no configuration read-back, so these acknowledgements are the only
     evidence the device accepted the data.
 
-    For the Fn layer the OEM sequence is completed with ``ResetMatrix``
-    (``A0 02 03``). That command restores the firmware's factory matrix, so a
-    layer-2 write followed by it does not leave a custom Fn table behind.
-    Callers that want a factory state should use :func:`reset_matrix`.
-    The base layer applies immediately and does not need a reset.
+    The base layer takes the full assignment table.  The Fn layer takes
+    only the custom Fn assignments (sparse); pass ``physical_indices``
+    (every physical key's matrix index) so untouched keys are sent as
+    ``<idx> 00...`` placeholders, exactly as the OEM Fn builder emits.
+    No ``ResetMatrix`` is sent: the OEM Apply never sends it, and it
+    restores the factory matrix rather than committing custom writes.
 
     SAFETY: disabled by default. Requires ``GK65_ALLOW_HARDWARE_WRITE=1`` and
     an explicit approval for supervised hardware experiments. Every one of the
@@ -571,7 +796,8 @@ def write_keymap(fd, layer: str | int, assignments: Mapping[int, Any]) -> list[b
     else:
         subcmd = int(layer)
 
-    payload = build_matrix_payload(assignments)
+    layer_name = "fn" if subcmd == 0x05 else "base"
+    payload = build_layer_payload(layer_name, assignments, physical_indices)
     chunks = [
         payload[i:i + MATRIX_CHUNK_DATA]
         for i in range(0, len(payload), MATRIX_CHUNK_DATA)

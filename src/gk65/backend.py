@@ -82,7 +82,10 @@ class KeyboardBackend(ABC):
 
     @abstractmethod
     def write_keymap(
-        self, assignments: Mapping[int, Any], layer: str = "base"
+        self,
+        assignments: Mapping[int, Any],
+        layer: str = "base",
+        physical_indices: Any = None,
     ) -> None:
         raise NotImplementedError
 
@@ -212,7 +215,10 @@ class MockKeyboardBackend(KeyboardBackend):
         return copy.deepcopy(self._keymaps[_validate_layer(layer)])
 
     def write_keymap(
-        self, assignments: Mapping[int, Any], layer: str = "base"
+        self,
+        assignments: Mapping[int, Any],
+        layer: str = "base",
+        physical_indices: Any = None,
     ) -> None:
         self._require_connection()
         layer = _validate_layer(layer)
@@ -349,7 +355,10 @@ class UnavailableBackend(KeyboardBackend):
         raise HardwareAccessDisabled("physical hardware access is disabled in this build")
 
     def write_keymap(
-        self, assignments: Mapping[int, Any], layer: str = "base"
+        self,
+        assignments: Mapping[int, Any],
+        layer: str = "base",
+        physical_indices: Any = None,
     ) -> None:
         raise HardwareAccessDisabled("physical hardware access is disabled in this build")
 
@@ -519,14 +528,20 @@ class HardwareKeyboardBackend(KeyboardBackend):
             raise BackendError(f"Failed to probe device: {exc}") from exc
 
     def write_keymap(
-        self, assignments: Mapping[int, Any], layer: str = "base"
+        self,
+        assignments: Mapping[int, Any],
+        layer: str = "base",
+        physical_indices: Any = None,
     ) -> None:
         """Write the keymap to the keyboard.
 
         Args:
             assignments: Dictionary mapping matrix indices to key codes or
-                key function objects.
+                key function objects.  For the Fn layer this is the sparse
+                override table (see ``Keymap.override_assignments``).
             layer: Either "base" or "fn".
+            physical_indices: Every physical key's matrix index, needed to
+                build the sparse Fn payload's placeholder records.
         """
         self._require_connection()
         layer = _validate_layer(layer)
@@ -545,7 +560,9 @@ class HardwareKeyboardBackend(KeyboardBackend):
         # Send keymap using the transport layer
         try:
             self._last_write_acks[layer] = self._write_with_recovery(
-                lambda: transport.write_keymap(self._fd, layer, validated)
+                lambda: transport.write_keymap(
+                    self._fd, layer, validated, physical_indices=physical_indices
+                )
             )
         except OSError as exc:
             raise BackendError(f"Failed to write keymap: {exc}") from exc

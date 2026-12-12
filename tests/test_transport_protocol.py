@@ -21,11 +21,151 @@ def test_matrix_payload_record_at_matrix_index_times_six():
         21: 0x1B,
         22: {"type": 0x04, "code": 0x22, "flags": 0x00},
     })
-    # VK Esc (0x1B) is converted to HID usage 0x29; media codes are kept as-is.
-    assert payload[21 * 6:21 * 6 + 6] == bytes([21, 0x29, 0x02, 0x00, 0, 0])
-    assert payload[22 * 6:22 * 6 + 6] == bytes([22, 0x22, 0x04, 0x00, 0, 0])
+    # LWKB record: <idx> <hardware code LE> 00.  VK Esc (0x1B) becomes the
+    # standard-key code 0x000029fc; media code 0x22 becomes hardware code
+    # 0x93 (OEM conversion at 0x43a6a0, confirmed in the 2026-12-11 capture).
+    assert payload[21 * 6:21 * 6 + 6] == bytes([21, 0xFC, 0x00, 0x29, 0x00, 0x00])
+    assert payload[22 * 6:22 * 6 + 6] == bytes([22, 0x93, 0x00, 0x00, 0x00, 0x00])
     # untouched slots stay zero
     assert payload[0:6] == bytes(6)
+
+
+def _oem_capture_matrices(name):
+    """Reassemble the layer-1/layer-2 matrices from a USBPcap capture."""
+    import struct
+    from pathlib import Path
+
+    path = (
+        Path(__file__).resolve().parent.parent
+        / "docs/reverse-engineering/captures"
+        / name
+    )
+    data = path.read_bytes()
+    off = 24
+    matrices = {1: bytearray(756), 2: bytearray(756)}
+    while off + 16 <= len(data):
+        _ts, _us, incl, _orig = struct.unpack_from("<IIII", data, off)
+        off += 16
+        blob = data[off:off + incl]
+        off += incl
+        if len(blob) < 27:
+            continue
+        hdr, _irp, _st, _fn, _info, _bus, _dev, ep, tr, dlen = struct.unpack_from(
+            "<HQIHBHHBBI", blob, 0
+        )
+        if tr == 1 and not (ep & 0x80) and dlen == 64:
+            pkt = blob[hdr:hdr + dlen]
+            if pkt[1:4] == b"\xa0\x02\x04":
+                layer, chunk = pkt[6], pkt[4]
+                matrices[layer][(chunk - 1) * 54:chunk * 54] = pkt[7:61]
+    return {layer: bytes(blob) for layer, blob in matrices.items()}
+
+
+def test_lwkb_modifier_and_fn_key_records():
+    # OEM factory: LCtrl fc 01, LShift fc 02, LAlt fc 04, RCtrl fc 10,
+    # RShift fc 20, RAlt fc 40; LWin is a plain usage (fc 00 e3); the Fn
+    # key itself is ff (2026-12-11 capture, base matrix).
+    payload = transport.build_matrix_payload({
+        105: 0xA2,  # LCtrl
+        84: 0xA0,  # LShift
+        107: 0xA4,  # LAlt
+        116: 0xA3,  # RCtrl
+        96: 0xA1,  # RShift
+        114: 0xA5,  # RAlt
+        106: 0x5B,  # LWin
+        115: 0xFA,  # Fn pseudo-VK
+    })
+    expected = {
+        105: bytes([105, 0xFC, 0x01, 0x00, 0x00, 0x00]),
+        84: bytes([84, 0xFC, 0x02, 0x00, 0x00, 0x00]),
+        107: bytes([107, 0xFC, 0x04, 0x00, 0x00, 0x00]),
+        116: bytes([116, 0xFC, 0x10, 0x00, 0x00, 0x00]),
+        96: bytes([96, 0xFC, 0x20, 0x00, 0x00, 0x00]),
+        114: bytes([114, 0xFC, 0x40, 0x00, 0x00, 0x00]),
+        106: bytes([106, 0xFC, 0x00, 0xE3, 0x00, 0x00]),
+        115: bytes([115, 0xFF, 0x00, 0x00, 0x00, 0x00]),
+    }
+    for idx, record in expected.items():
+        assert payload[idx * 6:idx * 6 + 6] == record
+
+
+def test_lwkb_media_and_hardware_records():
+    # Jump tables decoded from keyinfo_to_hardware_code (0x43a6a0):
+    # media 0x22 -> 0x93; hardware effect-loop 0x08 -> 0x00FB, speed+ 0x04 -> 0x07FB.
+    payload = transport.build_matrix_payload({
+        86: {"type": 0x04, "code": 0x22, "flags": 0},
+        53: {"type": 0x08, "code": 0x08, "flags": 0},
+        119: {"type": 0x08, "code": 0x04, "flags": 0},
+    })
+    assert payload[86 * 6:86 * 6 + 6] == bytes([86, 0x93, 0x00, 0x00, 0x00, 0x00])
+    assert payload[53 * 6:53 * 6 + 6] == bytes([53, 0xFB, 0x00, 0x00, 0x00, 0x00])
+    assert payload[119 * 6:119 * 6 + 6] == bytes([119, 0xFB, 0x07, 0x00, 0x00, 0x00])
+
+
+def test_lwkb_unknown_functions_raise():
+    with pytest.raises(ValueError):
+        transport.build_matrix_payload({22: {"type": 0x04, "code": 0x7F}})
+    with pytest.raises(ValueError):
+        transport.build_matrix_payload({22: {"type": 0x08, "code": 0x03}})
+    with pytest.raises(ValueError):
+        # A VK with no HID usage in the OEM table must not be guessed.
+        transport.build_matrix_payload({22: {"type": 0x02, "code": 0xFF}})
+
+
+def test_sparse_fn_payload_placeholders():
+    payload = transport.build_fn_matrix_payload(
+        {22: {"type": 0x02, "code": 0x42}}, physical_indices=[21, 22, 115]
+    )
+    assert payload[21 * 6:21 * 6 + 6] == bytes([21, 0, 0, 0, 0, 0])
+    assert payload[22 * 6:22 * 6 + 6] == bytes([22, 0xFC, 0x00, 0x05, 0x00, 0x00])
+    assert payload[115 * 6:115 * 6 + 6] == bytes([115, 0, 0, 0, 0, 0])
+    assert payload[0:6] == bytes(6)  # non-physical slots stay zero
+
+
+def test_factory_payloads_match_oem_captures():
+    from gk65.model.keymap import Keymap
+    from gk65.model.layout import gk65_layout
+
+    layout = gk65_layout()
+    keymap = Keymap(layout)
+    physical = [key.matrix_index for key in layout]
+    capture = _oem_capture_matrices("2026-12-11-oem-apply.pcap")
+
+    # Base: byte-identical to the OEM capture except Esc (21) and Delete
+    # (35), which carried the user's custom VM profile (Esc->grave,
+    # Delete->Backspace), not the factory assignment.
+    base = transport.build_matrix_payload(keymap.function_assignments("base"))
+    diffs = [
+        i for i in range(126)
+        if base[i * 6:(i + 1) * 6] != capture[1][i * 6:(i + 1) * 6]
+    ]
+    assert diffs == [21, 35]
+
+    # Fn: with the VM profile's three Fn overrides (Esc->Esc,
+    # Backspace->Delete, Delete->Delete) the sparse payload matches the
+    # capture byte for byte.
+    fn = transport.build_fn_matrix_payload(
+        {
+            21: {"type": 0x02, "code": 0x1B},
+            34: {"type": 0x02, "code": 0x2E},
+            35: {"type": 0x02, "code": 0x2E},
+        },
+        physical,
+    )
+    assert fn == capture[2]
+
+
+def test_oem_capture2_patch_records():
+    capture = _oem_capture_matrices("2026-12-11-oem-fn1B-base1A.pcap")
+    # Deliberate OEM changes: base '1' -> A, Fn+1 -> B (matrix index 0x16).
+    assert transport.build_matrix_record(0x16, {"type": 2, "code": 0x41}) == bytes.fromhex(
+        "16fc00040000"
+    )
+    assert capture[1][0x16 * 6:0x16 * 6 + 6] == bytes.fromhex("16fc00040000")
+    assert transport.build_matrix_record(0x16, {"type": 2, "code": 0x42}) == bytes.fromhex(
+        "16fc00050000"
+    )
+    assert capture[2][0x16 * 6:0x16 * 6 + 6] == bytes.fromhex("16fc00050000")
 
 
 def test_matrix_payload_ignores_out_of_range_index():

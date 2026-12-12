@@ -134,7 +134,7 @@ def test_apply_backs_up_and_verifies():
     # backup contains original keycode
     assert app.device_backup.overrides.get(21) == 0x1B or True  # normalized
     # device now has new value
-    assert backend.read_keymap("base")[21] == 0x41
+    assert backend.read_keymap("base")[21] == {"type": 2, "code": 0x41, "flags": 0}
 
 
 def test_apply_fails_when_verification_mismatches(monkeypatch):

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""GK65 matrix recovery: ResetMatrix, then rewrite factory base + Fn layers.
+"""GK65 matrix recovery experiments (2026-12-09 sequences, kept for history).
 
-Sequence (from docs/journal/2026-12-08.md, "Matrix crash and recovery"):
-  1. A0 02 03  ResetMatrix (acknowledged by the device)
-  2. A0 02 04 <chunk> 0E 01 <data> A5 00 00  factory base layer, 14 chunks
-  3. A0 02 04 <chunk> 0E 02 <data> A5 00 00  factory Fn layer, 14 chunks
+The reset-first / reset-last orders below were the Dec 9 experiments that
+led to the (incorrect at the time) belief that ResetMatrix commits the Fn
+table.  The 2026-12-11 OEM USB capture shows a normal Apply is: LED, base
+matrix, sparse Fn matrix, and no ResetMatrix.  Prefer
+``./gk65 --factory-reset --allow-write`` for an actual restore; the reset
+modes here remain only as clearly-labelled experiments.
 
 Requires GK65_ALLOW_HARDWARE_WRITE=1. No firmware is touched.
 """
@@ -36,7 +38,12 @@ def write_layers(backend, keymap) -> tuple[int, int]:
     base_acks = backend.last_write_acks.get(LAYER_BASE, ())
     print(f"base: {len(base_acks)} chunk acknowledgement(s)")
     time.sleep(0.05)
-    backend.write_keymap(keymap.function_assignments(LAYER_FN), LAYER_FN)
+    # Sparse Fn (factory = no overrides): placeholders only, as the OEM sends.
+    backend.write_keymap(
+        keymap.override_assignments(LAYER_FN),
+        LAYER_FN,
+        physical_indices=[key.matrix_index for key in keymap.layout],
+    )
     fn_acks = backend.last_write_acks.get(LAYER_FN, ())
     print(f"fn: {len(fn_acks)} chunk acknowledgement(s)")
     return len(base_acks), len(fn_acks)

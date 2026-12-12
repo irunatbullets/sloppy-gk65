@@ -47,7 +47,7 @@ class RecordingBackend(HardwareKeyboardBackend):
     def disconnect(self):
         self._connected = False
 
-    def write_keymap(self, assignments, layer="base"):
+    def write_keymap(self, assignments, layer="base", physical_indices=None):
         self.writes.append(("keymap", layer, len(assignments)))
 
     def write_macros(self, macros):
@@ -134,6 +134,7 @@ def test_apply_uploads_macros_before_matrix(monkeypatch):
         ("lighting",),
         ("macros", 1),
         ("keymap", "base", 68),
+        ("keymap", "fn", 0),
     ]
 
 

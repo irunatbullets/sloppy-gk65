@@ -47,7 +47,7 @@ class FakeHardwareBackend(HardwareKeyboardBackend):
     def read_lighting(self):
         raise RuntimeError("lighting not confirmed")
 
-    def write_keymap(self, assignments, layer="base"):
+    def write_keymap(self, assignments, layer="base", physical_indices=None):
         self.writes.append(("keymap", layer, len(assignments)))
 
     def write_macros(self, macros):
@@ -78,14 +78,18 @@ def test_apply_sends_keymap_layers_to_real_hardware_when_enabled(monkeypatch):
         layout=gk65_layout(), backend=backend, store=MemoryLayoutStore()
     )
     assert app.apply()
-    # Lighting is always sent first (the OEM sends it on every apply); the
-    # base layer follows. The Fn payload is not sent unless edited.
-    assert backend.writes == [("lighting",), ("keymap", "base", 68)]
+    # Lighting is always sent first (the OEM sends it on every apply), then
+    # the full base layer, then the sparse Fn layer (no overrides here).
+    assert backend.writes == [
+        ("lighting",),
+        ("keymap", "base", 68),
+        ("keymap", "fn", 0),
+    ]
     assert "acknowledged" in app.status
     assert "read-back" in app.status
 
 
-def test_fn_layer_is_not_sent_to_hardware(monkeypatch):
+def test_fn_overrides_are_sent_sparse_to_hardware(monkeypatch):
     monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
     backend = FakeHardwareBackend()
     app = AppController(
@@ -93,11 +97,12 @@ def test_fn_layer_is_not_sent_to_hardware(monkeypatch):
     )
     assert app.assign_key(56, 0x42, layer="fn")  # Fn+End -> B
     assert app.apply()
-    # The layer-2 write does not create a separate Fn table, so it is never
-    # sent to the real keyboard; only the base layer is written.
+    # Only the one custom Fn assignment is sent; untouched keys ride along
+    # as firmware-default placeholders in the transport payload.
     assert backend.writes == [
         ("lighting",),
         ("keymap", "base", 68),
+        ("keymap", "fn", 1),
     ]
 
 
@@ -108,10 +113,12 @@ def test_factory_restore_writes_both_layers(monkeypatch):
         layout=gk65_layout(), backend=backend, store=MemoryLayoutStore()
     )
     assert app.factory_restore()
+    # Factory restore writes the full base matrix and an empty sparse Fn
+    # matrix.  No ResetMatrix is sent (it would restore factory state
+    # rather than commit anything, and the OEM Apply never sends it).
     assert backend.writes == [
         ("keymap", "base", 68),
-        ("keymap", "fn", 68),
-        ("reset",),
+        ("keymap", "fn", 0),
     ]
     assert "Factory keymap" in app.status
 

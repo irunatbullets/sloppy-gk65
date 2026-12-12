@@ -92,27 +92,48 @@ Packet shape (base layer verified on hardware, 2026-12-09):
 A0 02 04 <chunk 1..14> 0E <layer> <54 data bytes> A5 00 00
 ```
 
-* `<layer>` is `1` for the base layer. `2` is acknowledged but does not
-  persist a separate Fn table (see below).
+* `<layer>` is `1` for the base layer, `2` for Fn.
 * 14 chunks of 54 data bytes = 756 bytes = 126 six-byte records.
 * The trailing `A5` at byte offset 60 is part of the packet.
 * Each chunk must be acknowledged by the device before the next is sent.
 
+**Correction (2026-12-12): the record layout below replaces the Dec 9
+`<index> <usage> <type> <flags>` description, which was the CDevKB record
+format grafted onto the LWKB packet framing.** Decoded from the LWKB
+builders (`0x43bac0` base, `0x43bb80` Fn) and the LWKB
+`keyinfo_to_hardware_code` (`0x43a6a0`) in `OemDrv.exe`, and confirmed
+byte-for-byte against the 2026-12-11 USBPcap captures:
+
 Each six-byte record is:
 
 ```
-<matrix index> <HID usage> <type> <flags> 00 00
+<matrix index> <32-bit hardware code, little-endian> 00
 ```
 
-* Byte 0 is the matrix index (confirmed by the working A to B write and by
-  the duplicate-index warning in `FUN_004309b0`).
-* Byte 1 is the HID usage for standard keys. The firmware does **not**
-  translate Windows virtual keys, so the VK codes used by `Cfg.ini` and the
-  native app must be converted first (for example VK `0x1B` Esc becomes HID
-  `0x29`, VK `0x41` A becomes HID `0x04`).
-* Byte 2 is the function type (`0x02` standard, `0x04` media, `0x08`
-  hardware). Media and hardware functions keep their function code in byte 1.
-* Byte 3 is the flags byte.
+* Byte 0 is the matrix index; bytes 1-4 are the hardware code; byte 5 is 0.
+* Standard key (OEM internal type 2): hardware code
+  `0xFC | (modifier mask << 8) | (usage << 16) | (second usage << 24)`.
+  The OEM internal model holds a modifier byte plus up to two VK codes;
+  sloppy65 only assigns single keys, so the second usage is 0.  Example
+  from the capture: key `1` set to `A` is `16 fc 00 04 00 00`.  Modifier
+  keys themselves are encoded as the mask (LCtrl `fc 01`, LShift `fc 02`,
+  LAlt `fc 04`, RCtrl `fc 10`, RShift `fc 20`, RAlt `fc 40`); LWin is the
+  exception, encoded as the plain usage `0xE3` (`fc 00 e3`).  The Fn key
+  (pseudo-VK `0xFA`) encodes as `0xFF` (`73 ff 00 00 00 00`).
+* Media (Cfg.ini type `0x04`, OEM internal types 3/4): a jump table at
+  `0x43ab3c` keyed by the Cfg.ini media code (`0x22`->`0x93`, `0x23`->`0x94`,
+  `0x24`->`0x95`, `0x25`->`0x96`, `0x26`->`0x90`, `0x27`->`0x91`,
+  `0x28`->`0x92`, `0x21`->`0xA0`, `0x30`..0x39`->`0xA2,0xA4,0xA1,0xA5,0xA3,
+  0xA6..0xAA`).  Other media codes return -1 (no record) in the OEM.
+* Hardware function (Cfg.ini type `0x08`, OEM internal type 8): an indexed
+  table (`0x43aa64`/`0x43aa98`) keyed by the Cfg.ini code, e.g. effect loop
+  `0x08`->`0x00FB`, speed+ `0x04`->`0x07FB`, brightness+ `0x06`->`0x04FB`,
+  light on/off `0x02`->`0x0EFB`, winlock `0x0C`->`0x10FB`.
+* Fn layer is **sparse** (builder `0x43bb80`): a key whose Fn entry equals
+  the OEM's default Fn table (or is zero) is written as
+  `<idx> 00 00 00 00 00`; only custom Fn assignments carry a hardware code.
+  Non-physical slots stay all-zero.  sloppy65 mirrors this by sending only
+  its Fn overrides plus placeholders for every physical key.
 
 ### Verified on hardware (2026-12-09)
 
@@ -255,6 +276,18 @@ the earlier non-persistence is attributed (probable, not yet verified on
 hardware) to the trailing `ResetMatrix` in our test sequence rather than to
 the Fn write itself.
 
+**Update 2026-12-12 (LWKB builders decoded).** The Fn builder at
+`0x43bb80` writes `<idx> 00 00 00 00 00` for every key whose Fn entry
+matches the OEM's default Fn table, and a hardware-code record only for
+custom entries — i.e. the Fn payload is sparse and the firmware supplies
+its built-in Fn functions (F1-F12, media, lighting) for placeholder slots.
+sloppy65 now sends exactly that form.  Two further reasons the custom Fn
+test could not persist before: the GUI apply path sent no Fn layer at all
+(commit `ee056ab`), and the records it did send used the wrong dialect
+(see the correction under "Key matrix write").  A supervised hardware test
+of a custom Fn remap with the corrected encoding (and no `ResetMatrix`)
+is still outstanding.
+
 ### Unknown
 
 * Whether any other command could make a custom Fn table persist (the known
@@ -327,10 +360,23 @@ The OEM path that binds a macro to a key (function around `0x43b040`; strings
    flag `0x100` is set - send `ResetMatrix` (`0x439f90`) and then `ResetLED`
    (`0x43a000`).
 
-Earlier native binding tests used the `0xF0`-`0xF3` variants but did not send
-the trailing `ResetMatrix`, which is now known to be the commit step. Binding is
-not implemented in the native app yet (the keymap model only accepts function
-types `0x02`, `0x04`, `0x08`).
+**Correction (2026-12-12).** In the LWKB conversion (`0x43a6a0`, OEM
+internal type 5) the matrix record for a macro-bound key is
+`<idx> <variant 0xF0-0xF3> <buffer id> <byte3> 00 00`, where the variant is
+chosen by the macro's loop-mode field (`0`->0xF3, `1`->0xF1, `2`->0xF0).
+`ApplySetting` (`0x43b040`) uploads each bound macro with a sequential
+buffer id starting at 1 and overwrites record byte 2 with that id.  For
+variant `0xF3` byte 3 comes from macro-object field `+0x68`, whose meaning
+is not yet decoded (the cleanest ground truth would be a USBPcap capture
+of an OEM macro-bind Apply in the Windows VM); for `0xF0`/`0xF1` it is 0.
+sloppy65 currently sends byte 3 = 0 for all variants.  The earlier claim
+that a trailing `ResetMatrix` is the commit step was wrong: it restores
+the factory matrix, and the OEM normal Apply does not send it.  Macro
+binding is implemented in the app but remains unverified on hardware;
+the Dec 2026 failures are now attributed (probable) to the wrong matrix
+record dialect rather than to the upload encoding, which matches the OEM
+(`A7`/`A8` packets and the `0x43b740` serialiser were re-checked against
+the LWKB functions `0x43a350`/`0x43a1c0`/`0x43b740`).
 
 ### OEM macro file (`*.mly`, confirmed)
 

@@ -63,18 +63,16 @@ def _parse_args(argv: list[str]) -> tuple[argparse.Namespace, list[str]]:
         "--factory-reset",
         action="store_true",
         help=(
-            "write the factory base and Fn keymaps to the GK65 and exit "
-            "(requires GK65_ALLOW_HARDWARE_WRITE=1; commits the Fn layer)"
+            "write the factory base matrix and an empty sparse Fn matrix "
+            "to the GK65 and exit (requires GK65_ALLOW_HARDWARE_WRITE=1)"
         ),
     )
     parser.add_argument(
         "--no-commit",
         action="store_true",
         help=(
-            "with --send-default-layout --layer fn: skip the final ResetMatrix. "
-            "A capture of the OEM application (2026-12-11) shows it does not send "
-            "ResetMatrix on a normal Apply, so this is used to test whether the "
-            "Fn write persists on its own"
+            "deprecated no-op, kept for compatibility: the OEM Apply sends "
+            "no ResetMatrix, and neither does this app any more"
         ),
     )
     parser.add_argument(
@@ -179,24 +177,26 @@ def main(argv: list[str] | None = None) -> int:
                 f"({info.vendor_id:04x}:{info.product_id:04x}) "
                 f"at {backend._transport.selected_path}"
             )
-            keymap = Keymap(gk65_layout())
+            layout = gk65_layout()
+            keymap = Keymap(layout)
             layers = ["base", "fn"] if args.layer == "both" else [args.layer]
             for layer in layers:
-                values = (
-                    keymap.assignments(layer)
-                    if layer == "base"
-                    else keymap.function_assignments(layer)
-                )
-                backend.write_keymap(values, layer)
+                if layer == "base":
+                    values = keymap.assignments(layer)
+                    backend.write_keymap(values, layer)
+                else:
+                    # Sparse Fn: the factory layout has no Fn overrides, so
+                    # this sends placeholder slots only (firmware defaults).
+                    backend.write_keymap(
+                        keymap.override_assignments(layer),
+                        layer,
+                        physical_indices=[key.matrix_index for key in layout],
+                    )
                 acks = backend.last_write_acks.get(layer, ())
                 print(f"{layer}: {len(acks)} chunk acknowledgement(s)")
                 for number, ack in enumerate(acks, start=1):
                     print(f"  {number:02d}: {ack.hex(' ')}")
-            if "fn" in layers and not args.no_commit:
-                backend.reset_matrix()
-                print("ResetMatrix: acknowledged")
-            elif "fn" in layers:
-                print("ResetMatrix skipped (--no-commit): Fn write sent on its own")
+            print("ResetMatrix not sent (OEM Apply does not send it)")
             print(
                 "Done. The GK65 has no configuration read-back; "
                 "verify the keys manually."

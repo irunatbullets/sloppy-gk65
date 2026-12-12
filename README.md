@@ -11,10 +11,10 @@ managing macros and controlling the lighting of the Geeky GK65 keyboard
 | Key remapping UI | Works; any number of named profiles are saved locally |
 | Sending the base keymap to hardware | **Verified** on a real GK65 (A→B remap confirmed by typing) |
 | Configuration read-back | **Not supported by the firmware** (the OEM app is write-only) |
-| Fn-layer write | Acknowledged, but our custom Fn remap did not persist after `ResetMatrix` (2026-12-09). The user reports the OEM app programs Fn successfully, so the OEM sequence is still missing |
-| Macro payload encoding | Decoded from the OEM app; upload acknowledged by the device |
-| Macro key binding | Implemented in the app (`0xF0`-`0xF3` records); **not yet verified on hardware** |
-| Factory keymap restore | **Verified** on a real GK65 (base + Fn + `ResetMatrix`; Fn+1 → F1) |
+| Fn-layer write | Sparse Fn encoding decoded from the OEM LWKB builder and matched byte-for-byte to a real OEM USB capture (2026-12-12); a supervised hardware test of a custom Fn remap is still outstanding. No `ResetMatrix` is sent (it restores factory state) |
+| Macro payload encoding | Decoded from the OEM app; upload acknowledged by the device (re-checked against the LWKB functions 2026-12-12) |
+| Macro key binding | Implemented in the app (`0xF0`-`0xF3` records); **not yet verified on hardware** — record byte 3 for variant `0xF3` is not yet decoded; an OEM macro-bind capture in the Windows VM would settle it |
+| Factory keymap restore | **Verified** on a real GK65 (2026-12-09 sequence with `ResetMatrix`; the app now restores via base + empty-sparse-Fn without it) |
 | Lighting | Custom-mode per-key colours **verified** on hardware; simple effect parameters are accepted but showed no visible change |
 | Side LED | Command shape decoded; argument meaning unknown |
 
@@ -58,12 +58,12 @@ GK65_ALLOW_HARDWARE_WRITE=1 PYTHONPATH=src python3 -m gk65 --backend hardware
 ```
 
 Then use **Send Layout to Keyboard** (or `Ctrl+S`) in the window. Sending also
-saves the active profile first. On real hardware this writes the **base layer
-only**: Fn editing stays local because the Fn write has not been shown to
-create a separate Fn table. Use **Restore factory keymap** (or
-`--factory-reset`) when the Fn layer needs to be written and committed.
+saves the active profile first. On real hardware this writes the base layer
+and the sparse Fn layer (only custom Fn assignments; untouched keys keep
+their firmware-default Fn functions), with no `ResetMatrix` afterwards.
 Lighting is sent when it was modified, and macros are uploaded when a key is
-bound to one.
+bound to one. Use **Restore factory keymap** (or `--factory-reset`) to return
+to the factory base matrix and clear custom Fn overrides.
 
 The factory layout can also be sent from the command line:
 

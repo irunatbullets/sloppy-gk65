@@ -1021,7 +1021,7 @@ class AppController:
                     self.keymap.function_assignments(LAYER_FN), LAYER_FN
                 )
             self.backend.write_keymap(
-                self.keymap.assignments(LAYER_BASE), LAYER_BASE
+                self.keymap.function_assignments(LAYER_BASE), LAYER_BASE
             )
             self.backend.write_macros(self.macros.to_list())
         except BackendError as exc:
@@ -1057,18 +1057,29 @@ class AppController:
 
         The GK65 has no configuration read-back, so no backup or read-back
         verification is attempted. Success means every packet was accepted by
-        the transport. Only the base layer is sent: the layer-2 write does not
-        create a separate Fn table (it has been observed to overwrite the base
-        table), so the Fn editor stays local-only. Lighting is sent only when
-        it was modified. Macros are uploaded before the matrix when a key is
-        bound to one, because the matrix record references the uploaded
-        buffer id.
+        the transport. Both layers are sent in the OEM order (lighting,
+        macros, base matrix, sparse Fn matrix) and no ``ResetMatrix`` is
+        sent afterwards: the OEM Apply never sends it, and it restores the
+        factory matrix rather than committing custom writes.  The Fn layer
+        is sparse — untouched keys are sent as placeholders so the firmware
+        supplies its built-in Fn function for them.  Macros are uploaded
+        before the matrix when a key is bound to one, because the matrix
+        record references the uploaded buffer id.
         """
         if not self.save_profile():
             return False
-        layers: list[tuple[str, dict]] = [
-            (LAYER_BASE, self.keymap.function_assignments(LAYER_BASE))
+        physical_indices = [key.matrix_index for key in self.layout]
+        layers: list[tuple[str, dict, Any]] = [
+            (LAYER_BASE, self.keymap.function_assignments(LAYER_BASE), None)
         ]
+        if self.has_fn_layer:
+            layers.append(
+                (
+                    LAYER_FN,
+                    self.keymap.override_assignments(LAYER_FN),
+                    physical_indices,
+                )
+            )
         written: list[str] = []
         current = "lighting"
         _LOG.info(
@@ -1091,12 +1102,14 @@ class AppController:
                 self.backend.write_macros(self.macros.to_list())
                 _LOG.info("macro library uploaded (%d macros)", available)
                 written.append("macros")
-            for layer, assignments in layers:
+            for layer, assignments, physical_indices in layers:
                 current = layer
                 _LOG.info(
                     "sending %s layer (%d assignments)", layer, len(assignments)
                 )
-                self.backend.write_keymap(assignments, layer)
+                self.backend.write_keymap(
+                    assignments, layer, physical_indices=physical_indices
+                )
                 _LOG.info("%s layer acknowledged", layer)
                 written.append(layer)
         except Exception as exc:
@@ -1125,10 +1138,10 @@ class AppController:
         return True
 
     @staticmethod
-    def _macro_binding_ids(layers: Iterable[tuple[str, dict]]) -> set[int]:
+    def _macro_binding_ids(layers: Iterable[tuple]) -> set[int]:
         """Return the macro upload slots referenced by the given layers."""
         ids: set[int] = set()
-        for _layer, assignments in layers:
+        for _layer, assignments, *_rest in layers:
             for value in assignments.values():
                 if value is None:
                     continue
@@ -1139,9 +1152,9 @@ class AppController:
     def factory_restore(self) -> bool:
         """Restore the keyboard's factory base and Fn keymaps.
 
-        Writes the factory layout derived from the device definition. The Fn
-        write is committed by the transport with ``ResetMatrix``, the step
-        verified on hardware on 2026-12-09. The local profile is not modified.
+        Writes the factory base matrix and an empty (all-placeholder)
+        sparse Fn matrix, which clears any custom Fn overrides.  No
+        ``ResetMatrix`` is sent.  The local profile is not modified.
         """
         if not self.connected and not self.connect():
             return False
@@ -1164,9 +1177,10 @@ class AppController:
             )
             if self.has_fn_layer:
                 self.backend.write_keymap(
-                    factory.function_assignments(LAYER_FN), LAYER_FN
+                    factory.override_assignments(LAYER_FN),
+                    LAYER_FN,
+                    physical_indices=[key.matrix_index for key in self.layout],
                 )
-            self.backend.reset_matrix()
         except Exception as exc:
             self._last_error = f"Factory restore failed: {exc}"
             self._set_status(self._last_error, "error")
@@ -1174,8 +1188,7 @@ class AppController:
             return False
         self._last_error = None
         self._set_status(
-            "Factory keymap written to the keyboard "
-            "(base + Fn, Fn committed with ResetMatrix).",
+            "Factory keymap written to the keyboard (base + sparse Fn).",
             "success",
         )
         self._notify("apply")
