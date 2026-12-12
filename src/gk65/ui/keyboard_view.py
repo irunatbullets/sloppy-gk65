@@ -21,13 +21,33 @@ gi.require_version("PangoCairo", "1.0")
 from gi.repository import Gdk, Gtk, Pango, PangoCairo  # noqa: E402
 
 from ..application import AppController  # noqa: E402
-from ..keycodes import keycode_short_name  # noqa: E402
 from ..model.keymap import LAYER_BASE, LAYER_FN, LAYER_LABELS  # noqa: E402
 from ..model.layout import KeyDefinition  # noqa: E402
 
 SelectCallback = Callable[[int], None]
 
 _RADIUS = 8.0
+
+#: Short board labels for hardware functions (full names do not fit a key).
+_HARDWARE_SHORT = {
+    0x02: "Light",
+    0x04: "Spd+",
+    0x05: "Spd-",
+    0x06: "Bri+",
+    0x07: "Bri-",
+    0x08: "Effect",
+    0x0C: "WinLock",
+}
+
+
+def _board_target_label(binding) -> str:
+    """Short label for a key's assignment, sized for a keycap."""
+    function = binding.function
+    if function is None:
+        return "Off"
+    if function.is_hardware:
+        return _HARDWARE_SHORT.get(function.code, f"HW {function.code:X}")
+    return function.short_label
 
 
 def _rounded_rectangle(
@@ -68,7 +88,8 @@ class KeyboardBoard(Gtk.DrawingArea):
         self._last_drag_key: int | None = None
 
         self.set_content_width(self._layout.virtual_width)
-        self.set_size_request(520, 200)
+        # Taller board: keys are the workspace, so give them the height.
+        self.set_size_request(520, 300)
         self.set_vexpand(False)
         self.set_draw_func(self._draw)
         self.set_has_tooltip(True)
@@ -224,17 +245,27 @@ class KeyboardBoard(Gtk.DrawingArea):
                 cr.set_line_width(2.0)
                 cr.stroke()
 
+            # Wide keys can show physical label + target; narrow keys
+            # would ellipsise a subtitle into "…", so a remapped narrow
+            # key shows its target label instead (inspector/tooltip give
+            # the full picture).  Disabled narrow keys just dim.
+            wide = key.width >= 44
             if disabled:
                 primary = key.short_label
-                secondary = "Off"
+                secondary = "Off" if wide else None
             elif modified:
-                primary = key.short_label
-                secondary = "→ " + keycode_short_name(binding.keycode)
+                target = _board_target_label(binding)
+                if wide:
+                    primary = key.short_label
+                    secondary = "→ " + target
+                else:
+                    primary = target
+                    secondary = None
             else:
                 primary = key.short_label
                 secondary = None
 
-            if self._compare and len(self._controller.available_layers) > 1:
+            if wide and self._compare and len(self._controller.available_layers) > 1:
                 other = (
                     LAYER_BASE
                     if self._controller.current_layer == LAYER_FN
@@ -247,9 +278,7 @@ class KeyboardBoard(Gtk.DrawingArea):
                 if other_binding.disabled:
                     secondary = f"{prefix}: Off"
                 elif other_binding.function is not None:
-                    secondary = (
-                        f"{prefix}: {keycode_short_name(other_binding.keycode)}"
-                    )
+                    secondary = f"{prefix}: {_board_target_label(other_binding)}"
 
             self._draw_key_text(cr, key, primary, secondary, palette, disabled, modified)
 
@@ -341,7 +370,7 @@ class KeyboardBoard(Gtk.DrawingArea):
             layout.set_width(int((key.width - 4) * Pango.SCALE))
             layout.set_font_description(
                 Pango.FontDescription.from_string(
-                    "Sans 8.5" if len(label) <= 1 else "Sans 7"
+                    "Sans 10" if len(label) <= 1 else "Sans 8.5"
                 )
             )
             layout.set_text(label, -1)
@@ -379,8 +408,11 @@ class KeyboardBoard(Gtk.DrawingArea):
         color = palette["dim_text"] if disabled else palette["text"]
 
         if secondary is None:
-            size = 8.5 if len(primary) > 1 else 9.5
-            layout.set_font_description(Pango.FontDescription.from_string(f"Sans {size}"))
+            size = 10 if len(primary) > 1 else 11.5
+            weight = "Bold " if modified and not disabled else ""
+            layout.set_font_description(
+                Pango.FontDescription.from_string(f"Sans {weight}{size}")
+            )
             layout.set_text(primary, -1)
             text_w, text_h = layout.get_pixel_size()
             cr.set_source_rgba(*color)
@@ -397,7 +429,7 @@ class KeyboardBoard(Gtk.DrawingArea):
         top.set_alignment(Pango.Alignment.CENTER)
         top.set_ellipsize(Pango.EllipsizeMode.END)
         top.set_width(int((key.width - 4) * Pango.SCALE))
-        top.set_font_description(Pango.FontDescription.from_string("Sans 7"))
+        top.set_font_description(Pango.FontDescription.from_string("Sans 8.5"))
         top.set_text(primary, -1)
         top_w, top_h = top.get_pixel_size()
 
@@ -405,7 +437,7 @@ class KeyboardBoard(Gtk.DrawingArea):
         bottom.set_alignment(Pango.Alignment.CENTER)
         bottom.set_ellipsize(Pango.EllipsizeMode.END)
         bottom.set_width(int((key.width - 4) * Pango.SCALE))
-        bottom.set_font_description(Pango.FontDescription.from_string("Sans Bold 6.5"))
+        bottom.set_font_description(Pango.FontDescription.from_string("Sans Bold 7.5"))
         bottom.set_text(secondary or "", -1)
         bottom_w, bottom_h = bottom.get_pixel_size()
 
