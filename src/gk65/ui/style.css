@@ -60,6 +60,15 @@
   );
 }
 
+/* Popovers sit on the card surface with a single hairline edge so
+   they separate from the sidebar behind them (border only on
+   contents — doubling it on the popover node made a ghost outline). */
+popover contents {
+  background-color: @card_bg_color;
+  border: 1px solid alpha(currentColor, 0.22);
+  border-radius: 12px;
+}
+
 /* Slimmer Send button in the header (less vertical padding than
    a stock Adwaita button). */
 button.send-button {
