@@ -27,7 +27,7 @@ This VM uses **Tiny10 23H2** by NTDEV, a lightweight modified Windows 10 install
 3. Open **Virtual Machine Manager**.
 4. Create a new virtual machine using the downloaded ISO as installation media.
 5. Configure the VM and allocate its virtual disk.
-6. Name the VM `GK65-Windows` (the commands in this guide use this name).
+6. Name the VM `GK65` (the commands in this guide use this name).
 7. Install Tiny10 and complete the initial Windows setup.
 
 Keep the ISO somewhere safe if you may need to recreate the VM later.
@@ -40,7 +40,7 @@ The keyboard must be explicitly passed through to the VM so Windows can access i
 
 1. Connect the GK65 to the Linux machine.
 2. Open **Virtual Machine Manager**.
-3. Select `GK65-Windows` and open its hardware details.
+3. Select `GK65` and open its hardware details.
 4. Click **Add Hardware**.
 5. Select **USB Host Device**.
 6. Find the GK65 (USB ID `3532:c0c2`).
@@ -73,7 +73,7 @@ This rule grants access to the USB device for VM passthrough. No separate `hidra
 Start the VM:
 
 ```bash
-flatpak run --command=virsh org.virt_manager.virt-manager start GK65-Windows
+flatpak run --command=virsh org.virt_manager.virt-manager start GK65
 ```
 
 Open the VM display:
@@ -82,7 +82,7 @@ Open the VM display:
 flatpak run --command=spicy org.virt_manager.virt-manager -h 127.0.0.1 -p 5900
 ```
 
-Alternatively, open **Virtual Machine Manager** and double-click `GK65-Windows`.
+Alternatively, open **Virtual Machine Manager** and double-click `GK65`.
 
 ## 6. Install the official Geeky utility (one time)
 
@@ -101,7 +101,7 @@ The utility should detect the keyboard once USB passthrough is working.
 
 Whenever you need the Geeky utility:
 
-1. Start `GK65-Windows`.
+1. Start `GK65`.
 2. Open the VM display using `spicy`.
 3. Configure the keyboard using the Geeky utility.
 4. Shut down Windows normally when finished.
@@ -129,7 +129,7 @@ If the Geeky utility reports that no device is connected, or the keyboard stops 
 If Windows or the VM gets stuck, you can forcibly stop it:
 
 ```bash
-flatpak run --command=virsh org.virt_manager.virt-manager destroy GK65-Windows
+flatpak run --command=virsh org.virt_manager.virt-manager destroy GK65
 ```
 
 This is equivalent to pulling the power on a physical machine, so use it only when a normal shutdown is not possible.
@@ -160,7 +160,7 @@ To move the VM to another machine:
 2. Export its definition (or reuse the XML you originally defined it from):
 
 ```bash
-virsh dumpxml GK65-Windows > GK65-Windows.xml
+virsh dumpxml GK65 > GK65.xml
 ```
 
 3. Copy the disk image and the XML file to the new machine.
@@ -170,7 +170,7 @@ virsh dumpxml GK65-Windows > GK65-Windows.xml
 6. Define the VM (point `define` at wherever you saved the XML):
 
 ```bash
-flatpak run --command=virsh org.virt_manager.virt-manager define GK65-Windows.xml
+flatpak run --command=virsh org.virt_manager.virt-manager define GK65.xml
 ```
 
 7. Start the VM as described in section 5.
