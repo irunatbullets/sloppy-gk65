@@ -51,7 +51,7 @@ class MacroEditor(Adw.Bin):
         # Also save when the field loses focus (clicking elsewhere),
         # not only on the apply tick / Enter.
         name_focus = Gtk.EventControllerFocus()
-        name_focus.connect("is-focus", self._on_name_focus)
+        name_focus.connect("leave", self._on_name_focus)
         self._name_row.add_controller(name_focus)
 
         self._loop_row = Adw.ComboRow(title="Playback")
@@ -257,9 +257,8 @@ class MacroEditor(Adw.Bin):
     # ------------------------------------------------------------------
     # Details
     # ------------------------------------------------------------------
-    def _on_name_focus(self, controller: Gtk.EventControllerFocus, _pspec: object) -> None:
-        if not controller.get_is_focus():
-            self._commit_name(self._name_row)
+    def _on_name_focus(self, _controller: Gtk.EventControllerFocus) -> None:
+        self._commit_name(self._name_row)
 
     def _commit_name(self, _row: Adw.EntryRow) -> None:
         if self._macro_id is None or self._refreshing:
