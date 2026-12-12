@@ -56,10 +56,14 @@ class KeyChooserDialog(Adw.Dialog):
         layer: str = "base",
         assignable_functions: Iterable[KeyFunction] | None = None,
         macros: Iterable[Macro] | None = None,
+        with_modifiers: bool = False,
     ) -> None:
         super().__init__()
         self._on_choice = on_choice
         self._layer = layer
+        self._with_modifiers = with_modifiers
+        self._selected_modifiers: tuple[int, ...] = ()
+        self._modifier_buttons: dict[int, Gtk.ToggleButton] = {}
         self._typed = assignable_functions is not None
         self._current = (
             KeyFunction.standard(current_keycode)
@@ -111,6 +115,28 @@ class KeyChooserDialog(Adw.Dialog):
         self._search.set_hexpand(True)
         self._search.connect("search-changed", self._on_search_changed)
         content.append(self._search)
+
+        if with_modifiers:
+            # Modifier chips for macro combo steps (e.g. Ctrl+C): toggled
+            # modifiers are reported with the chosen standard key.
+            modifiers_row = Gtk.Box(
+                orientation=Gtk.Orientation.HORIZONTAL, spacing=6
+            )
+            hold_label = Gtk.Label(label="Hold:")
+            hold_label.add_css_class("dim-label")
+            modifiers_row.append(hold_label)
+            for vk_code, mod_label in (
+                (0x11, "Ctrl"),
+                (0x10, "Shift"),
+                (0x12, "Alt"),
+                (0x5B, "Win"),
+            ):
+                toggle = Gtk.ToggleButton(label=mod_label)
+                toggle.add_css_class("pill")
+                toggle.connect("toggled", self._on_modifier_toggled)
+                self._modifier_buttons[vk_code] = toggle
+                modifiers_row.append(toggle)
+            content.append(modifiers_row)
 
         scrolled = Gtk.ScrolledWindow()
         scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
@@ -287,7 +313,21 @@ class KeyChooserDialog(Adw.Dialog):
         elif name.startswith("key:"):
             self._choose("key", int(name.split(":", 1)[1]))
 
+    def _on_modifier_toggled(self, _button: Gtk.ToggleButton) -> None:
+        self._selected_modifiers = tuple(
+            vk_code
+            for vk_code, toggle in self._modifier_buttons.items()
+            if toggle.get_active()
+        )
+
     def _choose(self, kind: str, value: object | None) -> None:
+        if (
+            self._with_modifiers
+            and kind == "function"
+            and isinstance(value, KeyFunction)
+            and value.is_standard
+        ):
+            kind, value = "key", (value.code, self._selected_modifiers)
         self._on_choice(kind, value)
         self.close()
 

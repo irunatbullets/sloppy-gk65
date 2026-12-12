@@ -127,8 +127,8 @@ so the only way to see the real result is to send and look at the keyboard.
 
 Create a macro, add key-press and delay steps, then bind it to a key from
 the key picker (Macros section). For shortcuts like `Ctrl+C` or
-`Win+Left`, toggle the modifier chips (Ctrl/Shift/Alt/Win) above the steps
-first, then Add Key and pick the key — it becomes one combo step.
+`Win+Left`, toggle the modifier chips (Ctrl/Shift/Alt/Win) at the top of
+the key picker when adding a step — the step becomes one combo.
 Playback is **verified working** for the
 Repeat and While held modes (2026-12-12). The **Play once** mode is not yet
 working — its record format has one undecoded byte; the editor warns you

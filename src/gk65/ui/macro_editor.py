@@ -92,29 +92,6 @@ class MacroEditor(Adw.Bin):
         header_buttons.append(add_delay_button)
         self._steps_group.set_header_suffix(header_buttons)
 
-        # Modifier chips: toggled modifiers attach to the next key step
-        # added (e.g. Ctrl + Add Key + C builds one Ctrl+C step).
-        self._pending_modifiers: tuple[int, ...] = ()
-        self._modifier_buttons: dict[int, Gtk.ToggleButton] = {}
-        modifiers_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        modifiers_label = Gtk.Label(label="Modifiers for next key:")
-        modifiers_label.add_css_class("dim-label")
-        modifiers_bar.append(modifiers_label)
-        for vk_code, mod_label in (
-            (0x11, "Ctrl"),
-            (0x10, "Shift"),
-            (0x12, "Alt"),
-            (0x5B, "Win"),
-        ):
-            toggle = Gtk.ToggleButton(label=mod_label)
-            toggle.add_css_class("pill")
-            toggle.set_tooltip_text(
-                f"Hold {mod_label} while choosing the next key step"
-            )
-            toggle.connect("toggled", self._on_modifier_toggled)
-            self._modifier_buttons[vk_code] = toggle
-            modifiers_bar.append(toggle)
-
         self._delete_button = Gtk.Button(label="Delete Macro")
         self._delete_button.add_css_class("destructive-action")
         self._delete_button.add_css_class("pill")
@@ -127,7 +104,6 @@ class MacroEditor(Adw.Bin):
         box.set_margin_start(18)
         box.set_margin_end(18)
         box.append(self._details_group)
-        box.append(modifiers_bar)
         box.append(self._steps_group)
         box.append(self._delete_button)
 
@@ -151,8 +127,6 @@ class MacroEditor(Adw.Bin):
 
     def set_macro(self, macro_id: str | None) -> None:
         self._macro_id = macro_id
-        if hasattr(self, "_modifier_buttons"):
-            self._clear_pending_modifiers()
         self.refresh()
 
     def refresh(self) -> None:
@@ -304,29 +278,21 @@ class MacroEditor(Adw.Bin):
             physical_label="macro step",
             current_keycode=None,
             on_choice=self._on_key_chosen,
+            with_modifiers=True,
         )
         chooser.present(self)
 
-    def _on_modifier_toggled(self, _button: Gtk.ToggleButton) -> None:
-        self._pending_modifiers = tuple(
-            vk_code
-            for vk_code, toggle in self._modifier_buttons.items()
-            if toggle.get_active()
-        )
-
-    def _clear_pending_modifiers(self) -> None:
-        for toggle in self._modifier_buttons.values():
-            toggle.set_active(False)
-        self._pending_modifiers = ()
-
     def _on_key_chosen(self, kind: str, keycode: object | None) -> None:
-        # The chooser reports typed choices as ("function", KeyFunction)
-        # for every row (standard keys included); accept those, plus the
-        # legacy ("key", int) form. Reset/Disable choices add nothing.
+        # Chooser forms: ("key", (code, modifiers)) when its modifier
+        # chips were used, ("key", int) legacy, and ("function",
+        # KeyFunction) for typed rows. Reset/Disable choices add nothing.
         if self._macro_id is None:
             return
         code: int | None = None
-        if kind == "key" and isinstance(keycode, int):
+        modifiers: tuple[int, ...] = ()
+        if kind == "key" and isinstance(keycode, tuple) and len(keycode) == 2:
+            code, modifiers = int(keycode[0]), tuple(int(m) for m in keycode[1])
+        elif kind == "key" and isinstance(keycode, int):
             code = keycode
         elif (
             kind == "function"
@@ -336,10 +302,9 @@ class MacroEditor(Adw.Bin):
             code = keycode.code
         if code is None:
             return
-        if self._controller.add_macro_key(
-            self._macro_id, code, modifiers=self._pending_modifiers
-        ):
-            self._clear_pending_modifiers()
+        self._controller.add_macro_key(
+            self._macro_id, code, modifiers=modifiers
+        )
 
     def _on_add_delay(self, _button: Gtk.Button) -> None:
         if self._macro_id is None:
