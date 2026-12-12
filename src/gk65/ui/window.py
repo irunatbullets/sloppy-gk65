@@ -1660,6 +1660,10 @@ class MainWindow(Adw.ApplicationWindow):
         item.set_action_and_target_value(
             "win.macro-delete", GLib.Variant.new_string(macro_id)
         )
+        # Red like the editor's destructive Delete Macro button.
+        item.set_attribute_value(
+            "destructive-action", GLib.Variant.new_boolean(True)
+        )
         menu.append_item(item)
         popover = Gtk.PopoverMenu.new_from_model(menu)
         popover.set_parent(self._macro_list)
