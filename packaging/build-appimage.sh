@@ -91,6 +91,7 @@ done
     --additional-hooks-dir "$ROOT/packaging/hooks" \
     --add-data "$ROOT/src/gk65/data/gk65_layout.json:gk65/data" \
     --add-data "$ROOT/src/gk65/ui/style.css:gk65/ui" \
+    --add-data "$ROOT/src/gk65/ui/icons:gk65/ui/icons" \
     --workpath "$WORK/pyinstaller-build" \
     --distpath "$DIST" \
     --specpath "$WORK/spec" \

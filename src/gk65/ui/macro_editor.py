@@ -14,6 +14,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
 from gi.repository import Adw, Gtk  # noqa: E402
+from .icons import icon_button, icon_image  # noqa: E402
 
 from ..application import AppController  # noqa: E402
 from ..model.keymap import KeyFunction  # noqa: E402
@@ -172,19 +173,19 @@ class MacroEditor(Adw.Bin):
         prefix.set_width_chars(2)
         row.add_prefix(prefix)
 
-        up = Gtk.Button.new_from_icon_name("go-up-symbolic")
+        up = icon_button("go-up-symbolic")
         up.add_css_class("flat")
         up.set_tooltip_text("Move step up")
         up.set_sensitive(index > 0)
         up.connect("clicked", lambda _button: self._move_step(index, index - 1))
 
-        down = Gtk.Button.new_from_icon_name("go-down-symbolic")
+        down = icon_button("go-down-symbolic")
         down.add_css_class("flat")
         down.set_tooltip_text("Move step down")
         down.set_sensitive(index < len(self._macro_steps()) - 1)
         down.connect("clicked", lambda _button: self._move_step(index, index + 1))
 
-        remove = Gtk.Button.new_from_icon_name("user-trash-symbolic")
+        remove = icon_button("user-trash-symbolic")
         remove.add_css_class("flat")
         remove.set_tooltip_text("Remove step")
         remove.connect("clicked", lambda _button: self._remove_step(index))

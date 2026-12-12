@@ -22,7 +22,7 @@ gk65 = "gk65.__main__:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-gk65 = ["data/*.json", "ui/*.css"]
+gk65 = ["data/*.json", "ui/*.css", "ui/icons/*.svg", "ui/icons/NOTICE", "ui/icons/*.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

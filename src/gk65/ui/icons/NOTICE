@@ -1,0 +1,6 @@
+The SVG files in this directory are copies from the Adwaita icon
+theme (GNOME Project), bundled so the app's icons render regardless
+of the user's icon theme (and inside the AppImage).
+
+Adwaita icon theme — https://gitlab.gnome.org/GNOME/adwaita-icon-theme
+License: CC BY-SA 3.0 (see LICENSE-CC-BY-SA-3.0.txt in this directory).

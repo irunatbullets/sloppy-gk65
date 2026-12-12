@@ -10,6 +10,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
 from gi.repository import Adw, Gtk  # noqa: E402
+from .icons import icon_button, icon_image  # noqa: E402
 
 from ..keycodes import Keycode, keys_by_group  # noqa: E402
 from ..model.keymap import (  # noqa: E402
@@ -160,7 +161,7 @@ class KeyChooserDialog(Adw.Dialog):
         # which would stop GtkListBox from emitting "row-activated" on click.
         row.set_activatable(True)
         if icon_name:
-            icon = Gtk.Image.new_from_icon_name(icon_name)
+            icon = icon_image(icon_name)
             row.add_prefix(icon)
         if destructive:
             row.add_css_class("error")
@@ -234,7 +235,7 @@ class KeyChooserDialog(Adw.Dialog):
                     icon_name=icon_name,
                 )
                 if self._current is not None and function == self._current:
-                    check = Gtk.Image.new_from_icon_name("object-select-symbolic")
+                    check = icon_image("object-select-symbolic")
                     row.add_suffix(check)
                 self._function_rows.append((row, function))
                 self._all_rows.append(row)

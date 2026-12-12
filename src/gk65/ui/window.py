@@ -11,6 +11,7 @@ gi.require_version("Adw", "1")
 gi.require_version("Pango", "1.0")
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
+from .icons import icon_button, icon_image, set_widget_icon  # noqa: E402
 
 from ..appinfo import __version__  # noqa: E402
 from ..application import AppController, ChangeEvent  # noqa: E402
@@ -143,20 +144,20 @@ class MainWindow(Adw.ApplicationWindow):
         self._apply_button.connect("clicked", self._on_apply)
         header.pack_end(self._apply_button)
 
-        self._undo_button = Gtk.Button.new_from_icon_name("edit-undo-symbolic")
+        self._undo_button = icon_button("edit-undo-symbolic")
         self._undo_button.add_css_class("flat")
         self._undo_button.set_tooltip_text("Undo (Ctrl+Z)")
         self._undo_button.connect("clicked", self._on_undo)
         header.pack_end(self._undo_button)
 
-        self._redo_button = Gtk.Button.new_from_icon_name("edit-redo-symbolic")
+        self._redo_button = icon_button("edit-redo-symbolic")
         self._redo_button.add_css_class("flat")
         self._redo_button.set_tooltip_text("Redo (Ctrl+Shift+Z)")
         self._redo_button.connect("clicked", self._on_redo)
         header.pack_end(self._redo_button)
 
         menu_button = Gtk.MenuButton()
-        menu_button.set_icon_name("open-menu-symbolic")
+        menu_button.set_child(icon_image("open-menu-symbolic"))
         menu_button.set_tooltip_text("Main menu")
         menu = Gio.Menu()
         menu.append("Connect", "win.connect")
@@ -339,13 +340,13 @@ class MainWindow(Adw.ApplicationWindow):
         self._profile_actions_box = bar
 
         buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
-        add_btn = Gtk.Button.new_from_icon_name("list-add-symbolic")
+        add_btn = icon_button("list-add-symbolic")
         add_btn.set_tooltip_text("Create a new profile")
         add_btn.connect("clicked", self._on_new_layout)
         add_btn.set_hexpand(True)
         buttons.append(add_btn)
 
-        self._delete_layout_btn = Gtk.Button.new_from_icon_name(
+        self._delete_layout_btn = icon_button(
             "user-trash-symbolic"
         )
         self._delete_layout_btn.set_tooltip_text("Delete the current profile")
@@ -353,7 +354,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._delete_layout_btn.set_hexpand(True)
         buttons.append(self._delete_layout_btn)
 
-        rename_btn = Gtk.Button.new_from_icon_name("document-edit-symbolic")
+        rename_btn = icon_button("document-edit-symbolic")
         rename_btn.add_css_class("flat")
         rename_btn.set_tooltip_text("Rename profile")
         rename_btn.connect("clicked", self._on_rename_layout)
@@ -361,7 +362,7 @@ class MainWindow(Adw.ApplicationWindow):
         buttons.append(rename_btn)
         self._rename_layout_btn = rename_btn
 
-        copy_btn = Gtk.Button.new_from_icon_name("edit-copy-symbolic")
+        copy_btn = icon_button("edit-copy-symbolic")
         copy_btn.add_css_class("flat")
         copy_btn.set_tooltip_text("Duplicate profile")
         copy_btn.connect("clicked", self._on_duplicate_layout)
@@ -369,7 +370,7 @@ class MainWindow(Adw.ApplicationWindow):
         buttons.append(copy_btn)
         self._duplicate_layout_btn = copy_btn
 
-        reset_layout_btn = Gtk.Button.new_from_icon_name("view-refresh-symbolic")
+        reset_layout_btn = icon_button("view-refresh-symbolic")
         reset_layout_btn.add_css_class("flat")
         reset_layout_btn.set_tooltip_text("Reset profile to factory assignments")
         reset_layout_btn.connect("clicked", self._on_reset_layout)
@@ -421,7 +422,7 @@ class MainWindow(Adw.ApplicationWindow):
             content.set_margin_bottom(10)
             content.set_margin_start(12)
             content.set_margin_end(12)
-            content.append(Gtk.Image.new_from_icon_name(icon))
+            content.append(icon_image(icon))
             content.append(Gtk.Label(label=label, xalign=0))
             if name == "macros":
                 # Playback is implemented but not yet verified on
@@ -471,7 +472,7 @@ class MainWindow(Adw.ApplicationWindow):
         bar.set_margin_start(12)
         bar.set_margin_end(12)
 
-        self._status_icon = Gtk.Image.new_from_icon_name("dialog-information-symbolic")
+        self._status_icon = icon_image("dialog-information-symbolic")
         bar.append(self._status_icon)
 
         self._status_label = Gtk.Label(label="Ready")
@@ -579,7 +580,7 @@ class MainWindow(Adw.ApplicationWindow):
             "Show the other layer's assignment on each key"
         )
         compare_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        compare_box.append(Gtk.Image.new_from_icon_name("edit-copy-symbolic"))
+        compare_box.append(icon_image("edit-copy-symbolic"))
         compare_box.append(Gtk.Label(label="Compare layers"))
         self._compare_button.set_child(compare_box)
         self._compare_button.connect("toggled", self._on_compare_toggled)
@@ -599,7 +600,7 @@ class MainWindow(Adw.ApplicationWindow):
         # resolves Fn, so Fn+1 shows up here exactly as the host sees it).
         board_box.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL))
         readout_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        readout_icon = Gtk.Image.new_from_icon_name("input-keyboard-symbolic")
+        readout_icon = icon_image("input-keyboard-symbolic")
         readout_row.append(readout_icon)
         readout_label = Gtk.Label(label="Last keypress:")
         readout_label.add_css_class("dim-label")
@@ -677,7 +678,7 @@ class MainWindow(Adw.ApplicationWindow):
             name_label.add_css_class("dim-label")
             name_label.set_hexpand(True)
             header.append(name_label)
-            reset_btn = Gtk.Button.new_from_icon_name("edit-undo-symbolic")
+            reset_btn = icon_button("edit-undo-symbolic")
             reset_btn.add_css_class("flat")
             reset_btn.set_valign(Gtk.Align.CENTER)
             reset_btn.set_tooltip_text("Restore factory function for this layer")
@@ -685,7 +686,7 @@ class MainWindow(Adw.ApplicationWindow):
                 "clicked", lambda _b, l=layer: self._inspector_reset(l)
             )
             header.append(reset_btn)
-            disable_btn = Gtk.Button.new_from_icon_name("action-unavailable-symbolic")
+            disable_btn = icon_button("action-unavailable-symbolic")
             disable_btn.add_css_class("flat")
             disable_btn.set_valign(Gtk.Align.CENTER)
             disable_btn.set_tooltip_text("Disable this key on this layer")
@@ -739,7 +740,7 @@ class MainWindow(Adw.ApplicationWindow):
         info_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         info_box.set_valign(Gtk.Align.START)
         info_box.set_size_request(220, -1)
-        info_icon = Gtk.Image.new_from_icon_name("dialog-information-symbolic")
+        info_icon = icon_image("dialog-information-symbolic")
         info_icon.set_valign(Gtk.Align.START)
         info_box.append(info_icon)
         self._inspector_info_label = Gtk.Label(
@@ -863,7 +864,7 @@ class MainWindow(Adw.ApplicationWindow):
         # Nested header (not the window titlebar): no minimize/maximize/close.
         sidebar_header.set_show_start_title_buttons(False)
         sidebar_header.set_show_end_title_buttons(False)
-        new_button = Gtk.Button.new_from_icon_name("list-add-symbolic")
+        new_button = icon_button("list-add-symbolic")
         new_button.set_tooltip_text("Create a macro")
         new_button.connect("clicked", self._on_new_macro)
         sidebar_header.pack_start(new_button)
@@ -909,18 +910,30 @@ class MainWindow(Adw.ApplicationWindow):
         self._macro_stack = Gtk.Stack()
         self._macro_stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
 
-        empty = Adw.StatusPage()
-        empty.set_icon_name("document-edit-symbolic")
-        empty.set_title("No Macro Selected")
-        empty.set_description(
-            "Create a macro to record a sequence of key presses and delays."
+        # Manual empty state (not Adw.StatusPage) so the icon comes from
+        # our bundled SVGs rather than the system icon theme.
+        empty = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        empty.set_valign(Gtk.Align.CENTER)
+        empty.set_halign(Gtk.Align.CENTER)
+        empty_icon = icon_image("document-edit-symbolic", pixel_size=64)
+        empty_icon.set_halign(Gtk.Align.CENTER)
+        empty.append(empty_icon)
+        empty_title = Gtk.Label(label="No Macro Selected")
+        empty_title.set_halign(Gtk.Align.CENTER)
+        empty_title.add_css_class("title-1")
+        empty.append(empty_title)
+        empty_desc = Gtk.Label(
+            label="Create a macro to record a sequence of key presses and delays."
         )
+        empty_desc.set_halign(Gtk.Align.CENTER)
+        empty_desc.add_css_class("dim-label")
+        empty.append(empty_desc)
         empty_button = Gtk.Button(label="New Macro")
         empty_button.add_css_class("pill")
         empty_button.add_css_class("suggested-action")
         empty_button.set_halign(Gtk.Align.CENTER)
         empty_button.connect("clicked", self._on_new_macro)
-        empty.set_child(empty_button)
+        empty.append(empty_button)
         self._macro_stack.add_named(empty, "empty")
 
         self._editor = MacroEditor(
@@ -1102,7 +1115,7 @@ class MainWindow(Adw.ApplicationWindow):
     def _refresh_status(self) -> None:
         kind = self._controller.status_kind
         icon_name = _STATUS_ICONS.get(kind, _STATUS_ICONS["info"])
-        self._status_icon.set_from_icon_name(icon_name)
+        set_widget_icon(self._status_icon, icon_name)
         self._status_label.set_text(self._controller.status_line())
 
         if hasattr(self, "_conn_label"):
@@ -1219,7 +1232,7 @@ class MainWindow(Adw.ApplicationWindow):
                     title=f"{physical.label}  →  {target}",
                     subtitle=LAYER_LABELS[layer],
                 )
-                reset = Gtk.Button.new_from_icon_name("edit-undo-symbolic")
+                reset = icon_button("edit-undo-symbolic")
                 reset.set_valign(Gtk.Align.CENTER)
                 reset.add_css_class("flat")
                 reset.set_tooltip_text("Reset this key to its factory function")
@@ -1251,7 +1264,7 @@ class MainWindow(Adw.ApplicationWindow):
             selected_row: Gtk.ListBoxRow | None = None
             for macro in macros:
                 row = Adw.ActionRow(title=macro.name, subtitle=macro.summary)
-                row.set_icon_name("document-edit-symbolic")
+                row.add_prefix(icon_image("document-edit-symbolic"))
                 row.set_name(macro.id)
                 self._macro_list.append(row)
                 if macro.id == previous:
