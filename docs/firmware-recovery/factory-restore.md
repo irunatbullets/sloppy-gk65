@@ -52,6 +52,23 @@ If Fn combinations fall through to the base key (`Fn+1` gives `1`), unplug and
 replug the keyboard and test again. This has restored the Fn layer when it was
 temporarily unresponsive; no writes were needed.
 
+## Full factory reset (Fn+Tab) - always after the app restore
+
+A bad write can leave the keyboard as a plain base-layer keyboard with no
+Fn layer and no lighting options (observed 2026-12-12). Recovery order
+matters:
+
+1. Restore with this app first (**Settings → Restore factory keymap**, or
+   `./gk65 --factory-reset --allow-write`). It rewrites the base matrix
+   (including the Fn key record) even when Fn is currently broken, which
+   brings the Fn layer back.
+2. Unplug/replug if needed, then hold **Fn+Tab for 15 seconds** for a full
+   factory reset. `Fn+Tab` is handled by the Fn layer itself, so it only
+   works once step 1 has restored Fn — try it in the other order and
+   nothing happens.
+3. Only if both fail: the Windows VM + OEM utility
+   (`windows-vm-setup/VM-GUIDE.md` from the repo root).
+
 ## What NOT to do
 
 - Do not write the Fn layer as a *full* table by hand: the firmware applies

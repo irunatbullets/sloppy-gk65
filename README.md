@@ -17,7 +17,8 @@ app shows you a live readout of what each keypress actually sends — press
 > known write paths have been verified against the official app's traffic
 > and tested on real hardware, **there is no warranty of any kind**. If
 > this software misconfigures your keyboard, you are responsible for
-> restoring it (factory restore in Settings, or the official Windows
+> restoring it (factory restore in Settings, then hold Fn+Tab for
+> 15 seconds — see "If something goes wrong" — or the official Windows
 > utility via the VM guide below). **The author is not liable for broken
 > keyboards, lost configurations, or any other damage.** Macros in
 > particular are experimental and not yet verified on hardware. If you
@@ -149,20 +150,23 @@ Good habits:
 - After sending, press the keys you changed and watch the **Last keypress**
   readout.
 - If something's wrong, fix the profile and send again, or restore the
-  factory keymap in Settings.
-- The official Windows utility (via the
-  [Windows VM setup guide](windows-vm-setup/VM-GUIDE.md)) remains the
-  ultimate recovery path.
+  factory keymap in Settings. Recovery order matters: restore with this
+  app **first** (it can rewrite the base matrix even when Fn is broken),
+  then hold **Fn+Tab for 15 seconds** for a full factory reset —
+  `Fn+Tab` needs a working Fn layer, which is exactly what a bad write
+  can destroy. The official Windows utility (via the
+  [Windows VM setup guide](windows-vm-setup/VM-GUIDE.md)) is the last
+  resort after both of those.
 
 ## If something goes wrong
 
 | Symptom | Try this |
 |---|---|
 | "Please plug in your keyboard" | Check the cable; redo the one-time permission step; replug; make sure the Windows VM is shut down |
-| Keys do the wrong thing after sending | Fix the profile and re-send, or **Settings → Restore factory keymap** |
-| Fn layer seems dead | Check you're editing/sending the Fn layer (pills top-right); press Fn+key and watch the readout |
+| Keys do the wrong thing after sending | Fix the profile and re-send, or **Settings → Restore factory keymap**, then hold **Fn+Tab for 15 seconds** for a full factory reset |
+| Fn layer seems dead | Restore the factory keymap in Settings first (it works even with Fn broken), then hold **Fn+Tab for 15 seconds**; also check you're editing/sending the Fn layer (pills top-right) and watch the readout |
 | AppImage won't start | Right-click → Properties → allow executing; or run it from a terminal to read the error, or use Option B above |
-| Keyboard unresponsive after a send | Unplug/replug; restore factory keymap; last resort: the Windows VM + OEM utility |
+| Keyboard unresponsive after a send | Unplug/replug → **Settings → Restore factory keymap** (or `./gk65 --factory-reset --allow-write`) → hold **Fn+Tab for 15 seconds** → last resort: the Windows VM + OEM utility |
 
 ## For terminal users
 
