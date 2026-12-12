@@ -97,10 +97,10 @@ def test_macro_add_key_accepts_chooser_function_choice():
     steps = controller.get_macro(macro.id).steps
     assert steps[-1].modifiers == (0x11,)
     assert steps[-1].label == "Key: Ctrl+C"
-    # Reset/Disable choices add nothing.
+    # Reset/Disable choices add nothing (the two steps above remain).
     editor._on_key_chosen("reset", None)
     editor._on_key_chosen("disable", None)
-    assert len(controller.get_macro(macro.id).steps) == 1
+    assert len(controller.get_macro(macro.id).steps) == 2
 
 
 def test_macro_editor_recording_appends_steps():
