@@ -492,7 +492,7 @@ class MainWindow(Adw.ApplicationWindow):
         header_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         title_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         title_box.set_hexpand(True)
-        title = Gtk.Label(label="Keyboard")
+        title = Gtk.Label(label="Keys")
         title.set_xalign(0)
         title.add_css_class("title-2")
         title_box.append(title)
@@ -521,15 +521,15 @@ class MainWindow(Adw.ApplicationWindow):
         layer_link.append(self._base_layer_button)
         layer_link.append(self._fn_layer_button)
         header_row.append(layer_link)
-        self._layer_hint = Gtk.Label(label="")
-        self._layer_hint.add_css_class("dim-label")
-        self._layer_hint.set_visible(False)
-        header_row.append(self._layer_hint)
-        self._compare_button = Gtk.ToggleButton(label="Compare layers")
+        self._compare_button = Gtk.ToggleButton()
         self._compare_button.set_valign(Gtk.Align.CENTER)
         self._compare_button.set_tooltip_text(
             "Show the other layer's assignment on each key"
         )
+        compare_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        compare_box.append(Gtk.Image.new_from_icon_name("edit-copy-symbolic"))
+        compare_box.append(Gtk.Label(label="Compare layers"))
+        self._compare_button.set_child(compare_box)
         self._compare_button.connect("toggled", self._on_compare_toggled)
         header_row.append(self._compare_button)
         self._fn_layer_button.set_visible(self._controller.has_fn_layer)
@@ -1016,14 +1016,7 @@ class MainWindow(Adw.ApplicationWindow):
             self._base_layer_button.set_active(layer == LAYER_BASE)
             self._fn_layer_button.set_active(layer == LAYER_FN)
             self._fn_layer_button.set_visible(self._controller.has_fn_layer)
-            self._layer_hint.set_visible(self._controller.has_fn_layer)
             self._compare_button.set_sensitive(self._controller.has_fn_layer)
-            if self._controller.has_fn_layer:
-                if layer == LAYER_FN:
-                    text = "Editing Fn assignments"
-                else:
-                    text = "Editing normal assignments"
-                self._layer_hint.set_text(text)
         finally:
             self._refreshing_layer = False
 

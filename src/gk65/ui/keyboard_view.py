@@ -200,7 +200,11 @@ class KeyboardBoard(Gtk.DrawingArea):
                     else (key.x + key.width + ordered[i + 1].x) / 2
                 )
                 cell_w = cell_right - cell_left
-                cap_w = cell_w * 0.84
+                # Uniform absolute gap (like the mockup): wide caps
+                # such as the spacebar fill their cell minus the same
+                # gap as 1u keys instead of a fraction of the cell.
+                gap_x = 7.0
+                cap_w = max(10.0, cell_w - gap_x)
                 cap_x = cell_left + (cell_w - cap_w) / 2
                 cap_y = key.y + (key.height - cap_h) / 2
                 rects[key.matrix_index] = (cap_x, cap_y, cap_w, cap_h)
