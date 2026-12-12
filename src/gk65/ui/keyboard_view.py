@@ -26,7 +26,7 @@ from ..model.layout import KeyDefinition  # noqa: E402
 
 SelectCallback = Callable[[int], None]
 
-_RADIUS = 12.0
+_RADIUS = 7.0
 
 #: Short board labels for hardware functions (full names do not fit a key).
 _HARDWARE_SHORT = {
@@ -81,6 +81,7 @@ class KeyboardBoard(Gtk.DrawingArea):
         self._controller = controller
         self._on_select = on_select
         self._layout = controller.layout
+        self._cap_rects = self._compute_cap_rects()
         self._highlight: int | None = None
         self._preview = preview
         self._compare = False
@@ -144,6 +145,66 @@ class KeyboardBoard(Gtk.DrawingArea):
         offset_y = (height - self._layout.virtual_height * scale) / 2
         return scale, offset_x, offset_y
 
+    def _compute_cap_rects(self) -> dict[int, tuple[float, float, float, float]]:
+        """Expanded keycap rectangles, centred on each layout key.
+
+        The layout's virtual coordinates leave very wide gaps between
+        keys; the reference mockup's caps nearly fill their pitch.
+        Expand each cap toward its neighbours' pitch (clamped so caps
+        never overlap), keeping the original centre.
+        """
+        rows: dict[int, list[KeyDefinition]] = {}
+        for key in self._layout:
+            rows.setdefault(key.row, []).append(key)
+        row_order = sorted(
+            (min(k.y for k in keys), row) for row, keys in rows.items()
+        )
+        pitch_y_by_row: dict[int, float] = {}
+        ys = [y for y, _row in row_order]
+        for idx, (y, row) in enumerate(row_order):
+            if idx + 1 < len(ys):
+                pitch_y_by_row[row] = ys[idx + 1] - y
+            elif idx > 0:
+                pitch_y_by_row[row] = y - ys[idx - 1]
+            else:
+                pitch_y_by_row[row] = 44.0
+
+        rects: dict[int, tuple[float, float, float, float]] = {}
+        for row, keys in rows.items():
+            ordered = sorted(keys, key=lambda k: k.x)
+            prev_right: float | None = None
+            for i, key in enumerate(ordered):
+                pitches = []
+                if i > 0:
+                    pitches.append(key.x - ordered[i - 1].x)
+                if i + 1 < len(ordered):
+                    pitches.append(ordered[i + 1].x - key.x)
+                pitch_x = min(pitches) if pitches else key.width * 1.3
+                left_bound = (
+                    ordered[i - 1].x + ordered[i - 1].width + 2
+                    if i > 0
+                    else max(0.0, key.x - 6)
+                )
+                right_bound = (
+                    ordered[i + 1].x - 2
+                    if i + 1 < len(ordered)
+                    else key.x + key.width + 6
+                )
+                cap_w = min(
+                    max(key.width, pitch_x * 0.88), right_bound - left_bound
+                )
+                cap_x = key.x + (key.width - cap_w) / 2
+                cap_x = max(cap_x, left_bound)
+                if prev_right is not None:
+                    cap_x = max(cap_x, prev_right + 2)
+                cap_x = min(cap_x, right_bound - cap_w)
+                pitch_y = pitch_y_by_row[row]
+                cap_h = max(key.height, pitch_y * 0.85)
+                cap_y = key.y + (key.height - cap_h) / 2
+                rects[key.matrix_index] = (cap_x, cap_y, cap_w, cap_h)
+                prev_right = cap_x + cap_w
+        return rects
+
     def key_at(self, x: float, y: float) -> KeyDefinition | None:
         scale, offset_x, offset_y = self._scale(self.get_width(), self.get_height())
         if scale <= 0:
@@ -151,9 +212,10 @@ class KeyboardBoard(Gtk.DrawingArea):
         layout_x = (x - offset_x) / scale
         layout_y = (y - offset_y) / scale
         for key in self._layout:
+            cap_x, cap_y, cap_w, cap_h = self._cap_rects[key.matrix_index]
             if (
-                key.x <= layout_x <= key.x + key.width
-                and key.y <= layout_y <= key.y + key.height
+                cap_x <= layout_x <= cap_x + cap_w
+                and cap_y <= layout_y <= cap_y + cap_h
             ):
                 return key
         return None
@@ -176,9 +238,9 @@ class KeyboardBoard(Gtk.DrawingArea):
             # Mockup-matched dark keys: solid blue-grey caps, bright
             # blue for remapped/selected, near-white labels.
             return {
-                "default_fill": (0.20, 0.25, 0.34, 0.85),
-                "default_border": (0.32, 0.40, 0.54, 0.35),
-                "changed_fill": (0.14, 0.42, 0.90, 0.75),
+                "default_fill": (0.20, 0.25, 0.34, 0.95),
+                "default_border": (0.34, 0.42, 0.56, 0.55),
+                "changed_fill": (0.14, 0.42, 0.90, 0.85),
                 "changed_border": (0.35, 0.62, 1.0, 1.0),
                 "disabled_fill": (0.30, 0.32, 0.36, 0.35),
                 "disabled_border": (0.45, 0.48, 0.55, 0.30),
@@ -186,12 +248,12 @@ class KeyboardBoard(Gtk.DrawingArea):
                 "dim_text": (0.72, 0.78, 0.88, 0.55),
             }
         return {
-            "default_fill": (0.20, 0.20, 0.24, 0.05),
-            "default_border": (0.20, 0.20, 0.24, 0.20),
-            "changed_fill": (0.21, 0.52, 0.89, 0.20),
-            "changed_border": (0.16, 0.42, 0.78, 0.90),
-            "disabled_fill": (0.35, 0.35, 0.38, 0.06),
-            "disabled_border": (0.35, 0.35, 0.38, 0.25),
+            "default_fill": (0.84, 0.87, 0.91, 0.95),
+            "default_border": (0.55, 0.60, 0.68, 0.45),
+            "changed_fill": (0.35, 0.62, 0.98, 0.38),
+            "changed_border": (0.16, 0.42, 0.78, 0.95),
+            "disabled_fill": (0.70, 0.72, 0.75, 0.50),
+            "disabled_border": (0.45, 0.48, 0.55, 0.40),
             "text": (0.13, 0.13, 0.16, 1.0),
             "dim_text": (0.25, 0.25, 0.30, 0.55),
         }
@@ -231,12 +293,11 @@ class KeyboardBoard(Gtk.DrawingArea):
                 fill = palette["default_fill"]
                 border = palette["default_border"]
 
-            # Keycap inset by a small gap on every side, soft shadow
-            # below, then the flat face (mockup-style separated caps).
-            cap_x, cap_y = key.x + 1.5, key.y + 1.5
-            cap_w, cap_h = key.width - 3, key.height - 3
+            # Expanded keycap (fills its pitch like the mockup, with a
+            # small consistent gap), soft shadow below, flat face.
+            cap_x, cap_y, cap_w, cap_h = self._cap_rects[key.matrix_index]
             _rounded_rectangle(cr, cap_x, cap_y + 1.5, cap_w, cap_h, _RADIUS)
-            cr.set_source_rgba(0.0, 0.0, 0.0, 0.10)
+            cr.set_source_rgba(0.0, 0.0, 0.0, 0.18)
             cr.fill()
             _rounded_rectangle(cr, cap_x, cap_y, cap_w, cap_h, _RADIUS)
             cr.set_source_rgba(*fill)
@@ -247,7 +308,7 @@ class KeyboardBoard(Gtk.DrawingArea):
 
             if key.matrix_index == self._highlight:
                 _rounded_rectangle(
-                    cr, key.x, key.y, key.width, key.height, _RADIUS + 2
+                    cr, cap_x - 1.5, cap_y - 1.5, cap_w + 3, cap_h + 3, _RADIUS + 2
                 )
                 cr.set_source_rgba(*palette["changed_border"])
                 cr.set_line_width(2.0)
@@ -283,7 +344,10 @@ class KeyboardBoard(Gtk.DrawingArea):
                 elif other_binding.function is not None:
                     secondary = f"{prefix}: {_board_target_label(other_binding)}"
 
-            self._draw_key_text(cr, key, primary, secondary, palette, disabled, modified)
+            self._draw_key_text(
+                cr, key, primary, secondary, palette, disabled, modified,
+                cap_rect=(cap_x, cap_y, cap_w, cap_h),
+            )
 
         cr.restore()
 
@@ -345,15 +409,14 @@ class KeyboardBoard(Gtk.DrawingArea):
                     red = green = blue = 0.05
 
             alpha = 0.92 * intensity if intensity else 0.05
+            cap_x, cap_y, cap_w, cap_h = self._cap_rects[key.matrix_index]
             if intensity > 0.35:
                 _rounded_rectangle(
-                    cr, key.x - 0.5, key.y - 0.5, key.width + 1, key.height + 1, _RADIUS + 2
+                    cr, cap_x - 2, cap_y - 2, cap_w + 4, cap_h + 4, _RADIUS + 2
                 )
                 cr.set_source_rgba(red, green, blue, 0.15)
                 cr.fill()
-            _rounded_rectangle(
-                cr, key.x + 1.5, key.y + 1.5, key.width - 3, key.height - 3, _RADIUS
-            )
+            _rounded_rectangle(cr, cap_x, cap_y, cap_w, cap_h, _RADIUS)
             cr.set_source_rgba(red, green, blue, alpha)
             cr.fill_preserve()
             selected = key.matrix_index == self._highlight
@@ -372,10 +435,10 @@ class KeyboardBoard(Gtk.DrawingArea):
             layout = PangoCairo.create_layout(cr)
             layout.set_alignment(Pango.Alignment.CENTER)
             layout.set_ellipsize(Pango.EllipsizeMode.END)
-            layout.set_width(int((key.width - 4) * Pango.SCALE))
+            layout.set_width(int((cap_w - 6) * Pango.SCALE))
             layout.set_font_description(
                 Pango.FontDescription.from_string(
-                    "Sans 10" if len(label) <= 1 else "Sans 8.5"
+                    "Sans 11" if len(label) <= 1 else "Sans 9.5"
                 )
             )
             layout.set_text(label, -1)
@@ -391,8 +454,8 @@ class KeyboardBoard(Gtk.DrawingArea):
                 text_color = (0.95, 0.95, 0.97, 0.9)
             cr.set_source_rgba(*text_color)
             cr.move_to(
-                key.x + (key.width - text_w) / 2,
-                key.y + (key.height - text_h) / 2,
+                cap_x + (cap_w - text_w) / 2,
+                cap_y + (cap_h - text_h) / 2,
             )
             PangoCairo.show_layout(cr, layout)
         cr.restore()
@@ -407,16 +470,18 @@ class KeyboardBoard(Gtk.DrawingArea):
         palette: dict[str, tuple[float, float, float, float]],
         disabled: bool,
         modified: bool,
+        cap_rect: tuple[float, float, float, float] | None = None,
     ) -> None:
+        cap_x, cap_y, cap_w, cap_h = cap_rect or (key.x, key.y, key.width, key.height)
         layout = PangoCairo.create_layout(cr)
         layout.set_alignment(Pango.Alignment.CENTER)
         layout.set_ellipsize(Pango.EllipsizeMode.END)
-        layout.set_width(int((key.width - 4) * Pango.SCALE))
+        layout.set_width(int((cap_w - 6) * Pango.SCALE))
 
         color = palette["dim_text"] if disabled else palette["text"]
 
         if secondary is None:
-            size = 10 if len(primary) > 1 else 11.5
+            size = 11 if len(primary) > 1 else 12.5
             weight = "Bold " if modified and not disabled else ""
             layout.set_font_description(
                 Pango.FontDescription.from_string(f"Sans {weight}{size}")
@@ -425,38 +490,38 @@ class KeyboardBoard(Gtk.DrawingArea):
             text_w, text_h = layout.get_pixel_size()
             cr.set_source_rgba(*color)
             cr.move_to(
-                key.x + (key.width - text_w) / 2,
-                key.y + (key.height - text_h) / 2,
+                cap_x + (cap_w - text_w) / 2,
+                cap_y + (cap_h - text_h) / 2,
             )
             PangoCairo.show_layout(cr, layout)
             return
 
-        # Remapped/disabled keys show the physical label plus the new function
-        # so it is always clear which key was changed.
+        # Two-line form (wide keys in compare mode, or disabled wide
+        # keys): primary label over a secondary line.
         top = PangoCairo.create_layout(cr)
         top.set_alignment(Pango.Alignment.CENTER)
         top.set_ellipsize(Pango.EllipsizeMode.END)
-        top.set_width(int((key.width - 4) * Pango.SCALE))
-        top.set_font_description(Pango.FontDescription.from_string("Sans 8.5"))
+        top.set_width(int((cap_w - 6) * Pango.SCALE))
+        top.set_font_description(Pango.FontDescription.from_string("Sans 9.5"))
         top.set_text(primary, -1)
         top_w, top_h = top.get_pixel_size()
 
         bottom = PangoCairo.create_layout(cr)
         bottom.set_alignment(Pango.Alignment.CENTER)
         bottom.set_ellipsize(Pango.EllipsizeMode.END)
-        bottom.set_width(int((key.width - 4) * Pango.SCALE))
-        bottom.set_font_description(Pango.FontDescription.from_string("Sans Bold 7.5"))
+        bottom.set_width(int((cap_w - 6) * Pango.SCALE))
+        bottom.set_font_description(Pango.FontDescription.from_string("Sans Bold 8.5"))
         bottom.set_text(secondary or "", -1)
         bottom_w, bottom_h = bottom.get_pixel_size()
 
         total = top_h + bottom_h
-        y = key.y + (key.height - total) / 2
+        y = cap_y + (cap_h - total) / 2
         cr.set_source_rgba(*color)
-        cr.move_to(key.x + (key.width - top_w) / 2, y)
+        cr.move_to(cap_x + (cap_w - top_w) / 2, y)
         PangoCairo.show_layout(cr, top)
         accent = palette["changed_border"] if modified and not disabled else color
         cr.set_source_rgba(*accent)
-        cr.move_to(key.x + (key.width - bottom_w) / 2, y + top_h)
+        cr.move_to(cap_x + (cap_w - bottom_w) / 2, y + top_h)
         PangoCairo.show_layout(cr, bottom)
 
     # ------------------------------------------------------------------
