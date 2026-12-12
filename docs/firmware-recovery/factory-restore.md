@@ -30,6 +30,13 @@ The sequence sent is:
 No `ResetMatrix` is sent. Expected output: `base: 14 chunk acknowledgement(s)`,
 `fn: 14 chunk acknowledgement(s)`.
 
+Validation: the OEM utility's own restore + Apply, captured under
+USBPcap on 2026-12-12 (`captures/2026-12-12-oem-macro-modes-and-restore.pcap`),
+produces base and Fn matrices byte-identical to the ones above, also
+with no `ResetMatrix`. The OEM additionally sends its LED packet as
+part of its normal Apply; that is lighting state, not keymap state,
+and is not needed for keymap recovery.
+
 Historical note: the original verified procedure (2026-12-09) used
 `docs/firmware-recovery/tools/matrix_recovery.py reset-last`
 (factory base + factory Fn, then `ResetMatrix`). That sequence also

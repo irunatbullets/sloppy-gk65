@@ -418,6 +418,22 @@ key is pressed again" and "specific cycle times" with a count field —
 our Repeat/`0xF1` behaves as the toggle-until-pressed-again mode and
 its count spinner is not currently encoded.)
 
+**Confirmed 2026-12-12 (second capture, same evening):**
+`captures/2026-12-12-oem-macro-modes-and-restore.pcap` contains two OEM
+Applies. The first binds all three trigger modes: `Q` (base) =
+`2b f1 01 00 00 00` (cycle until pressed again, count byte 0), `R`
+(base) = `2e f0 02 00 00 00` (cycle until released, count byte 0), and
+`Fn+P` = `34 f3 03 00 03 00` (specific cycle times = **3** on the Fn
+layer — the count byte scales linearly and the Fn-layer macro record
+has the same layout as base). The user then used the OEM utility's
+restore and applied again: the second Apply is LED + full base + full
+Fn tables, **byte-identical to sloppy65's factory-restore matrices**,
+with no `ResetMatrix` and no macro-storage clear (no macros were bound
+after the restore, so no `AA`/`A7`/`A8` packets). Our restore sequence
+is therefore exactly the OEM's for the keymaps; it intentionally does
+not send the OEM's LED packet, whose parameters are lighting state,
+not keymap state.
+
 ### OEM macro file (`*.mly`, confirmed)
 
 The original utility also stores macros on disk in fixed-size `0x7F6` (2038)
