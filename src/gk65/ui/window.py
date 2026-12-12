@@ -379,12 +379,6 @@ class MainWindow(Adw.ApplicationWindow):
             row.set_child(content)
             self._nav_list.append(row)
         sidebar_content.append(self._nav_list)
-
-        version = Gtk.Label(label=f"GK65 {__version__}")
-        version.add_css_class("dim-label")
-        version.set_margin_bottom(12)
-        version.set_margin_start(12)
-        sidebar_content.append(version)
         sidebar_toolbar.set_content(sidebar_content)
         sidebar_page = Adw.NavigationPage(title="Navigation", child=sidebar_toolbar)
 
