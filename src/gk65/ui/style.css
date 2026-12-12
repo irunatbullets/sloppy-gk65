@@ -1,38 +1,8 @@
-/* GK65 theme: dark palette matched to the reference mockup
-   (make-it-look-like-this.png), applied over Adwaita's forced-dark
-   colour scheme (see ui/application.py).  Overriding Adwaita's
-   named colours recolours stock widgets (header bars, cards,
-   sidebar, buttons, entries) in one place. */
-
-@define-color window_bg_color #0b0f16;
-@define-color view_bg_color #0b0f16;
-@define-color sidebar_bg_color #0d1219;
-@define-color headerbar_bg_color #0d1219;
-@define-color card_bg_color #161d29;
-@define-color popover_bg_color #161d29;
-@define-color dialog_bg_color #11161f;
-@define-color accent_color #3b9eff;
-@define-color accent_bg_color #2b7de0;
-@define-color accent_fg_color #ffffff;
-
-headerbar {
-  background-color: #0d1219;
-}
-
-.card {
-  background-color: #161d29;
-  border-radius: 16px;
-}
-
-.profile-bar button {
-  background-color: alpha(currentColor, 0.08);
-  border-radius: 8px;
-}
-
-.settings-active {
-  background-color: @accent_bg_color;
-  color: @accent_fg_color;
-}
+/* GK65 theme: stock Adwaita (system light/dark), with only the
+   small additions below.  Layout/interaction follows the reference
+   mockup (make-it-look-like-this.png); colours stay Adwaita's own
+   so the app adapts like every other GNOME app.  One accent is
+   used only where it carries meaning (remapped keys, badges). */
 
 .keyboard-frame {
   padding: 14px;

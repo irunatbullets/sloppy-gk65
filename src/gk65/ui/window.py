@@ -338,12 +338,6 @@ class MainWindow(Adw.ApplicationWindow):
         self._reset_layout_btn = reset_layout_btn
         bar.append(buttons)
 
-        self._profile_badge = Gtk.Label(label="")
-        self._profile_badge.set_xalign(0)
-        self._profile_badge.add_css_class("dim-label")
-        self._profile_badge.add_css_class("status-badge")
-        bar.append(self._profile_badge)
-
         return bar
 
     def _build_shell(self) -> None:
@@ -370,6 +364,7 @@ class MainWindow(Adw.ApplicationWindow):
         sidebar_content.append(profile_sep)
 
         self._nav_list = Gtk.ListBox()
+        self._nav_list.set_vexpand(True)
         self._nav_list.add_css_class("navigation-sidebar")
         self._nav_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
         self._nav_list.connect("row-selected", self._on_nav_selected)
@@ -377,6 +372,7 @@ class MainWindow(Adw.ApplicationWindow):
             ("keys", "Keys", "input-keyboard-symbolic"),
             ("macros", "Macros", "document-edit-symbolic"),
             ("lighting", "Lighting", "display-brightness-symbolic"),
+            ("settings", "Settings", "emblem-system-symbolic"),
         ):
             row = Gtk.ListBoxRow()
             row.set_name(name)
@@ -390,67 +386,6 @@ class MainWindow(Adw.ApplicationWindow):
             row.set_child(content)
             self._nav_list.append(row)
         sidebar_content.append(self._nav_list)
-
-        # Remapped-keys list lives in the sidebar under the nav: the
-        # main pane stays board + editor, full width.
-        sep2 = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
-        sep2.set_margin_start(12)
-        sep2.set_margin_end(12)
-        sep2.set_margin_top(6)
-        sep2.set_margin_bottom(6)
-        sidebar_content.append(sep2)
-
-        self._assignments_container = Gtk.Box(
-            orientation=Gtk.Orientation.VERTICAL, spacing=6
-        )
-        self._assignments_container.set_vexpand(True)
-        self._assignments_container.set_margin_start(12)
-        self._assignments_container.set_margin_end(12)
-        assignments_title = Gtk.Label(label="Remapped keys")
-        assignments_title.set_xalign(0)
-        assignments_title.add_css_class("heading")
-        self._assignments_container.append(assignments_title)
-        self._assignments_list = Gtk.ListBox()
-        self._assignments_list.set_selection_mode(Gtk.SelectionMode.NONE)
-        self._assignments_list.add_css_class("boxed-list")
-        self._assignment_rows: list[Gtk.Widget] = []
-        assignments_scroll = Gtk.ScrolledWindow()
-        assignments_scroll.set_policy(
-            Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC
-        )
-        assignments_scroll.set_vexpand(True)
-        assignments_scroll.set_min_content_height(80)
-        assignments_scroll.set_child(self._assignments_list)
-        self._assignments_container.append(assignments_scroll)
-        self._reset_button = Gtk.Button(label="Reset All Remaps")
-        self._reset_button.add_css_class("flat")
-        self._reset_button.set_halign(Gtk.Align.START)
-        self._reset_button.connect("clicked", self._on_reset_remaps)
-        self._assignments_container.append(self._reset_button)
-        sidebar_content.append(self._assignments_container)
-
-        # Settings lives in the sidebar footer, anchored at the bottom.
-        sep3 = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
-        sep3.set_margin_start(12)
-        sep3.set_margin_end(12)
-        sep3.set_margin_top(6)
-        sep3.set_margin_bottom(6)
-        sidebar_content.append(sep3)
-        self._settings_button = Gtk.Button()
-        self._settings_button.add_css_class("flat")
-        self._settings_button.set_margin_start(12)
-        self._settings_button.set_margin_end(12)
-        self._settings_button.set_margin_bottom(12)
-        settings_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        settings_box.set_margin_top(8)
-        settings_box.set_margin_bottom(8)
-        settings_box.set_margin_start(10)
-        settings_box.set_margin_end(10)
-        settings_box.append(Gtk.Image.new_from_icon_name("emblem-system-symbolic"))
-        settings_box.append(Gtk.Label(label="Settings", xalign=0))
-        self._settings_button.set_child(settings_box)
-        self._settings_button.connect("clicked", self._show_settings)
-        sidebar_content.append(self._settings_button)
         sidebar_toolbar.set_content(sidebar_content)
         sidebar_page = Adw.NavigationPage(title="Navigation", child=sidebar_toolbar)
 
@@ -468,19 +403,11 @@ class MainWindow(Adw.ApplicationWindow):
         self._toolbar.set_content(split)
         self._nav_list.select_row(self._nav_list.get_row_at_index(0))
 
-    def _show_settings(self, _button: Gtk.Button | None = None) -> None:
-        self._view_stack.set_visible_child_name("settings")
-        self._nav_list.unselect_all()
-        if hasattr(self, "_settings_button"):
-            self._settings_button.add_css_class("settings-active")
-
     def _on_nav_selected(
         self, _list: Gtk.ListBox, row: Gtk.ListBoxRow | None
     ) -> None:
         if row is None:
             return
-        if hasattr(self, "_settings_button"):
-            self._settings_button.remove_css_class("settings-active")
         self._view_stack.set_visible_child_name(row.get_name())
 
     def _build_status_bar(self) -> None:
@@ -505,7 +432,55 @@ class MainWindow(Adw.ApplicationWindow):
         self._device_badge.add_css_class("status-badge")
         bar.append(self._device_badge)
 
+        # Remap count (mockup's "5 remaps · 3 on Fn"): clicking it opens
+        # a popover with the assignments list, instead of a permanent
+        # list taking sidebar/main space.
+        self._remaps_button = Gtk.Button(label="0 remaps")
+        self._remaps_button.add_css_class("flat")
+        self._remaps_button.set_tooltip_text("Show remapped keys")
+        self._remaps_button.connect("clicked", self._on_remaps_button)
+        bar.append(self._remaps_button)
+
+        popover_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        popover_box.set_size_request(340, -1)
+        popover_title = Gtk.Label(label="Current assignments")
+        popover_title.set_xalign(0)
+        popover_title.add_css_class("heading")
+        popover_box.append(popover_title)
+        popover_desc = Gtk.Label(
+            label="Every key that differs from the factory layout, by layer."
+        )
+        popover_desc.set_xalign(0)
+        popover_desc.set_wrap(True)
+        popover_desc.add_css_class("dim-label")
+        popover_box.append(popover_desc)
+        self._assignments_list = Gtk.ListBox()
+        self._assignments_list.set_selection_mode(Gtk.SelectionMode.NONE)
+        self._assignments_list.add_css_class("boxed-list")
+        self._assignment_rows: list[Gtk.Widget] = []
+        assignments_scroll = Gtk.ScrolledWindow()
+        assignments_scroll.set_policy(
+            Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC
+        )
+        assignments_scroll.set_propagate_natural_height(True)
+        assignments_scroll.set_max_content_height(280)
+        assignments_scroll.set_child(self._assignments_list)
+        popover_box.append(assignments_scroll)
+        self._reset_button = Gtk.Button(label="Reset All Remaps")
+        self._reset_button.add_css_class("flat")
+        self._reset_button.set_halign(Gtk.Align.START)
+        self._reset_button.connect("clicked", self._on_reset_remaps)
+        popover_box.append(self._reset_button)
+
+        self._remaps_popover = Gtk.Popover()
+        self._remaps_popover.set_parent(self._remaps_button)
+        self._remaps_popover.set_position(Gtk.PositionType.TOP)
+        self._remaps_popover.set_child(popover_box)
+
         self._toolbar.add_bottom_bar(bar)
+
+    def _on_remaps_button(self, _button: Gtk.Button) -> None:
+        self._remaps_popover.popup()
 
     def _build_keys_page(self) -> None:
         # No outer scroll: board stays put, the assignments list scrolls
@@ -605,11 +580,6 @@ class MainWindow(Adw.ApplicationWindow):
         footer.append(self._legend_item("legend-factory", "Factory"))
         footer.append(self._legend_item("legend-remapped", "Remapped"))
         footer.append(self._legend_item("legend-disabled", "Disabled"))
-        self._key_summary = Gtk.Label(label="")
-        self._key_summary.set_xalign(1)
-        self._key_summary.set_hexpand(True)
-        self._key_summary.add_css_class("dim-label")
-        footer.append(self._key_summary)
         box.append(footer)
 
         # Selected-key editor card, full width under the board.
@@ -1123,14 +1093,6 @@ class MainWindow(Adw.ApplicationWindow):
                 self._conn_dot.remove_css_class(cls)
             self._conn_dot.add_css_class(conn_class)
 
-        parts = [
-            f"{self._controller.keymap.modified_count} remaps",
-            f"{len(self._controller.macros)} macros",
-        ]
-        if self._controller.lighting.key_colors:
-            parts.append("custom lights")
-        self._profile_badge.set_text(" · ".join(parts))
-
         pending = self._controller.pending
         self._refresh_availability()
         self._apply_button.set_label(
@@ -1207,7 +1169,9 @@ class MainWindow(Adw.ApplicationWindow):
             parts.append(f"{keymap.layer_modified_count(LAYER_FN)} on Fn")
         if disabled:
             parts.append(f"{disabled} disabled")
-        self._key_summary.set_text(" · ".join(parts))
+        if hasattr(self, "_remaps_button"):
+            self._remaps_button.set_label(" · ".join(parts))
+            self._remaps_button.set_sensitive(modified > 0)
 
         # Rebuild the per-key assignment list so the mapping is always visible.
         for row in self._assignment_rows:
@@ -1236,7 +1200,6 @@ class MainWindow(Adw.ApplicationWindow):
                 row.add_suffix(reset)
                 self._assignments_list.append(row)
                 self._assignment_rows.append(row)
-        self._assignments_container.set_visible(bool(self._assignment_rows))
         self._refresh_inspector()
 
     def _reset_single_key(self, matrix_index: int, layer: str) -> None:

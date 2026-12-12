@@ -231,11 +231,14 @@ class KeyboardBoard(Gtk.DrawingArea):
                 fill = palette["default_fill"]
                 border = palette["default_border"]
 
-            # Soft drop shadow, then the flat keycap face.
-            _rounded_rectangle(cr, key.x, key.y + 1.5, key.width, key.height, _RADIUS)
+            # Keycap inset by a small gap on every side, soft shadow
+            # below, then the flat face (mockup-style separated caps).
+            cap_x, cap_y = key.x + 1.5, key.y + 1.5
+            cap_w, cap_h = key.width - 3, key.height - 3
+            _rounded_rectangle(cr, cap_x, cap_y + 1.5, cap_w, cap_h, _RADIUS)
             cr.set_source_rgba(0.0, 0.0, 0.0, 0.10)
             cr.fill()
-            _rounded_rectangle(cr, key.x, key.y, key.width, key.height, _RADIUS)
+            _rounded_rectangle(cr, cap_x, cap_y, cap_w, cap_h, _RADIUS)
             cr.set_source_rgba(*fill)
             cr.fill_preserve()
             cr.set_source_rgba(*border)
@@ -244,7 +247,7 @@ class KeyboardBoard(Gtk.DrawingArea):
 
             if key.matrix_index == self._highlight:
                 _rounded_rectangle(
-                    cr, key.x - 1.5, key.y - 1.5, key.width + 3, key.height + 3, _RADIUS + 2
+                    cr, key.x, key.y, key.width, key.height, _RADIUS + 2
                 )
                 cr.set_source_rgba(*palette["changed_border"])
                 cr.set_line_width(2.0)
@@ -344,11 +347,13 @@ class KeyboardBoard(Gtk.DrawingArea):
             alpha = 0.92 * intensity if intensity else 0.05
             if intensity > 0.35:
                 _rounded_rectangle(
-                    cr, key.x - 2, key.y - 2, key.width + 4, key.height + 4, _RADIUS + 2
+                    cr, key.x - 0.5, key.y - 0.5, key.width + 1, key.height + 1, _RADIUS + 2
                 )
                 cr.set_source_rgba(red, green, blue, 0.15)
                 cr.fill()
-            _rounded_rectangle(cr, key.x, key.y, key.width, key.height, _RADIUS)
+            _rounded_rectangle(
+                cr, key.x + 1.5, key.y + 1.5, key.width - 3, key.height - 3, _RADIUS
+            )
             cr.set_source_rgba(red, green, blue, alpha)
             cr.fill_preserve()
             selected = key.matrix_index == self._highlight
