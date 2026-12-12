@@ -23,14 +23,17 @@ app shows you a live readout of what each keypress actually sends — press
 > particular are experimental and not yet verified on hardware. If you
 > can't afford a bad afternoon, don't send anything you can't afford to
 > redo.
+>
+> If you run this keyboard inside a Windows VM (see the
+> [Windows VM setup guide](windows-vm-setup/VM-GUIDE.md)), shut the VM
+> down before using this app — while it runs, the VM owns the keyboard
+> and Linux cannot see it.
 
 ## Quick start
 
 ### 1. Plug the keyboard in
 
-Connect the GK65 by USB. If you run the Windows VM for this keyboard (see
-the [Windows VM setup guide](windows-vm-setup/VM-GUIDE.md)), shut it down
-first — while the VM is running it owns the keyboard and Linux can't see it.
+Connect the GK65 by USB.
 
 ### 2. One-time permission step
 
