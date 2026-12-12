@@ -29,7 +29,7 @@ KEY_RELEASE = 0
 KEY_PRESS = 1
 KEY_REPEAT = 2
 
-KeyCallback = Callable[[str, int], None]  # (key name, evdev value)
+KeyCallback = Callable[[str, int, int], None]  # (key name, evdev value, evdev code)
 
 #: evdev KEY_* code -> short label for the common keys GK65 can send.
 KEY_NAMES: dict[int, str] = {
@@ -220,4 +220,4 @@ class InputMonitor:
                 buffers[fd] = buf[usable:]
                 for ev_type, code, value in parse_input_events(buf[:usable]):
                     if ev_type == EVENT_KEY:
-                        self._on_key(key_name(code), value)
+                        self._on_key(key_name(code), value, code)

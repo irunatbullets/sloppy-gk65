@@ -129,6 +129,13 @@ Create a macro, add key-press and delay steps, then bind it to a key from
 the key picker (Macros section). For shortcuts like `Ctrl+C` or
 `Win+Left`, toggle the modifier chips (Ctrl/Shift/Alt/Win) at the top of
 the key picker when adding a step — the step becomes one combo.
+
+You can also **Record**: click Record, then press the keys on your GK65
+keyboard — each press becomes a step as you type (keys still go to the
+focused app as usual while recording). Modifiers you hold attach to the
+key pressed (`Ctrl+C`, `Shift+…`), pauses over 150 ms become delay
+steps, and hold times are kept. The capture is raw, so delete or reorder
+redundant steps afterwards, then bind and send as usual.
 Playback is **verified working** for the
 Repeat and While held modes (2026-12-12). The **Play once** mode is not yet
 working — its record format has one undecoded byte; the editor warns you

@@ -59,7 +59,7 @@ def test_pick_devices_prefers_input_remapper_mirror():
 
 
 def test_monitor_with_no_devices_opens_nothing():
-    monitor = InputMonitor(lambda name, value: None, device_paths=[])
+    monitor = InputMonitor(lambda name, value, code: None, device_paths=[])
     assert monitor.start() == 0
     assert not monitor.is_running
     monitor.stop()  # must be safe when never started

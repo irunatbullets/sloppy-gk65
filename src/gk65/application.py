@@ -802,6 +802,16 @@ class AppController:
             macro_id, lambda macro: macro.add_delay(duration_ms)
         )
 
+    def append_macro_steps(
+        self, macro_id: str, steps: list[MacroStep]
+    ) -> bool:
+        """Append recorded steps in one mutation (fails whole batch if full)."""
+        if not steps:
+            return True
+        return self._mutate_macro(
+            macro_id, lambda macro: macro.extend_steps(list(steps))
+        )
+
     def remove_macro_step(self, macro_id: str, index: int) -> bool:
         return self._mutate_macro(macro_id, lambda macro: macro.remove_step(index))
 

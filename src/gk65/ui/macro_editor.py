@@ -14,9 +14,10 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
 from gi.repository import Adw, Gtk  # noqa: E402
-from .icons import icon_button, icon_image  # noqa: E402
+from .icons import icon_button, icon_image, set_widget_icon  # noqa: E402
 
 from ..application import AppController  # noqa: E402
+from ..macro_recorder import MacroRecorder  # noqa: E402
 from ..model.keymap import KeyFunction  # noqa: E402
 from ..model.macro import LOOP_MODES, Macro, MacroStep  # noqa: E402
 from .key_chooser import KeyChooserDialog  # noqa: E402
@@ -41,6 +42,7 @@ class MacroEditor(Adw.Bin):
         self._macro_id: str | None = None
         self._refreshing = False
         self._step_rows: list[Gtk.Widget] = []
+        self._recorder = MacroRecorder()
 
         self._name_row = Adw.EntryRow(title="Name")
         self._name_row.set_show_apply_button(True)
@@ -83,11 +85,28 @@ class MacroEditor(Adw.Bin):
         add_key_button.add_css_class("pill")
         add_key_button.set_tooltip_text("Append a key press")
         add_key_button.connect("clicked", self._on_add_key)
+        self._add_key_button = add_key_button
         add_delay_button = Gtk.Button(label="Add Delay")
         add_delay_button.add_css_class("pill")
         add_delay_button.set_tooltip_text("Append a pause")
         add_delay_button.connect("clicked", self._on_add_delay)
+        self._add_delay_button = add_delay_button
+        # Record: raw capture from the passive evdev listener.  The
+        # button carries icon + label; both swap Record <-> Stop.
+        self._record_button = Gtk.Button()
+        self._record_button.add_css_class("pill")
+        self._record_button.set_tooltip_text(
+            "Record keys pressed on the GK65 keyboard as macro steps"
+        )
+        self._record_button.connect("clicked", self._on_record_clicked)
+        record_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self._record_icon = icon_image("media-record-symbolic")
+        record_box.append(self._record_icon)
+        self._record_label = Gtk.Label(label="Record")
+        record_box.append(self._record_label)
+        self._record_button.set_child(record_box)
         header_buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+        header_buttons.append(self._record_button)
         header_buttons.append(add_key_button)
         header_buttons.append(add_delay_button)
         self._steps_group.set_header_suffix(header_buttons)
@@ -126,8 +145,83 @@ class MacroEditor(Adw.Bin):
         return self._macro_id
 
     def set_macro(self, macro_id: str | None) -> None:
+        # Switching to a *different* macro stops recording (steps were
+        # going into the old one); a same-macro refresh must not.
+        if macro_id != self._macro_id and self._recorder.is_recording:
+            self.stop_recording()
         self._macro_id = macro_id
         self.refresh()
+
+    # ------------------------------------------------------------------
+    # Recording (raw capture from the passive evdev listener)
+    # ------------------------------------------------------------------
+    @property
+    def is_recording(self) -> bool:
+        return self._recorder.is_recording
+
+    def start_recording(self) -> None:
+        if self._macro_id is None or self._recorder.is_recording:
+            return
+        self._recorder.start()
+        self._sync_recording_ui()
+        self._on_toast(
+            "Recording — press keys on the GK65 keyboard; they are added "
+            "as steps (gaps over 150 ms become delays). Click Stop when done.",
+            "info",
+        )
+
+    def stop_recording(self) -> None:
+        if not self._recorder.is_recording:
+            return
+        self._recorder.stop()
+        self._sync_recording_ui()
+        self.refresh()
+
+    def record_event(self, code: int, value: int) -> None:
+        """Feed one evdev event from the window's input monitor."""
+        steps = self._recorder.feed(code, value)
+        if not steps or self._macro_id is None:
+            return
+        if not self._controller.append_macro_steps(self._macro_id, steps):
+            self.stop_recording()
+            self._on_toast(
+                "Recording stopped: the macro is full (500 steps). "
+                "Delete some steps to record more.",
+                "warning",
+            )
+
+    def _on_record_clicked(self, _button: Gtk.Button) -> None:
+        if self._recorder.is_recording:
+            self.stop_recording()
+        else:
+            self.start_recording()
+
+    def _sync_recording_ui(self) -> None:
+        recording = self._recorder.is_recording
+        if recording:
+            set_widget_icon(self._record_icon, "media-playback-stop-symbolic")
+            self._record_label.set_text("Stop")
+            self._record_button.add_css_class("suggested-action")
+            self._steps_group.set_description(
+                "Recording… type on the GK65 keyboard — steps appear as "
+                "you press keys. Click Stop when you are done."
+            )
+        else:
+            set_widget_icon(self._record_icon, "media-record-symbolic")
+            self._record_label.set_text("Record")
+            self._record_button.remove_css_class("suggested-action")
+            self._steps_group.set_description(
+                "Key presses and delays play from top to bottom."
+            )
+        # Lock editing controls while recording so steps cannot be
+        # mutated underneath the capture.
+        self._add_key_button.set_sensitive(not recording)
+        self._add_delay_button.set_sensitive(not recording)
+        self._name_row.set_sensitive(not recording)
+        self._loop_row.set_sensitive(not recording)
+        self._count_row.set_sensitive(not recording)
+        self._delete_button.set_sensitive(not recording)
+        self._record_button.set_sensitive(self._macro_id is not None)
 
     def refresh(self) -> None:
         if self._macro_id is None:
@@ -185,21 +279,25 @@ class MacroEditor(Adw.Bin):
         prefix.set_width_chars(2)
         row.add_prefix(prefix)
 
+        editable = not self._recorder.is_recording
         up = icon_button("go-up-symbolic")
         up.add_css_class("flat")
         up.set_tooltip_text("Move step up")
-        up.set_sensitive(index > 0)
+        up.set_sensitive(editable and index > 0)
         up.connect("clicked", lambda _button: self._move_step(index, index - 1))
 
         down = icon_button("go-down-symbolic")
         down.add_css_class("flat")
         down.set_tooltip_text("Move step down")
-        down.set_sensitive(index < len(self._macro_steps()) - 1)
+        down.set_sensitive(
+            editable and index < len(self._macro_steps()) - 1
+        )
         down.connect("clicked", lambda _button: self._move_step(index, index + 1))
 
         remove = icon_button("user-trash-symbolic")
         remove.add_css_class("flat")
         remove.set_tooltip_text("Remove step")
+        remove.set_sensitive(editable)
         remove.connect("clicked", lambda _button: self._remove_step(index))
 
         row.add_suffix(up)

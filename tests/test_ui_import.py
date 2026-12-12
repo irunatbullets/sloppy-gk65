@@ -103,6 +103,45 @@ def test_macro_add_key_accepts_chooser_function_choice():
     assert len(controller.get_macro(macro.id).steps) == 1
 
 
+def test_macro_editor_recording_appends_steps():
+    """Record button flow: evdev events become steps on the macro;
+    switching macros stops recording, refreshing the same one doesn't."""
+    from gk65.application import AppController
+    from gk65.model.layout import gk65_layout
+    from gk65.storage import MemoryProfileStore
+    from gk65.ui.macro_editor import MacroEditor
+
+    controller = AppController(
+        layout=gk65_layout(), store=MemoryProfileStore()
+    )
+    macro = controller.create_macro("Recorded")
+    other = controller.create_macro("Other")
+    assert macro is not None and other is not None
+    editor = MacroEditor(controller, on_delete=lambda _id: None, on_toast=lambda *_a: None)
+    editor.set_macro(macro.id)
+
+    editor.start_recording()
+    assert editor.is_recording
+    assert editor._record_label.get_text() == "Stop"
+    # Ctrl+C then A, via record_event (evdev codes 29/46/30).
+    editor.record_event(29, 1)   # Left Ctrl down
+    editor.record_event(46, 1)   # C down
+    editor.record_event(46, 0)   # C up -> step
+    editor.record_event(29, 0)   # Ctrl up
+    editor.record_event(30, 1)   # A down
+    editor.record_event(30, 0)   # A up -> step
+    steps = controller.get_macro(macro.id).steps
+    assert [step.label for step in steps] == ["Key: Ctrl+C", "Key: A"]
+
+    # Same-macro refresh (change events re-sync the editor) keeps going.
+    editor.set_macro(macro.id)
+    assert editor.is_recording
+    # Switching macros stops recording.
+    editor.set_macro(other.id)
+    assert not editor.is_recording
+    assert editor._record_label.get_text() == "Record"
+
+
 def test_key_chooser_modifier_chips_report_with_key():
     from gk65.model.keymap import KeyFunction
     from gk65.ui.key_chooser import KeyChooserDialog

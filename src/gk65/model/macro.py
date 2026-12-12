@@ -220,6 +220,15 @@ class Macro:
         self.insert_step(len(self.steps) if index is None else index, step)
         return step
 
+    def extend_steps(self, new_steps: list[MacroStep]) -> None:
+        """Append several steps at once (macro recording), atomically."""
+        for step in new_steps:
+            if not isinstance(step, (KeyStep, DelayStep)):
+                raise MacroError("invalid macro step")
+        if len(self.steps) + len(new_steps) > MAX_STEPS:
+            raise MacroError(f"a macro can contain at most {MAX_STEPS} steps")
+        self.steps.extend(new_steps)
+
     def replace_step(self, index: int, step: MacroStep) -> None:
         self._check_index(index)
         if not isinstance(step, (KeyStep, DelayStep)):

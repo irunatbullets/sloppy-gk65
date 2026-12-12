@@ -285,11 +285,16 @@ class MainWindow(Adw.ApplicationWindow):
                 self._controller.disconnect()
         self._refresh_all()
 
-    def _on_physical_key(self, name: str, value: int) -> None:
+    def _on_physical_key(self, name: str, value: int, code: int = 0) -> None:
         """Worker-thread callback from the input monitor; marshal to GTK."""
-        GLib.idle_add(self._show_physical_key, name, value)
+        GLib.idle_add(self._show_physical_key, name, value, code)
 
-    def _show_physical_key(self, name: str, value: int) -> bool:
+    def _show_physical_key(self, name: str, value: int, code: int = 0) -> bool:
+        # Macro recording taps the same passive stream: while the
+        # macro editor is recording, events also become macro steps.
+        editor = getattr(self, "_editor", None)
+        if editor is not None and editor.is_recording:
+            editor.record_event(code, value)
         if value == 1:  # press (ignore here; repeats/releases not shown)
             self._key_event_count = getattr(self, "_key_event_count", 0) + 1
             self._last_key_label.set_text(name)
@@ -307,6 +312,9 @@ class MainWindow(Adw.ApplicationWindow):
         return False
 
     def _on_window_destroy(self, _widget) -> None:
+        editor = getattr(self, "_editor", None)
+        if editor is not None:
+            editor.stop_recording()
         monitor = getattr(self, "_input_monitor", None)
         if monitor is not None:
             monitor.stop()
