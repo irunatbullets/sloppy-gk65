@@ -25,7 +25,7 @@ from gk65.ui import KeyboardBoard, MacroEditor, MainWindow  # noqa: E402
 
 
 def test_application_identity():
-    assert APP_ID == "io.github.gk65.GK65"
+    assert APP_ID == "io.github.irunatbullets.gk65"
     assert APP_NAME == "GK65"
 
 

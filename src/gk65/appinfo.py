@@ -7,6 +7,6 @@ relying on unrelated working-tree changes.
 
 from __future__ import annotations
 
-APP_ID = "io.github.gk65.GK65"
+APP_ID = "io.github.irunatbullets.gk65"
 APP_NAME = "GK65"
 __version__ = "0.1.0"
