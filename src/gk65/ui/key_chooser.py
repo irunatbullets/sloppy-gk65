@@ -117,7 +117,6 @@ class KeyChooserDialog(Adw.Dialog):
         scrolled.set_vexpand(True)
 
         self._list = Gtk.ListBox()
-        self._list.set_search_entry(self._search)
         self._list.set_selection_mode(Gtk.SelectionMode.NONE)
         self._list.add_css_class("boxed-list")
         self._list.set_margin_top(2)
