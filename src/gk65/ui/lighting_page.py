@@ -47,7 +47,7 @@ class PaletteSelector(Gtk.Box):
         selected: int = 0,
         on_selected: Callable[[int], None] | None = None,
     ) -> None:
-        super().__init__(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+        super().__init__(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         self._on_selected = on_selected
         self._buttons: list[Gtk.ToggleButton] = []
         self._updating = False
@@ -61,7 +61,7 @@ class PaletteSelector(Gtk.Box):
                 button.set_group(group)
             button.set_tooltip_text(name)
             swatch = Gtk.Box()
-            swatch.set_size_request(18, 18)
+            swatch.set_size_request(22, 22)
             swatch.add_css_class("swatch")
             swatch.add_css_class(css)
             button.set_child(swatch)
@@ -118,7 +118,11 @@ class KeyColorDialog(Adw.Dialog):
         self.set_content_height(240)
 
         toolbar = Adw.ToolbarView()
-        toolbar.add_top_bar(Adw.HeaderBar())
+        header = Adw.HeaderBar()
+        header.set_title_widget(Adw.WindowTitle(title=f"Colour for {key_label}"))
+        header.set_show_start_title_buttons(False)
+        header.set_show_end_title_buttons(False)
+        toolbar.add_top_bar(header)
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         box.set_margin_top(12)
@@ -296,6 +300,7 @@ class LightingPage(Gtk.Box):
         for effect in LED_EFFECTS:
             button = Gtk.ToggleButton(label=effect.name)
             button.add_css_class("pill")
+            button.add_css_class("effect-preset")
             button.set_tooltip_text(f"Lighting mode {effect.mode}: {effect.name}")
             button.connect("clicked", self._on_preset_clicked, effect.mode)
             self._preset_buttons[effect.mode] = button
@@ -336,8 +341,7 @@ class LightingPage(Gtk.Box):
         self._brightness = Gtk.Scale.new_with_range(
             Gtk.Orientation.HORIZONTAL, 0, MAX_BRIGHTNESS, 1
         )
-        self._brightness.set_draw_value(True)
-        self._brightness.set_value_pos(Gtk.PositionType.RIGHT)
+        self._brightness.set_draw_value(False)
         self._brightness.set_hexpand(True)
         self._brightness.set_size_request(180, -1)
         self._brightness.connect("value-changed", self._on_brightness_changed)
@@ -349,8 +353,7 @@ class LightingPage(Gtk.Box):
         self._speed = Gtk.Scale.new_with_range(
             Gtk.Orientation.HORIZONTAL, 0, MAX_SPEED, 1
         )
-        self._speed.set_draw_value(True)
-        self._speed.set_value_pos(Gtk.PositionType.RIGHT)
+        self._speed.set_draw_value(False)
         self._speed.set_hexpand(True)
         self._speed.set_size_request(180, -1)
         self._speed.connect("value-changed", self._on_speed_changed)

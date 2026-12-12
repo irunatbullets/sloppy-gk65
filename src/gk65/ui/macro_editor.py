@@ -71,11 +71,12 @@ class MacroEditor(Adw.Bin):
             description="Key presses and delays play from top to bottom.",
         )
         add_key_button = Gtk.Button(label="Add Key")
-        add_key_button.add_css_class("flat")
+        add_key_button.add_css_class("pill")
+        add_key_button.add_css_class("suggested-action")
         add_key_button.set_tooltip_text("Append a key press")
         add_key_button.connect("clicked", self._on_add_key)
         add_delay_button = Gtk.Button(label="Add Delay")
-        add_delay_button.add_css_class("flat")
+        add_delay_button.add_css_class("pill")
         add_delay_button.set_tooltip_text("Append a pause")
         add_delay_button.connect("clicked", self._on_add_delay)
         header_buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
@@ -85,6 +86,7 @@ class MacroEditor(Adw.Bin):
 
         self._delete_button = Gtk.Button(label="Delete Macro")
         self._delete_button.add_css_class("destructive-action")
+        self._delete_button.add_css_class("pill")
         self._delete_button.set_halign(Gtk.Align.START)
         self._delete_button.connect("clicked", self._on_delete_clicked)
 
@@ -166,7 +168,7 @@ class MacroEditor(Adw.Bin):
     def _build_step_row(self, index: int, step: MacroStep) -> Adw.ActionRow:
         row = Adw.ActionRow(title=step.label)
         prefix = Gtk.Label(label=f"{index + 1}")
-        prefix.add_css_class("dim-label")
+        prefix.add_css_class("step-number")
         prefix.set_width_chars(2)
         row.add_prefix(prefix)
 

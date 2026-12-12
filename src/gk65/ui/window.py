@@ -104,6 +104,7 @@ class MainWindow(Adw.ApplicationWindow):
 
         self._apply_button = Gtk.Button(label="Send Layout to Keyboard")
         self._apply_button.add_css_class("suggested-action")
+        self._apply_button.add_css_class("pill")
         self._apply_button.set_tooltip_text(
             "Save the selected local profile and send it to the keyboard "
             "(hardware writes require explicit approval; read-back is not supported)"
@@ -240,20 +241,23 @@ class MainWindow(Adw.ApplicationWindow):
         self._delete_layout_btn.connect("clicked", self._on_delete_layout)
         bar.append(self._delete_layout_btn)
 
-        rename_btn = Gtk.Button(label="Rename")
+        rename_btn = Gtk.Button.new_from_icon_name("document-edit-symbolic")
         rename_btn.add_css_class("flat")
+        rename_btn.set_tooltip_text("Rename profile")
         rename_btn.connect("clicked", self._on_rename_layout)
         bar.append(rename_btn)
         self._rename_layout_btn = rename_btn
 
-        copy_btn = Gtk.Button(label="Duplicate…")
+        copy_btn = Gtk.Button.new_from_icon_name("edit-copy-symbolic")
         copy_btn.add_css_class("flat")
+        copy_btn.set_tooltip_text("Duplicate profile")
         copy_btn.connect("clicked", self._on_duplicate_layout)
         bar.append(copy_btn)
         self._duplicate_layout_btn = copy_btn
 
-        reset_layout_btn = Gtk.Button(label="Reset")
+        reset_layout_btn = Gtk.Button.new_from_icon_name("view-refresh-symbolic")
         reset_layout_btn.add_css_class("flat")
+        reset_layout_btn.set_tooltip_text("Reset profile to factory assignments")
         reset_layout_btn.connect("clicked", self._on_reset_layout)
         bar.append(reset_layout_btn)
         self._reset_layout_btn = reset_layout_btn
@@ -273,6 +277,7 @@ class MainWindow(Adw.ApplicationWindow):
         sidebar.set_size_request(190, -1)
 
         self._nav_list = Gtk.ListBox()
+        self._nav_list.set_vexpand(True)
         self._nav_list.add_css_class("navigation-sidebar")
         self._nav_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
         self._nav_list.connect("row-selected", self._on_nav_selected)
@@ -376,8 +381,11 @@ class MainWindow(Adw.ApplicationWindow):
             "toggled", self._on_layer_toggled, LAYER_BASE
         )
         self._fn_layer_button.connect("toggled", self._on_layer_toggled, LAYER_FN)
-        layer_row.append(self._base_layer_button)
-        layer_row.append(self._fn_layer_button)
+        layer_link = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        layer_link.add_css_class("linked")
+        layer_link.append(self._base_layer_button)
+        layer_link.append(self._fn_layer_button)
+        layer_row.append(layer_link)
         self._layer_hint = Gtk.Label(label="")
         self._layer_hint.add_css_class("dim-label")
         layer_row.append(self._layer_hint)
@@ -429,6 +437,7 @@ class MainWindow(Adw.ApplicationWindow):
         clamp.set_child(box)
         scrolled.set_child(clamp)
 
+        self._keys_page = scrolled
         self._view_stack.add_titled(scrolled, "keys", "Keyboard").set_icon_name(
             "input-keyboard-symbolic"
         )
@@ -493,8 +502,8 @@ class MainWindow(Adw.ApplicationWindow):
         content_toolbar.add_top_bar(content_header)
         macro_notice = Adw.Banner(
             title=(
-                "Macros are saved in your profile and can be uploaded, but the "
-                "keyboard cannot play them yet (no confirmed key binding)"
+                "Macros are uploaded when a key is bound to one. Playback on "
+                "the keyboard is implemented but not yet verified on hardware."
             )
         )
         macro_notice.set_revealed(True)
@@ -529,6 +538,7 @@ class MainWindow(Adw.ApplicationWindow):
         content_page = Adw.NavigationPage(title="Macro", child=content_toolbar)
         split.set_content(content_page)
 
+        self._macros_page = split
         self._view_stack.add_titled(split, "macros", "Macros").set_icon_name(
             "document-edit-symbolic"
         )
@@ -542,6 +552,7 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _build_settings_page(self) -> None:
         page = Adw.PreferencesPage()
+        self._settings_page = page
 
         device_group = Adw.PreferencesGroup(title="Device")
         self._settings_device_row = Adw.ActionRow(
@@ -567,11 +578,12 @@ class MainWindow(Adw.ApplicationWindow):
         factory_row = Adw.ActionRow(
             title="Restore factory keymap",
             subtitle=(
-                "Rewrite the factory base and Fn layers on the keyboard and "
-                "commit them (requires hardware writes to be enabled)"
+                "Rewrite the factory base matrix and clear custom Fn "
+                "overrides (requires hardware writes to be enabled)"
             ),
         )
         factory_button = Gtk.Button(label="Restore")
+        self._factory_restore_button = factory_button
         factory_button.set_valign(Gtk.Align.CENTER)
         factory_button.connect("clicked", self._on_factory_restore)
         factory_row.add_suffix(factory_button)
@@ -701,6 +713,11 @@ class MainWindow(Adw.ApplicationWindow):
         kind = self._controller.status_kind
         icon_name = _STATUS_ICONS.get(kind, _STATUS_ICONS["info"])
         self._status_icon.set_from_icon_name(icon_name)
+        for css in list(self._status_icon.get_css_classes()):
+            if css.startswith("status-icon-"):
+                self._status_icon.remove_css_class(css)
+        if kind in ("success", "warning", "error"):
+            self._status_icon.add_css_class(f"status-icon-{kind}")
         self._status_label.set_text(self._controller.status_line())
 
         device = "Simulated device" if self._controller.is_mock else self._controller.device_name
@@ -737,11 +754,24 @@ class MainWindow(Adw.ApplicationWindow):
             )
 
     def _refresh_availability(self) -> None:
-        """Enable the workbench only with a keyboard and an editable profile."""
+        """Enable the workbench only with a keyboard and an editable profile.
+
+        Sensitivity is applied per page, not to the whole view stack:
+        Settings (Connect/Disconnect, factory restore) must stay reachable
+        exactly when there is no keyboard or the profile is read-only.
+        """
         keyboard_ready = self._keyboard_ready()
         locked = self._controller.active_layout_locked
         self._editable = keyboard_ready and not locked
-        self._view_stack.set_sensitive(self._editable)
+        for page in (
+            getattr(self, "_keys_page", None),
+            getattr(self, "_macros_page", None),
+            getattr(self, "_lighting_page", None),
+        ):
+            if page is not None:
+                page.set_sensitive(self._editable)
+        if getattr(self, "_factory_restore_button", None) is not None:
+            self._factory_restore_button.set_sensitive(keyboard_ready)
         # With no keyboard attached the profile controls are disabled too.
         self._profile_controls.set_sensitive(keyboard_ready)
         # The read-only Default profile can still be (re)applied to the keyboard.
@@ -802,6 +832,7 @@ class MainWindow(Adw.ApplicationWindow):
                 row.add_suffix(reset)
                 self._assignments_group.add(row)
                 self._assignment_rows.append(row)
+        self._assignments_group.set_visible(bool(self._assignment_rows))
 
     def _reset_single_key(self, matrix_index: int, layer: str) -> None:
         if self._controller.reset_key(matrix_index, layer):
@@ -941,8 +972,16 @@ class MainWindow(Adw.ApplicationWindow):
             self._controller.assign_key(matrix_index, keycode, layer)
 
     def _on_reset_remaps(self, _button: Gtk.Button | None) -> None:
+        was_modified = (
+            not self._controller.active_layout_locked
+            and self._controller.keymap.is_modified
+        )
         self._controller.reset_all_remaps()
-        self._toast("All remaps reset")
+        if was_modified:
+            self._toast("All remaps reset")
+            self._refresh_all()
+        else:
+            self._toast(self._controller.status, self._controller.status_kind)
 
     def _on_undo(self, _button: Gtk.Button | None) -> None:
         if self._controller.undo():

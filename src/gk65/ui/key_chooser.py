@@ -105,6 +105,7 @@ class KeyChooserDialog(Adw.Dialog):
         content.set_margin_end(12)
 
         self._search = Gtk.SearchEntry()
+        self._search.add_css_class("pill")
         self._search.set_placeholder_text("Search keys…")
         self._search.set_hexpand(True)
         self._search.connect("search-changed", self._on_search_changed)
@@ -234,6 +235,7 @@ class KeyChooserDialog(Adw.Dialog):
                 )
                 if self._current is not None and function == self._current:
                     check = Gtk.Image.new_from_icon_name("object-select-symbolic")
+                    check.add_css_class("current-check")
                     row.add_suffix(check)
                 self._function_rows.append((row, function))
                 self._all_rows.append(row)

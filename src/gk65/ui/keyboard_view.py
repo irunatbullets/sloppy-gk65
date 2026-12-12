@@ -27,7 +27,7 @@ from ..model.layout import KeyDefinition  # noqa: E402
 
 SelectCallback = Callable[[int], None]
 
-_RADIUS = 5.0
+_RADIUS = 8.0
 
 
 def _rounded_rectangle(
@@ -83,6 +83,10 @@ class KeyboardBoard(Gtk.DrawingArea):
             drag.set_button(1)
             drag.connect("drag-update", self._on_drag_update)
             self.add_controller(drag)
+        motion = Gtk.EventControllerMotion()
+        motion.connect("motion", self._on_motion)
+        motion.connect("leave", self._on_hover_leave)
+        self.add_controller(motion)
 
     @property
     def preview_mode(self) -> str:
@@ -107,7 +111,7 @@ class KeyboardBoard(Gtk.DrawingArea):
     # ------------------------------------------------------------------
     def _scale(self, width: int, height: int) -> tuple[float, float, float]:
         """Return scale and translation that fit the layout inside the widget."""
-        margin = 6.0
+        margin = 10.0
         available_w = max(width - margin * 2, 1)
         available_h = max(height - margin * 2, 1)
         scale = min(
@@ -201,8 +205,19 @@ class KeyboardBoard(Gtk.DrawingArea):
                 fill = palette["default_fill"]
                 border = palette["default_border"]
 
+            # Soft drop shadow, then the keycap face with a light gradient.
+            _rounded_rectangle(cr, key.x, key.y + 1.5, key.width, key.height, _RADIUS)
+            cr.set_source_rgba(0.0, 0.0, 0.0, 0.10)
+            cr.fill()
             _rounded_rectangle(cr, key.x, key.y, key.width, key.height, _RADIUS)
             cr.set_source_rgba(*fill)
+            cr.fill_preserve()
+            sheen = cr.create_linear_gradient(
+                key.x, key.y, key.x, key.y + key.height
+            )
+            sheen.add_color_stop_rgba(0.0, 1.0, 1.0, 1.0, 0.10)
+            sheen.add_color_stop_rgba(0.5, 1.0, 1.0, 1.0, 0.0)
+            cr.set_source(sheen)
             cr.fill_preserve()
             cr.set_source_rgba(*border)
             cr.set_line_width(1.0)
@@ -302,6 +317,12 @@ class KeyboardBoard(Gtk.DrawingArea):
                     red = green = blue = 0.05
 
             alpha = 0.92 * intensity if intensity else 0.05
+            if intensity > 0.35:
+                _rounded_rectangle(
+                    cr, key.x - 2, key.y - 2, key.width + 4, key.height + 4, _RADIUS + 2
+                )
+                cr.set_source_rgba(red, green, blue, 0.15)
+                cr.fill()
             _rounded_rectangle(cr, key.x, key.y, key.width, key.height, _RADIUS)
             cr.set_source_rgba(red, green, blue, alpha)
             cr.fill_preserve()
@@ -405,6 +426,18 @@ class KeyboardBoard(Gtk.DrawingArea):
     # ------------------------------------------------------------------
     # Interaction
     # ------------------------------------------------------------------
+    def _on_motion(self, _controller, x: float, y: float) -> None:
+        key = self.key_at(x, y)
+        index = key.matrix_index if key is not None else None
+        if index != self._highlight:
+            self._highlight = index
+            self.queue_draw()
+
+    def _on_hover_leave(self, _controller) -> None:
+        if self._highlight is not None:
+            self._highlight = None
+            self.queue_draw()
+
     def _on_pressed(
         self, _gesture: Gtk.GestureClick, _n_press: int, x: float, y: float
     ) -> None:
