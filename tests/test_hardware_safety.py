@@ -106,6 +106,20 @@ def test_fn_overrides_are_sent_sparse_to_hardware(monkeypatch):
     ]
 
 
+def test_apply_refuses_unencodable_assignment_before_any_write(monkeypatch):
+    monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
+    backend = FakeHardwareBackend()
+    app = AppController(
+        layout=gk65_layout(), backend=backend, store=MemoryLayoutStore()
+    )
+    # VK 0x6C (Num Separator) has no HID mapping in the OEM table:
+    # it can be stored in a profile but must never be sent.
+    assert app.keymap.set_key(22, 0x6C) is None
+    assert not app.apply()
+    assert backend.writes == []
+    assert "Refusing to send" in (app.last_error or "")
+
+
 def test_factory_restore_writes_both_layers(monkeypatch):
     monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
     backend = FakeHardwareBackend()

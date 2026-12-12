@@ -130,7 +130,9 @@ _CATALOG: tuple[Keycode, ...] = (
     ),
     _key(0x6A, "Num *", "Keypad", "Num*"),
     _key(0x6B, "Num +", "Keypad", "Num+"),
-    _key(0x6C, "Num Separator", "Keypad", "Num,"),
+    # Not assignable: the OEM VK->HID table (0x59ceb8) has no entry
+    # for VK_SEPARATOR (0x6C), so it cannot be encoded for the keyboard.
+    _key(0x6C, "Num Separator", "Keypad", "Num,", assignable=False),
     _key(0x6D, "Num -", "Keypad", "Num-"),
     _key(0x6E, "Num .", "Keypad", "Num."),
     _key(0x6F, "Num /", "Keypad", "Num/"),

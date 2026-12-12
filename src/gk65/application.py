@@ -1085,6 +1085,26 @@ class AppController:
                     physical_indices,
                 )
             )
+        # Pre-validate every keymap payload before anything is sent:
+        # an unencodable assignment (unknown VK/media/hardware code)
+        # must abort the whole apply, not fail after lighting/macros
+        # have already been written to the keyboard.
+        try:
+            from . import transport as _transport
+
+            for layer_name, assignments, phys_indices in layers:
+                _transport.build_layer_payload(
+                    layer_name, assignments, phys_indices
+                )
+        except Exception as exc:
+            self._last_error = (
+                f"Refusing to send: {exc} "
+                "Fix the offending assignment and try again; "
+                "nothing was written to the keyboard."
+            )
+            self._set_status(self._last_error, "error")
+            self._notify("apply")
+            return False
         written: list[str] = []
         current = "lighting"
         _LOG.info(
