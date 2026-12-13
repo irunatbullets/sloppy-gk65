@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from .commands import ServiceError, dispatch
+from .recorder import RecordingSession
 from .snapshot import build_snapshot
 
 
@@ -63,6 +64,7 @@ class ServiceServer:
         self._clients_lock = threading.Lock()
         self._listener: socket.socket | None = None
         self._thread: threading.Thread | None = None
+        self._recording_session = RecordingSession()
         self._unsubscribe = controller.subscribe(self._on_change)
 
     # -- lifecycle ------------------------------------------------------
@@ -159,7 +161,12 @@ class ServiceServer:
                 if method == "get_snapshot":
                     result: Any = build_snapshot(self._controller)
                 elif isinstance(method, str):
-                    result = dispatch(self._controller, method, params)
+                    result = dispatch(
+                        self._controller,
+                        method,
+                        params,
+                        recording_session=self._recording_session,
+                    )
                 else:
                     raise ServiceError("missing method")
         except ServiceError as exc:
@@ -172,6 +179,8 @@ class ServiceServer:
 
     # -- change broadcast ---------------------------------------------------
     def _on_change(self, event: Any) -> None:
+        if event.kind == "physical_key":
+            self._recording_session.feed(event.key_code or 0, event.key_value or 0)
         event_payload = {
             "kind": event.kind,
             "macro_id": event.macro_id,

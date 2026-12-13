@@ -34,19 +34,27 @@ def _ok_response(ok: bool) -> dict[str, Any]:
     return {"ok": bool(ok)}
 
 
-def dispatch(controller: Any, method: str, params: Mapping[str, Any]) -> Any:
+def dispatch(
+    controller: Any,
+    method: str,
+    params: Mapping[str, Any],
+    *,
+    recording_session: Any = None,
+) -> Any:
     """Run one whitelisted controller operation; return JSON-able data."""
     if not isinstance(params, Mapping):
         raise ServiceError("params must be an object")
     try:
-        return _dispatch(controller, method, params)
+        return _dispatch(controller, method, params, recording_session)
     except ServiceError:
         raise
     except Exception as exc:  # controller/model validation errors
         raise ServiceError(str(exc)) from exc
 
 
-def _dispatch(controller: Any, method: str, params: Mapping[str, Any]) -> Any:
+def _dispatch(
+    controller: Any, method: str, params: Mapping[str, Any], recording_session: Any = None
+) -> Any:
     # -- connection / device -------------------------------------------
     if method == "connect":
         return _ok_response(controller.connect())
@@ -136,7 +144,10 @@ def _dispatch(controller: Any, method: str, params: Mapping[str, Any]) -> Any:
         macro = controller.create_macro(params.get("name"))
         return {"ok": macro is not None, "macro": None if macro is None else macro.to_dict()}
     if method == "delete_macro":
-        return _ok_response(controller.delete_macro(str(_required_param(params, "macro_id"))))
+        macro_id = str(_required_param(params, "macro_id"))
+        if recording_session is not None and recording_session.macro_id == macro_id:
+            recording_session.discard()
+        return _ok_response(controller.delete_macro(macro_id))
     if method == "rename_macro":
         return _ok_response(
             controller.rename_macro(
@@ -192,6 +203,20 @@ def _dispatch(controller: Any, method: str, params: Mapping[str, Any]) -> Any:
         )
     if method == "clear_macro_steps":
         return _ok_response(controller.clear_macro_steps(str(_required_param(params, "macro_id"))))
+    if method == "start_recording":
+        if recording_session is None:
+            raise ServiceError("recording is not available in this session")
+        if recording_session.is_recording:
+            return {"ok": False, "steps_added": 0}
+        recording_session.start(
+            str(_required_param(params, "macro_id")),
+            record_hold=bool(params.get("record_hold", False)),
+        )
+        return {"ok": True, "steps_added": 0}
+    if method == "stop_recording":
+        if recording_session is None:
+            raise ServiceError("recording is not available in this session")
+        return recording_session.stop(controller)
 
     # -- profiles / layouts -------------------------------------------------
     if method == "select_layout":

@@ -129,6 +129,31 @@ class _LineReader:
         return line + b"\n" if line else line
 
 
+def test_recording_session_appends_steps_on_stop():
+    from gk65.service.recorder import RecordingSession
+
+    controller = _controller()
+    macro = controller.create_macro("Recorded")
+    assert macro is not None
+
+    session = RecordingSession()
+    result = dispatch(
+        controller,
+        "start_recording",
+        {"macro_id": macro.id},
+        recording_session=session,
+    )
+    assert result == {"ok": True, "steps_added": 0}
+    # evdev 30 = A: press at t=0, release at t=50ms (quick hold stamps 10ms).
+    session.feed(30, 1, now=0.0)
+    session.feed(30, 0, now=0.05)
+    result = dispatch(controller, "stop_recording", {}, recording_session=session)
+    assert result == {"ok": True, "steps_added": 1}
+    steps = controller.get_macro(macro.id).steps
+    assert [step.keycode for step in steps] == [0x41]
+    assert steps[0].hold_ms == 10
+
+
 def _read_until_id(file, wanted_id):
     """Read frames until the reply for ``wanted_id`` arrives, collecting
     any change-event frames seen on the way."""
