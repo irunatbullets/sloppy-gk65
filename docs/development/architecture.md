@@ -107,19 +107,46 @@ writes keep their existing safety gates: the daemon respects
 `{"confirmed": true}` (the QML confirmation dialog plays the role of
 the GTK one).
 
-## Adding the Quickshell frontend (next step, not yet done)
+## Quickshell frontend (vertical slice, in progress)
 
-Plan, mirroring Dux Modular Shell's shape:
+Branch `feat/quickshell-frontend`. The QML config lives in
+`quickshell/`; `DCommon` there is a symlink to the vendored
+`dux-qml-common` submodule (Material 3 Expressive widgets shared
+across the Dux suite) — clone with `git submodule update --init`.
 
-1. QML app (`shell.qml` + components) loads on dux-qt-base
-   (`libdux-qt-base.so.0`, the Dux Labs Quickshell fork) via a small
-   Python `ctypes` launcher calling `dqb_main` with a fixed `-p`
-   config path — no `qs` binary required.
-2. The launcher (or QML `Process`) spawns `python -m gk65.service`
-   as a child; QML connects with Quickshell's `Socket` to the
-   daemon's Unix socket, renders from snapshots, and sends commands.
-   Reconnect with backoff if the daemon restarts.
-3. The GTK app is unchanged: same controller, in-process.
+Run it (requires `libdux-qt-base.so.0` from the Dux Labs repo):
 
-The GTK app remains the reference frontend; the daemon and snapshot
-schema are covered by `tests/test_service.py`.
+```bash
+gk65-quickshell                    # hardware daemon + QML window
+gk65-quickshell --backend mock     # simulated device
+gk65-quickshell --no-daemon        # attach to a running gk65.service
+```
+
+Or, with the daemon already running: `qs -p quickshell/shell.qml`.
+
+How it fits together, mirroring Dux Modular Shell's own shape:
+
+1. `gk65.quickshell_app` (the `gk65-quickshell` entry point) spawns
+   `python -m gk65.service` as a child process, then loads
+   dux-qt-base via ctypes (`dqb_main`, fixed `-p shell.qml`) so the
+   QML runs in-process under the app's own name — no `qs` binary.
+2. `ServiceClient.qml` connects to the daemon's Unix socket
+   (Quickshell `Socket` + `SplitParser`), holds the latest
+   snapshot, forwards `physical_key` events, and reconnects if the
+   daemon restarts.
+3. Theming follows Dux: widgets are `qs.DCommon.Widgets`; colors
+   come from the DMS matugen palette
+   (`~/.cache/DankMaterialShell/dms-colors.json`, watched live by
+   `Theme.qml`) injected into DCommon's `Style` singleton. Missing
+   palette entries fall back to Style's Material 3 defaults.
+4. Layout follows the Dux settings pattern (sidebar `DNavListItem`s,
+   `SettingsPage`/`SettingsCard`/`SettingsRow` content, bottom-sheet
+   pickers) rather than mirroring the GNOME window. Currently
+   implemented: the Keys page (board, layer switch, assignment
+   rows + bottom-sheet keycode picker, live readout, send). Macros,
+   Lighting, and Settings pages are next.
+
+The GTK app remains the reference frontend and its AppImage build
+is unchanged — `service/` and `quickshell/` are not in the GNOME
+AppImage. The daemon/snapshot/launcher layers are covered by
+`tests/test_service.py` and `tests/test_quickshell_launcher.py`.
