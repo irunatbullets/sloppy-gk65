@@ -23,6 +23,46 @@ Item {
     property bool holdTimes: false
     property bool selectingNew: false
     property int delayMs: 100
+    property int addKeyFilterIndex: 0
+    property var addKeyModifiers: []
+
+    readonly property var addKeyFilterModel: {
+        const all = snapshot?.keycodes ?? [];
+        const counts = {};
+        const order = [];
+        for (const entry of all) {
+            if (!(entry.group in counts)) {
+                counts[entry.group] = 0;
+                order.push(entry.group);
+            }
+            counts[entry.group]++;
+        }
+        return [{ "label": "All", "count": all.length }, ...order.map(group => ({ "label": group, "count": counts[group] }))];
+    }
+
+    readonly property var addKeySections: {
+        const all = snapshot?.keycodes ?? [];
+        const filter = page.addKeyFilterModel[page.addKeyFilterIndex]?.label ?? "All";
+        const query = (addKeySearch.text ?? "").trim().toLowerCase();
+        const byGroup = {};
+        const order = [];
+        for (const entry of all) {
+            if (filter !== "All" && entry.group !== filter)
+                continue;
+            if (query !== "" && !entry.label.toLowerCase().includes(query))
+                continue;
+            if (!(entry.group in byGroup)) {
+                byGroup[entry.group] = [];
+                order.push(entry.group);
+            }
+            byGroup[entry.group].push(entry);
+        }
+        return order.map(group => ({ "group": group, "entries": byGroup[group] }));
+    }
+
+    function toggleAddKeyModifier(code) {
+        page.addKeyModifiers = page.addKeyModifiers.includes(code) ? page.addKeyModifiers.filter(c => c !== code) : [...page.addKeyModifiers, code];
+    }
     property string pendingDeleteId: ""
 
     function macroById(id) {
@@ -340,13 +380,27 @@ Item {
                                 variant: "tonal"
                                 iconName: "add"
                                 text: "Add Key"
-                                onClicked: addKeyDialog.opened = true
+                                onClicked: {
+                                    page.addKeyFilterIndex = 0;
+                                    addKeySearch.text = "";
+                                    page.addKeyModifiers = [];
+                                    addKeyDialog.opened = true;
+                                }
+                            }
+
+                            CircleStepper {
+                                anchors.verticalCenter: parent.verticalCenter
+                                minimum: 10
+                                maximum: 60000
+                                step: 10
+                                suffix: " ms"
+                                Component.onCompleted: value = page.delayMs
+                                onValueChanged: page.delayMs = value
                             }
 
                             DButton {
                                 buttonHeight: 32
                                 variant: "tonal"
-                                iconName: "add"
                                 text: "Add Delay"
                                 onClicked: page.client.request("add_macro_delay", { "macro_id": page.selectedMacroId, "duration_ms": page.delayMs })
                             }
@@ -454,46 +508,18 @@ Item {
                         }
                     }
 
-                    Row {
-                        width: parent.width
-                        spacing: Style.spacingS
-
-                        StyledText {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "Delay:"
-                            color: Style.surfaceVariantText
-                            font.pixelSize: Style.fontSizeSmall
-                        }
-
-                        CircleStepper {
-                            anchors.verticalCenter: parent.verticalCenter
-                            minimum: 10
-                            maximum: 60000
-                            step: 10
-                            suffix: " ms"
-                            Component.onCompleted: value = page.delayMs
-                            onValueChanged: page.delayMs = value
-                        }
-
-                        Item {
-                            width: 1
-                            height: 1
-                        }
-
-                        DButton {
-                            anchors.verticalCenter: parent.verticalCenter
-                            variant: "tonal"
-                            danger: true
-                            iconName: "delete"
-                            text: "Delete Macro"
-                            onClicked: {
-                                page.pendingDeleteId = page.selectedMacroId;
-                                deleteDialog.opened = true;
-                            }
+                    DButton {
+                        variant: "tonal"
+                        danger: true
+                        iconName: "delete"
+                        text: "Delete Macro"
+                        onClicked: {
+                            page.pendingDeleteId = page.selectedMacroId;
+                            deleteDialog.opened = true;
                         }
                     }
+                    }
                 }
-            }
 
             // Empty state.
             Column {
@@ -559,41 +585,101 @@ Item {
                 placeholderText: "Search keys"
             }
 
-            Flow {
+            DFilterChips {
                 width: parent.width
+                model: page.addKeyFilterModel
+                currentIndex: page.addKeyFilterIndex
+                onSelectionChanged: index => page.addKeyFilterIndex = index
+            }
+
+            Row {
                 spacing: Style.spacingS
 
-                Repeater {
-                    model: page.snapshot?.keycodes ?? []
+                StyledText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Hold:"
+                    color: Style.surfaceVariantText
+                    font.pixelSize: Style.fontSizeSmall
+                }
 
-                    Rectangle {
+                Repeater {
+                    model: [
+                        { "label": "Ctrl", "code": 0x11 },
+                        { "label": "Shift", "code": 0x10 },
+                        { "label": "Alt", "code": 0x12 },
+                        { "label": "Win", "code": 0x5B }
+                    ]
+
+                    DButton {
                         required property var modelData
 
-                        width: Math.max(64, Math.floor((parent.width - 5 * Style.spacingS) / 6))
-                        height: 32
-                        radius: Style.cornerRadiusFull
-                        color: addKeyMouse.containsMouse ? Style.secondaryContainer : Style.surfaceContainer
-                        visible: addKeySearch.text === "" || modelData.label.toLowerCase().includes(addKeySearch.text.toLowerCase())
+                        buttonHeight: 30
+                        variant: page.addKeyModifiers.includes(modelData.code) ? "filled" : "outlined"
+                        text: modelData.label
+                        onClicked: page.toggleAddKeyModifier(modelData.code)
+                    }
+                }
+            }
+
+            Column {
+                width: parent.width
+                spacing: Style.spacingL
+
+                Repeater {
+                    model: page.addKeySections
+
+                    Column {
+                        id: addKeySection
+
+                        required property var modelData
+
+                        width: parent.width
+                        spacing: Style.spacingS
 
                         StyledText {
-                            anchors.centerIn: parent
-                            width: parent.width - 12
-                            horizontalAlignment: Text.AlignHCenter
-                            elide: Text.ElideRight
-                            text: parent.modelData.label
-                            color: Style.surfaceText
-                            font.pixelSize: Style.fontSizeSmall
+                            text: addKeySection.modelData.group
+                            color: Style.primary
+                            font.pixelSize: Style.fontSizeMedium
+                            font.weight: Style.fontWeightMedium
                         }
 
-                        MouseArea {
-                            id: addKeyMouse
+                        Flow {
+                            width: parent.width
+                            spacing: Style.spacingS
 
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                page.client.request("add_macro_key", { "macro_id": page.selectedMacroId, "keycode": parent.modelData.code });
-                                addKeyDialog.opened = false;
+                            Repeater {
+                                model: addKeySection.modelData.entries
+
+                                Rectangle {
+                                    required property var modelData
+
+                                    width: Math.max(64, Math.floor((parent.width - 5 * Style.spacingS) / 6))
+                                    height: 32
+                                    radius: Style.cornerRadiusFull
+                                    color: addKeyMouse.containsMouse ? Style.secondaryContainer : Style.surfaceContainer
+
+                                    StyledText {
+                                        anchors.centerIn: parent
+                                        width: parent.width - 12
+                                        horizontalAlignment: Text.AlignHCenter
+                                        elide: Text.ElideRight
+                                        text: parent.modelData.label
+                                        color: Style.surfaceText
+                                        font.pixelSize: Style.fontSizeSmall
+                                    }
+
+                                    MouseArea {
+                                        id: addKeyMouse
+
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            page.client.request("add_macro_key", { "macro_id": page.selectedMacroId, "keycode": parent.modelData.code, "modifiers": page.addKeyModifiers });
+                                            addKeyDialog.opened = false;
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -662,14 +748,15 @@ Item {
         property int minimum: 0
         property int maximum: 9999
         property int step: 1
-        property string suffix: "×"
+        property string suffix: ""
 
         spacing: Style.spacingS
 
         DActionButton {
             anchors.verticalCenter: parent.verticalCenter
             iconName: "remove"
-            backgroundColor: Style.surfaceContainerHigh
+            backgroundColor: Style.secondaryContainer
+            iconColor: Style.onSecondaryContainer
             tooltipText: "Decrease"
             enabled: stepperRoot.value > stepperRoot.minimum
             onClicked: stepperRoot.value = Math.max(stepperRoot.minimum, stepperRoot.value - stepperRoot.step)
@@ -692,7 +779,8 @@ Item {
         DActionButton {
             anchors.verticalCenter: parent.verticalCenter
             iconName: "add"
-            backgroundColor: Style.surfaceContainerHigh
+            backgroundColor: Style.secondaryContainer
+            iconColor: Style.onSecondaryContainer
             tooltipText: "Increase"
             enabled: stepperRoot.value < stepperRoot.maximum
             onClicked: stepperRoot.value = Math.min(stepperRoot.maximum, stepperRoot.value + stepperRoot.step)
