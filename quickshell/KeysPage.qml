@@ -37,11 +37,25 @@ DFlickable {
         return [{ "label": "All", "count": all.length }, ...order.map(group => ({ "label": group, "count": counts[group] }))];
     }
 
-    readonly property var filteredKeycodes: {
+    // Filtered keycodes grouped by type, for headed picker sections.
+    readonly property var pickerSections: {
         const all = snapshot?.keycodes ?? [];
         const filter = page.pickerFilterModel[page.pickerFilterIndex]?.label ?? "All";
         const query = (pickerSearch.text ?? "").trim().toLowerCase();
-        return all.filter(entry => (filter === "All" || entry.group === filter) && (query === "" || entry.label.toLowerCase().includes(query)));
+        const byGroup = {};
+        const order = [];
+        for (const entry of all) {
+            if (filter !== "All" && entry.group !== filter)
+                continue;
+            if (query !== "" && !entry.label.toLowerCase().includes(query))
+                continue;
+            if (!(entry.group in byGroup)) {
+                byGroup[entry.group] = [];
+                order.push(entry.group);
+            }
+            byGroup[entry.group].push(entry);
+        }
+        return order.map(group => ({ "group": group, "entries": byGroup[group] }));
     }
     property string lastKeyName: "—"
     property int keyPressCount: 0
@@ -766,6 +780,7 @@ DFlickable {
         embedded: false
         opened: false
         maximumWidth: 640
+        maximumHeight: 620
         title: `Assign ${page.pickerLayer === "fn" ? "Fn" : "Base"} key`
         onRejected: opened = false
 
@@ -778,57 +793,75 @@ DFlickable {
 
                 width: parent.width
                 placeholderText: "Search keys"
-                onTextChanged: pickerGrid.contentY = 0
             }
 
             DFilterChips {
                 width: parent.width
                 model: page.pickerFilterModel
                 currentIndex: page.pickerFilterIndex
-                onSelectionChanged: index => {
-                    page.pickerFilterIndex = index;
-                    pickerGrid.contentY = 0;
-                }
+                onSelectionChanged: index => page.pickerFilterIndex = index
             }
 
-            DGridView {
-                id: pickerGrid
-
+            Column {
                 width: parent.width
-                height: 300
-                cellWidth: 104
-                cellHeight: 40
-                model: page.filteredKeycodes
+                spacing: Style.spacingL
 
-            delegate: Rectangle {
-                required property var modelData
+                Repeater {
+                    model: page.pickerSections
 
-                width: 96
-                height: 32
-                x: 4
-                y: 4
-                radius: Style.cornerRadiusFull
-                color: pickerMouse.containsMouse ? Style.secondaryContainer : Style.surfaceContainer
+                    Column {
+                        id: pickerSection
 
-                StyledText {
-                    anchors.centerIn: parent
-                    width: parent.width - 12
-                    horizontalAlignment: Text.AlignHCenter
-                    elide: Text.ElideRight
-                    text: parent.modelData.label
-                    color: Style.surfaceText
-                    font.pixelSize: Style.fontSizeSmall
+                        required property var modelData
+
+                        width: parent.width
+                        spacing: Style.spacingS
+
+                        StyledText {
+                            text: pickerSection.modelData.group
+                            color: Style.primary
+                            font.pixelSize: Style.fontSizeMedium
+                            font.weight: Style.fontWeightMedium
+                        }
+
+                        Flow {
+                            width: parent.width
+                            spacing: Style.spacingS
+
+                            Repeater {
+                                model: pickerSection.modelData.entries
+
+                                Rectangle {
+                                    required property var modelData
+
+                                    width: 96
+                                    height: 32
+                                    radius: Style.cornerRadiusFull
+                                    color: pickerMouse.containsMouse ? Style.secondaryContainer : Style.surfaceContainer
+
+                                    StyledText {
+                                        anchors.centerIn: parent
+                                        width: parent.width - 12
+                                        horizontalAlignment: Text.AlignHCenter
+                                        elide: Text.ElideRight
+                                        text: parent.modelData.label
+                                        color: Style.surfaceText
+                                        font.pixelSize: Style.fontSizeSmall
+                                    }
+
+                                    MouseArea {
+                                        id: pickerMouse
+
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: page.assignKeycode(parent.modelData.code)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
-
-                MouseArea {
-                    id: pickerMouse
-
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: page.assignKeycode(parent.modelData.code)
-                }
-            }
             }
         }
 
