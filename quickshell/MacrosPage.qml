@@ -68,6 +68,13 @@ Item {
     }
 
     Connections {
+        target: page
+        function onMacroChanged() {
+            loopCountStepper.value = page.macro?.loop_count ?? 1;
+        }
+    }
+
+    Connections {
         target: page.client
         function onSnapshotChanged() {
             const macros = page.client.snapshot?.macros ?? [];
@@ -276,10 +283,13 @@ Item {
                             title: "Times to play"
                             iconName: "schedule"
 
-                            DNumberStepper {
-                                text: `${page.macro?.loop_count ?? 1}×`
-                                onIncrement: () => page.setLoopMode("once", Math.min(9999, (page.macro?.loop_count ?? 1) + 1))
-                                onDecrement: () => page.setLoopMode("once", Math.max(1, (page.macro?.loop_count ?? 1) - 1))
+                            CircleStepper {
+                                id: loopCountStepper
+
+                                minimum: 1
+                                maximum: 9999
+                                Component.onCompleted: value = page.macro?.loop_count ?? 1
+                                onValueChanged: page.setLoopMode("once", value)
                             }
                         }
 
@@ -455,11 +465,14 @@ Item {
                             font.pixelSize: Style.fontSizeSmall
                         }
 
-                        DNumberStepper {
+                        CircleStepper {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: `${page.delayMs} ms`
-                            onIncrement: () => page.delayMs = Math.min(60000, page.delayMs + 10)
-                            onDecrement: () => page.delayMs = Math.max(10, page.delayMs - 10)
+                            minimum: 10
+                            maximum: 60000
+                            step: 10
+                            suffix: " ms"
+                            Component.onCompleted: value = page.delayMs
+                            onValueChanged: page.delayMs = value
                         }
 
                         Item {
@@ -639,6 +652,51 @@ Item {
         if (count !== undefined)
             params.count = count;
         page.client.request("set_macro_loop", params);
+    }
+
+    // Circular minus/value/plus stepper (Material icon buttons).
+    component CircleStepper: Row {
+        id: stepperRoot
+
+        property int value: 1
+        property int minimum: 0
+        property int maximum: 9999
+        property int step: 1
+        property string suffix: "×"
+
+        spacing: Style.spacingS
+
+        DActionButton {
+            anchors.verticalCenter: parent.verticalCenter
+            iconName: "remove"
+            backgroundColor: Style.surfaceContainerHigh
+            tooltipText: "Decrease"
+            enabled: stepperRoot.value > stepperRoot.minimum
+            onClicked: stepperRoot.value = Math.max(stepperRoot.minimum, stepperRoot.value - stepperRoot.step)
+        }
+
+        Item {
+            anchors.verticalCenter: parent.verticalCenter
+            width: 52
+            height: 32
+
+            StyledText {
+                anchors.centerIn: parent
+                text: `${stepperRoot.value}${stepperRoot.suffix}`
+                color: Style.surfaceText
+                font.pixelSize: Style.fontSizeMedium
+                font.weight: Style.fontWeightMedium
+            }
+        }
+
+        DActionButton {
+            anchors.verticalCenter: parent.verticalCenter
+            iconName: "add"
+            backgroundColor: Style.surfaceContainerHigh
+            tooltipText: "Increase"
+            enabled: stepperRoot.value < stepperRoot.maximum
+            onClicked: stepperRoot.value = Math.min(stepperRoot.maximum, stepperRoot.value + stepperRoot.step)
+        }
     }
 
     component RadioDot: Rectangle {
