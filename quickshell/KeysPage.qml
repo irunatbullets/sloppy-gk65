@@ -21,6 +21,28 @@ DFlickable {
 
     property int selectedMatrixIndex: -1
     property string pickerLayer: "base"
+    property int pickerFilterIndex: 0
+
+    readonly property var pickerFilterModel: {
+        const all = snapshot?.keycodes ?? [];
+        const counts = {};
+        const order = [];
+        for (const entry of all) {
+            if (!(entry.group in counts)) {
+                counts[entry.group] = 0;
+                order.push(entry.group);
+            }
+            counts[entry.group]++;
+        }
+        return [{ "label": "All", "count": all.length }, ...order.map(group => ({ "label": group, "count": counts[group] }))];
+    }
+
+    readonly property var filteredKeycodes: {
+        const all = snapshot?.keycodes ?? [];
+        const filter = page.pickerFilterModel[page.pickerFilterIndex]?.label ?? "All";
+        const query = (pickerSearch.text ?? "").trim().toLowerCase();
+        return all.filter(entry => (filter === "All" || entry.group === filter) && (query === "" || entry.label.toLowerCase().includes(query)));
+    }
     property string lastKeyName: "—"
     property int keyPressCount: 0
     property var keyHistory: []
@@ -128,6 +150,8 @@ DFlickable {
         if (page.selectedMatrixIndex < 0)
             return;
         page.pickerLayer = layer;
+        page.pickerFilterIndex = 0;
+        pickerSearch.text = "";
         pickerDialog.opened = true;
     }
 
@@ -745,13 +769,36 @@ DFlickable {
         title: `Assign ${page.pickerLayer === "fn" ? "Fn" : "Base"} key`
         onRejected: opened = false
 
-        GridView {
+        Column {
             width: parent.width
-            height: 320
-            clip: true
-            cellWidth: 104
-            cellHeight: 40
-            model: page.snapshot?.keycodes ?? []
+            spacing: Style.spacingS
+
+            DSearchField {
+                id: pickerSearch
+
+                width: parent.width
+                placeholderText: "Search keys"
+                onTextChanged: pickerGrid.contentY = 0
+            }
+
+            DFilterChips {
+                width: parent.width
+                model: page.pickerFilterModel
+                currentIndex: page.pickerFilterIndex
+                onSelectionChanged: index => {
+                    page.pickerFilterIndex = index;
+                    pickerGrid.contentY = 0;
+                }
+            }
+
+            DGridView {
+                id: pickerGrid
+
+                width: parent.width
+                height: 300
+                cellWidth: 104
+                cellHeight: 40
+                model: page.filteredKeycodes
 
             delegate: Rectangle {
                 required property var modelData
@@ -781,6 +828,7 @@ DFlickable {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: page.assignKeycode(parent.modelData.code)
                 }
+            }
             }
         }
 
