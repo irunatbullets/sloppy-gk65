@@ -176,9 +176,10 @@ ShellRoot {
                     DNavListItem {
                         width: parent.width
                         title: "Settings"
-                        subtitle: "Coming to this frontend next"
+                        subtitle: "Device, storage & diagnostics"
                         iconName: "settings"
-                        enabled: false
+                        isSelected: mainWindow.currentPage === "settings"
+                        onClicked: mainWindow.currentPage = "settings"
                     }
                 }
             }
@@ -373,6 +374,13 @@ ShellRoot {
                     LightingPage {
                         anchors.fill: parent
                         visible: mainWindow.currentPage === "lighting"
+                        client: serviceClient
+                        overlayParent: mainWindow.contentItem
+                    }
+
+                    SettingsPage {
+                        anchors.fill: parent
+                        visible: mainWindow.currentPage === "settings"
                         client: serviceClient
                         overlayParent: mainWindow.contentItem
                     }
