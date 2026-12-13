@@ -160,6 +160,10 @@ class MacroEditor(Adw.Bin):
         self._record_button.set_tooltip_text(
             "Record keys pressed on the GK65 keyboard as macro steps"
         )
+        # Never take keyboard focus: while recording, Space/Enter must
+        # reach the recorder (a focused button would re-trigger on
+        # Space and stop the capture, discarding the pending press).
+        self._record_button.set_focusable(False)
         self._record_button.connect("clicked", self._on_record_clicked)
         record_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         self._record_icon = icon_image("media-record-symbolic")
