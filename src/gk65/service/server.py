@@ -1,0 +1,226 @@
+"""Unix-socket JSON-lines service exposing AppController to frontends.
+
+Protocol (one JSON object per line):
+
+* On connect the server sends ``{"type": "hello", "snapshot": {...}}``.
+* Requests: ``{"id": n, "method": name, "params": {...}}`` — plus the
+  pseudo-method ``get_snapshot`` handled here.
+* Replies: ``{"id": n, "result": ...}`` or
+  ``{"id": n, "error": {"message": ...}}``.
+* Change events (from any controller mutation, including the live
+  keypress readout): ``{"type": "event", "event": {...},
+  "snapshot": {...}}`` broadcast to every connected client.
+
+The controller is not thread-safe, so all dispatch and snapshot
+building runs under one re-entrant lock; change notifications raised
+while a request is in flight are broadcast after that request's reply
+bookkeeping releases into the same thread (RLock), which keeps event
+order consistent per client.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import socket
+import threading
+from pathlib import Path
+from typing import Any
+
+from .commands import ServiceError, dispatch
+from .snapshot import build_snapshot
+
+
+class _Client:
+    def __init__(self, conn: socket.socket) -> None:
+        self.conn = conn
+        self._send_lock = threading.Lock()
+        self._file = conn.makefile("rwb", buffering=0)
+
+    def send(self, payload: dict[str, Any]) -> None:
+        line = (json.dumps(payload) + "\n").encode("utf-8")
+        with self._send_lock:
+            self._file.write(line)
+            self._file.flush()
+
+    def readline(self) -> bytes:
+        return self._file.readline()
+
+    def close(self) -> None:
+        try:
+            self.conn.close()
+        except OSError:
+            pass
+
+
+class ServiceServer:
+    def __init__(self, controller: Any, socket_path: str | Path) -> None:
+        self._controller = controller
+        self._socket_path = str(socket_path)
+        self._lock = threading.RLock()
+        self._clients: list[_Client] = []
+        self._clients_lock = threading.Lock()
+        self._listener: socket.socket | None = None
+        self._thread: threading.Thread | None = None
+        self._unsubscribe = controller.subscribe(self._on_change)
+
+    # -- lifecycle ------------------------------------------------------
+    def start(self) -> str:
+        """Bind the socket and accept clients on a daemon thread."""
+        path = Path(self._socket_path)
+        if path.parent and str(path.parent) not in ("", "."):
+            path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.unlink(self._socket_path)
+        except FileNotFoundError:
+            pass
+        listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        listener.bind(self._socket_path)
+        listener.listen(8)
+        listener.settimeout(0.5)
+        self._listener = listener
+        self._thread = threading.Thread(
+            target=self._accept_loop, name="gk65-service", daemon=True
+        )
+        self._thread.start()
+        return self._socket_path
+
+    def stop(self) -> None:
+        try:
+            self._unsubscribe()
+        except Exception:
+            pass
+        if self._listener is not None:
+            try:
+                self._listener.close()
+            except OSError:
+                pass
+            self._listener = None
+        with self._clients_lock:
+            clients, self._clients = self._clients, []
+        for client in clients:
+            client.close()
+        try:
+            os.unlink(self._socket_path)
+        except OSError:
+            pass
+
+    # -- client handling --------------------------------------------------
+    def _accept_loop(self) -> None:
+        assert self._listener is not None
+        while self._listener is not None:
+            try:
+                conn, _addr = self._listener.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                return
+            client = _Client(conn)
+            with self._clients_lock:
+                self._clients.append(client)
+            threading.Thread(
+                target=self._serve_client, args=(client,), daemon=True
+            ).start()
+
+    def _serve_client(self, client: _Client) -> None:
+        try:
+            with self._lock:
+                client.send(
+                    {
+                        "type": "hello",
+                        "snapshot": build_snapshot(self._controller),
+                    }
+                )
+            while True:
+                line = client.readline()
+                if not line:
+                    return
+                self._handle_line(client, line)
+        except (OSError, ValueError):
+            return
+        finally:
+            with self._clients_lock:
+                if client in self._clients:
+                    self._clients.remove(client)
+            client.close()
+
+    def _handle_line(self, client: _Client, line: bytes) -> None:
+        try:
+            request = json.loads(line.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError) as exc:
+            client.send({"id": None, "error": {"message": f"bad request: {exc}"}})
+            return
+        req_id = request.get("id")
+        method = request.get("method")
+        params = request.get("params") or {}
+        try:
+            with self._lock:
+                if method == "get_snapshot":
+                    result: Any = build_snapshot(self._controller)
+                elif isinstance(method, str):
+                    result = dispatch(self._controller, method, params)
+                else:
+                    raise ServiceError("missing method")
+        except ServiceError as exc:
+            client.send({"id": req_id, "error": {"message": str(exc)}})
+            return
+        except Exception as exc:  # never kill the daemon on one bad call
+            client.send({"id": req_id, "error": {"message": str(exc)}})
+            return
+        client.send({"id": req_id, "result": result})
+
+    # -- change broadcast ---------------------------------------------------
+    def _on_change(self, event: Any) -> None:
+        payload_event = {
+            "kind": event.kind,
+            "macro_id": event.macro_id,
+            "key_name": event.key_name,
+            "key_value": event.key_value,
+            "key_code": event.key_code,
+        }
+        with self._lock:
+            try:
+                snapshot = build_snapshot(self._controller, diagnostics=False)
+            except Exception:
+                return
+            message = {
+                "type": "event",
+                "event": payload_event,
+                "snapshot": snapshot,
+            }
+        with self._clients_lock:
+            clients = list(self._clients)
+        for client in clients:
+            try:
+                client.send(message)
+            except OSError:
+                pass
+
+
+def default_socket_path() -> str:
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if runtime:
+        return os.path.join(runtime, "gk65.sock")
+    return "/tmp/gk65.sock"
+
+
+def run_daemon(
+    socket_path: str | None = None, *, backend_name: str | None = None
+) -> int:
+    """Build a controller and serve it until interrupted."""
+    from ..bootstrap import build_controller
+
+    controller = build_controller(backend_name=backend_name, live_readout=True)
+    controller.connect()
+    controller.start_live_readout()
+    server = ServiceServer(controller, socket_path or default_socket_path())
+    server.start()
+    try:
+        while True:
+            threading.Event().wait(3600)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        controller.stop_live_readout()
+        server.stop()
+    return 0

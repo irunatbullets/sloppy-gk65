@@ -93,6 +93,7 @@ def build_controller(
     backend_name: str | None = None,
     device_path: str | None = None,
     store: object | None = None,
+    live_readout: bool = False,
 ) -> "AppController":
     """Build a fully wired controller for whichever frontend is running."""
     from .application import AppController
@@ -101,7 +102,9 @@ def build_controller(
     resolved_name = (
         backend_name or os.environ.get("GK65_BACKEND") or "hardware"
     ).strip().lower()
-    controller = AppController(store=store or make_store(), backend=backend)
+    controller = AppController(
+        store=store or make_store(), backend=backend, live_readout=live_readout
+    )
     if resolved_name != "hardware":
         seed_mock_backend(backend, controller)
     return controller
