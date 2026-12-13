@@ -444,10 +444,12 @@ Item {
                                     color: Style.surfaceContainer
 
                                     StyledText {
+                                        id: stepIndexLabel
+
                                         anchors.verticalCenter: parent.verticalCenter
                                         anchors.left: parent.left
                                         anchors.leftMargin: Style.spacingM
-                                        width: 36
+                                        width: 44
                                         text: `#${index + 1}`
                                         color: Style.surfaceVariantText
                                         font.pixelSize: Style.fontSizeSmall
@@ -455,8 +457,8 @@ Item {
 
                                     StyledText {
                                         anchors.verticalCenter: parent.verticalCenter
-                                        anchors.left: parent.left
-                                        anchors.leftMargin: Style.spacingXL
+                                        anchors.left: stepIndexLabel.right
+                                        anchors.leftMargin: Style.spacingS
                                         anchors.right: moveDownButton.left
                                         anchors.rightMargin: Style.spacingS
                                         text: page.stepLabel(modelData)
