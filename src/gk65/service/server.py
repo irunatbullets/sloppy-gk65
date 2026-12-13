@@ -241,6 +241,11 @@ def run_daemon(
 ) -> int:
     """Build a controller and serve it until interrupted."""
     _set_parent_death_signal()
+    import logging
+
+    logging.basicConfig(
+        level=logging.DEBUG if os.environ.get("GK65_DEBUG") else logging.INFO
+    )
     from ..bootstrap import build_controller
 
     controller = build_controller(backend_name=backend_name, live_readout=True)

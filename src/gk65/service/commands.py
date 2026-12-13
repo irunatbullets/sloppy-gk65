@@ -238,4 +238,13 @@ def _dispatch(
     if method == "save_profile":
         return _ok_response(controller.save_profile())
 
+    if method == "set_debug_logging":
+        import logging
+
+        enabled = bool(_required_param(params, "enabled"))
+        logging.getLogger("gk65").setLevel(
+            logging.DEBUG if enabled else logging.INFO
+        )
+        return _ok_response(True)
+
     raise ServiceError(f"unknown method: {method}")

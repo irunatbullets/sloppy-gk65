@@ -137,6 +137,20 @@ class _LineReader:
         return line + b"\n" if line else line
 
 
+def test_dispatch_set_debug_logging_toggles_logger_level():
+    import logging
+
+    controller = _controller()
+    logger = logging.getLogger("gk65")
+    try:
+        assert dispatch(controller, "set_debug_logging", {"enabled": True}) == {"ok": True}
+        assert logger.level == logging.DEBUG
+        assert dispatch(controller, "set_debug_logging", {"enabled": False}) == {"ok": True}
+        assert logger.level == logging.INFO
+    finally:
+        logger.setLevel(logging.NOTSET)
+
+
 def test_recording_session_appends_steps_on_stop():
     from gk65.service.recorder import RecordingSession
 
