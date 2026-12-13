@@ -75,7 +75,7 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: statusIcon.right
             anchors.leftMargin: Style.spacingM
-            anchors.right: remapsButton.left
+            anchors.right: remapsButtonWrapper.left
             anchors.rightMargin: Style.spacingM
             text: bar.snapshot?.status_line ?? "Connecting…"
             elide: Text.ElideRight
@@ -83,103 +83,109 @@ Rectangle {
             font.pixelSize: Style.fontSizeSmall
         }
 
-        DButton {
-            id: remapsButton
+        Item {
+            id: remapsButtonWrapper
 
             anchors.verticalCenter: parent.verticalCenter
             anchors.right: parent.right
-            anchors.rightMargin: Style.spacingL
-            variant: "text"
-            text: bar.remapSummary
-            enabled: (bar.snapshot?.modified?.count ?? 0) > 0
-            onClicked: assignmentsSheet.opened = true
+            anchors.rightMargin: Style.spacingXL
+            width: remapsButton.implicitWidth
+            height: parent.height
+
+            DButton {
+                id: remapsButton
+
+                anchors.centerIn: parent
+                buttonHeight: 30
+                variant: "text"
+                text: bar.remapSummary
+                enabled: (bar.snapshot?.modified?.count ?? 0) > 0
+                onClicked: assignmentsDialog.opened = true
+            }
         }
     }
 
-    DBottomSheet {
-        id: assignmentsSheet
+    DDialog {
+        id: assignmentsDialog
 
-        parent: bar.overlayParent
+        anchors.fill: parent
+        embedded: false
+        opened: false
         title: "Current assignments"
-        onDismissRequested: opened = false
+        supportingText: "Every key that differs from the factory layout, by layer."
+        onRejected: opened = false
 
-        Column {
+        DFlickable {
             width: parent.width
-            spacing: Style.spacingS
+            height: Math.min(280, assignmentsColumn.implicitHeight)
+            contentHeight: assignmentsColumn.height
+            clip: true
 
-            StyledText {
+            Column {
+                id: assignmentsColumn
+
                 width: parent.width
-                text: "Every key that differs from the factory layout, by layer."
-                wrapMode: Text.WordWrap
-                color: Style.surfaceVariantText
-                font.pixelSize: Style.fontSizeSmall
-            }
+                spacing: Style.spacingXXS
 
-            DFlickable {
-                width: parent.width
-                height: Math.min(280, assignmentsColumn.implicitHeight)
-                contentHeight: assignmentsColumn.height
-                clip: true
+                Repeater {
+                    model: bar.overrideRows
 
-                Column {
-                    id: assignmentsColumn
+                    Rectangle {
+                        required property var modelData
 
-                    width: parent.width
-                    spacing: Style.spacingXXS
+                        width: parent.width
+                        height: 44
+                        radius: Style.cornerRadiusM
+                        color: Style.surfaceContainer
 
-                    Repeater {
-                        model: bar.overrideRows
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: parent.left
+                            anchors.leftMargin: Style.spacingM
+                            text: `${parent.modelData.physical_label}  →  ${parent.modelData.label}`
+                            color: Style.surfaceText
+                            font.pixelSize: Style.fontSizeMedium
+                        }
 
-                        Rectangle {
-                            required property var modelData
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.right: resetButton.left
+                            anchors.rightMargin: Style.spacingS
+                            text: parent.modelData.layer === "fn" ? "Fn" : "Base"
+                            color: Style.surfaceVariantText
+                            font.pixelSize: Style.fontSizeSmall
+                        }
 
-                            width: parent.width
-                            height: 44
-                            radius: Style.cornerRadiusM
-                            color: Style.surfaceContainer
+                        DActionButton {
+                            id: resetButton
 
-                            StyledText {
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.left: parent.left
-                                anchors.leftMargin: Style.spacingM
-                                text: `${parent.modelData.physical_label}  →  ${parent.modelData.label}`
-                                color: Style.surfaceText
-                                font.pixelSize: Style.fontSizeMedium
-                            }
-
-                            StyledText {
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.right: resetButton.left
-                                anchors.rightMargin: Style.spacingS
-                                text: parent.modelData.layer === "fn" ? "Fn" : "Base"
-                                color: Style.surfaceVariantText
-                                font.pixelSize: Style.fontSizeSmall
-                            }
-
-                            DActionButton {
-                                id: resetButton
-
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.right: parent.right
-                                anchors.rightMargin: Style.spacingS
-                                iconName: "undo"
-                                tooltipText: "Reset this key to its factory function"
-                                onClicked: bar.client.request("reset_key", { "matrix_index": parent.modelData.matrix_index, "layer": parent.modelData.layer })
-                            }
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.right: parent.right
+                            anchors.rightMargin: Style.spacingS
+                            iconName: "undo"
+                            tooltipText: "Reset this key to its factory function"
+                            onClicked: bar.client.request("reset_key", { "matrix_index": parent.modelData.matrix_index, "layer": parent.modelData.layer })
                         }
                     }
                 }
             }
+        }
 
+        actions: [
             DButton {
-                variant: "tonal"
                 text: "Reset all remaps"
+                variant: "tonal"
                 enabled: (bar.snapshot?.modified?.count ?? 0) > 0
                 onClicked: {
                     bar.client.request("reset_all_remaps", {});
-                    assignmentsSheet.opened = false;
+                    assignmentsDialog.opened = false;
                 }
+            },
+            DButton {
+                text: "Close"
+                variant: "text"
+                onClicked: assignmentsDialog.rejected()
             }
-        }
+        ]
     }
 }

@@ -52,6 +52,27 @@ DFlickable {
         return pitches.length ? pitches[Math.floor(pitches.length / 2)] * 0.84 : 36;
     }
 
+    // Row bands (midpoints between rows), for cell-accurate hit areas.
+    readonly property var rowBands: {
+        const bands = {};
+        if (!layout)
+            return bands;
+        const rows = {};
+        for (const key of layout.keys) {
+            const row = rows[key.row] ?? { "top": key.y, "bottom": key.y + key.height };
+            row.top = Math.min(row.top, key.y);
+            row.bottom = Math.max(row.bottom, key.y + key.height);
+            rows[key.row] = row;
+        }
+        const order = Object.keys(rows).sort((a, b) => rows[a].top - rows[b].top);
+        order.forEach((rowKey, idx) => {
+            const top = idx === 0 ? 0 : (rows[order[idx - 1]].bottom + rows[rowKey].top) / 2;
+            const bottom = idx === order.length - 1 ? layout.virtual_height : (rows[rowKey].bottom + rows[order[idx + 1]].top) / 2;
+            bands[rowKey] = { "top": top, "height": bottom - top };
+        });
+        return bands;
+    }
+
     // Cap rect filling the midpoint cell between neighbouring keys,
     // minus a uniform gap — ported from KeyboardBoard._compute_cap_rects.
     function capGeometry(key) {
@@ -61,9 +82,12 @@ DFlickable {
         const cellRight = index === ordered.length - 1 ? layout.virtual_width : (key.x + key.width + ordered[index + 1].x) / 2;
         const cellWidth = cellRight - cellLeft;
         const capWidth = Math.max(10, cellWidth - 7);
+        const band = rowBands[key.row] ?? { "top": 0, "height": layout.virtual_height };
         return {
             "cellLeft": cellLeft,
             "cellWidth": cellWidth,
+            "cellTop": band.top,
+            "cellHeight": band.height,
             "x": cellLeft + (cellWidth - capWidth) / 2,
             "y": key.y + (key.height - uniformCapHeight) / 2,
             "width": capWidth,
@@ -104,7 +128,7 @@ DFlickable {
         if (page.selectedMatrixIndex < 0)
             return;
         page.pickerLayer = layer;
-        pickerSheet.opened = true;
+        pickerDialog.opened = true;
     }
 
     function assignKeycode(code) {
@@ -113,7 +137,7 @@ DFlickable {
             "function": code,
             "layer": page.pickerLayer
         });
-        pickerSheet.opened = false;
+        pickerDialog.opened = false;
     }
 
     Connections {
@@ -170,20 +194,34 @@ DFlickable {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Style.spacingM
 
-                Item {
-                    width: layerGroup.implicitWidth
-                    height: 48
+                Rectangle {
+                    radius: Style.cornerRadiusFull
+                    color: Style.surfaceContainer
+                    border.color: Style.outlineVariant
+                    border.width: 1
+                    implicitWidth: layerRow.implicitWidth + 6
+                    implicitHeight: 36
 
-                    DButtonGroup {
-                        id: layerGroup
+                    Row {
+                        id: layerRow
 
                         anchors.centerIn: parent
-                        model: ["Base", "Fn"]
-                    currentIndex: page.currentLayer === "fn" ? 1 : 0
-                    enabled: page.snapshot !== null && (page.snapshot.available_layers ?? []).length > 1
-                        onSelectionChanged: (index, selected) => {
-                            if (selected)
-                                page.client.request("set_layer", { "layer": index === 1 ? "fn" : "base" });
+                        spacing: 3
+
+                        DButton {
+                            text: "Base"
+                            buttonHeight: 30
+                            variant: page.currentLayer === "base" ? "filled" : "text"
+                            enabled: page.snapshot !== null && (page.snapshot.available_layers ?? []).length > 1
+                            onClicked: page.client.request("set_layer", { "layer": "base" })
+                        }
+
+                        DButton {
+                            text: "Fn"
+                            buttonHeight: 30
+                            variant: page.currentLayer === "fn" ? "filled" : "text"
+                            enabled: page.snapshot !== null && (page.snapshot.available_layers ?? []).length > 1
+                            onClicked: page.client.request("set_layer", { "layer": "fn" })
                         }
                     }
                 }
@@ -206,7 +244,7 @@ DFlickable {
         // Board card with the live readout row at its foot.
         StyledRect {
             width: parent.width
-            height: Style.spacingL + board.height + Style.spacingM * 2 + readoutRow.height + Style.spacingL
+            height: Style.spacingL + board.height + Style.spacingM * 2 + readoutRow.height + Style.spacingM
             radius: Style.cornerRadiusL
             color: Style.cardSurface
             border.color: Style.outlineVariant
@@ -237,12 +275,13 @@ DFlickable {
                         readonly property bool isSelected: page.selectedMatrixIndex === modelData.matrix_index
 
                         x: cap.cellLeft * board.keyScale
+                        y: cap.cellTop * board.keyScale
                         width: cap.cellWidth * board.keyScale
-                        height: board.height
+                        height: cap.cellHeight * board.keyScale
 
                         Rectangle {
                             x: (keyCell.cap.x - keyCell.cap.cellLeft) * board.keyScale
-                            y: keyCell.cap.y * board.keyScale
+                            y: (keyCell.cap.y - keyCell.cap.cellTop) * board.keyScale
                             width: keyCell.cap.width * board.keyScale
                             height: keyCell.cap.height * board.keyScale
                             radius: Math.min(10, height * 0.18)
@@ -476,7 +515,9 @@ DFlickable {
 
                     // Base assignment column.
                     Column {
-                        width: (parent.width - Style.spacingL * 2 - 220) / ((page.snapshot?.available_layers ?? []).length > 1 ? 2 : 1)
+                        id: baseAssignmentColumn
+
+                        width: Math.min(248, Math.max(120, (inspectorColumn.width - 200 - Style.spacingL * 3) / ((page.snapshot?.available_layers ?? []).length > 1 ? 2 : 1)))
                         spacing: Style.spacingXS
 
                         Row {
@@ -536,6 +577,9 @@ DFlickable {
 
                                     StyledText {
                                         anchors.centerIn: parent
+                                        width: parent.width - 6
+                                        horizontalAlignment: Text.AlignHCenter
+                                        elide: Text.ElideRight
                                         text: page.selectedMatrixIndex >= 0 ? (page.layerBinding(page.selectedMatrixIndex, "base")?.disabled ? "Off" : (page.layerBinding(page.selectedMatrixIndex, "base")?.short_label ?? "—")) : "—"
                                         color: Style.surfaceText
                                         font.pixelSize: Style.fontSizeSmall
@@ -566,8 +610,10 @@ DFlickable {
 
                     // Fn assignment column.
                     Column {
+                        id: fnAssignmentColumn
+
                         visible: (page.snapshot?.available_layers ?? []).length > 1
-                        width: (parent.width - Style.spacingL * 2 - 220) / 2
+                        width: Math.min(248, Math.max(120, (inspectorColumn.width - 200 - Style.spacingL * 3) / 2))
                         spacing: Style.spacingXS
 
                         Row {
@@ -627,6 +673,9 @@ DFlickable {
 
                                     StyledText {
                                         anchors.centerIn: parent
+                                        width: parent.width - 6
+                                        horizontalAlignment: Text.AlignHCenter
+                                        elide: Text.ElideRight
                                         text: page.selectedMatrixIndex >= 0 ? (page.layerBinding(page.selectedMatrixIndex, "fn")?.disabled ? "Off" : (page.layerBinding(page.selectedMatrixIndex, "fn")?.short_label ?? "—")) : "—"
                                         color: Style.surfaceText
                                         font.pixelSize: Style.fontSizeSmall
@@ -663,7 +712,7 @@ DFlickable {
                     }
 
                     Row {
-                        width: 220
+                        width: inspectorColumn.width - baseAssignmentColumn.width - (fnAssignmentColumn.visible ? fnAssignmentColumn.width + Style.spacingL : 0) - Style.spacingL * 2 - 1
                         spacing: Style.spacingS
 
                         DIcon {
@@ -685,13 +734,16 @@ DFlickable {
         }
     }
 
-    // Assignment picker as a bottom sheet (the Dux pattern).
-    DBottomSheet {
-        id: pickerSheet
+    // Assignment picker as a centered dialog (the Dux pattern).
+    DDialog {
+        id: pickerDialog
 
-        parent: page.overlayParent
+        anchors.fill: parent
+        embedded: false
+        opened: false
+        maximumWidth: 640
         title: `Assign ${page.pickerLayer === "fn" ? "Fn" : "Base"} key`
-        onDismissRequested: opened = false
+        onRejected: opened = false
 
         GridView {
             width: parent.width
@@ -731,5 +783,13 @@ DFlickable {
                 }
             }
         }
+
+        actions: [
+            DButton {
+                text: "Cancel"
+                variant: "text"
+                onClicked: pickerDialog.rejected()
+            }
+        ]
     }
-}
+    }

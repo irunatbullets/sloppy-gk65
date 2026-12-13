@@ -27,6 +27,8 @@ ShellRoot {
         minimumSize: Qt.size(760, 540)
         color: Style.surface
 
+        property bool menuOpen: false
+
         readonly property var snapshot: serviceClient.snapshot
         readonly property bool keyboardReady: snapshot?.keyboard_ready ?? false
         readonly property bool profileLocked: snapshot?.active_layout_locked ?? false
@@ -41,7 +43,7 @@ ShellRoot {
         function onBannerClicked() {
             if (!keyboardReady) {
                 if (serviceClient.diagnostics?.permission_problem)
-                    permissionSheet.opened = true;
+                    permissionDialog.opened = true;
                 else
                     serviceClient.request("refresh_device_presence", {});
             } else if (profileLocked) {
@@ -94,7 +96,7 @@ ShellRoot {
                             iconName: "add"
                             tooltipText: "Create a new profile"
                             enabled: mainWindow.keyboardReady
-                            onClicked: profileTextSheet.openFor("new")
+                            onClicked: profileTextDialog.openFor("new")
                         }
 
                         DActionButton {
@@ -102,8 +104,8 @@ ShellRoot {
                             tooltipText: "Delete the current profile"
                             enabled: mainWindow.keyboardReady && (mainWindow.snapshot?.layouts ?? []).length > 1 && !mainWindow.profileLocked
                             onClicked: {
-                                confirmSheet.mode = "delete";
-                                confirmSheet.opened = true;
+                                confirmDialog.mode = "delete";
+                                confirmDialog.opened = true;
                             }
                         }
 
@@ -111,14 +113,14 @@ ShellRoot {
                             iconName: "edit"
                             tooltipText: "Rename profile"
                             enabled: mainWindow.keyboardReady && !mainWindow.profileLocked
-                            onClicked: profileTextSheet.openFor("rename")
+                            onClicked: profileTextDialog.openFor("rename")
                         }
 
                         DActionButton {
                             iconName: "content_copy"
                             tooltipText: "Duplicate profile"
                             enabled: mainWindow.keyboardReady && !mainWindow.profileLocked
-                            onClicked: duplicateSheet.opened = true
+                            onClicked: duplicateDialog.opened = true
                         }
 
                         DActionButton {
@@ -126,8 +128,8 @@ ShellRoot {
                             tooltipText: "Reset profile to factory assignments"
                             enabled: mainWindow.keyboardReady && !mainWindow.profileLocked
                             onClicked: {
-                                confirmSheet.mode = "reset";
-                                confirmSheet.opened = true;
+                                confirmDialog.mode = "reset";
+                                confirmDialog.opened = true;
                             }
                         }
                     }
@@ -284,7 +286,7 @@ ShellRoot {
                                     anchors.centerIn: parent
                                     iconName: "menu"
                                     tooltipText: "Main menu"
-                                    onClicked: menuSheet.opened = true
+                                    onClicked: mainWindow.menuOpen = true
                                 }
                             }
                         }
@@ -368,107 +370,119 @@ ShellRoot {
 
         // ---- Sheets -------------------------------------------------
 
-        DBottomSheet {
-            id: menuSheet
+        // Main menu: card anchored under the header button.
+        Item {
+            anchors.fill: parent
+            visible: mainWindow.menuOpen
+            z: 50
 
-            parent: mainWindow.contentItem
-            title: "GK65"
-            onDismissRequested: opened = false
+            MouseArea {
+                anchors.fill: parent
+                onClicked: mainWindow.menuOpen = false
+            }
 
-            Column {
-                width: parent.width
-                spacing: Style.spacingXXS
+            StyledRect {
+                anchors.top: parent.top
+                anchors.topMargin: 64
+                anchors.right: parent.right
+                anchors.rightMargin: Style.spacingS
+                width: 272
+                height: menuColumn.implicitHeight + Style.spacingM * 2
+                radius: Style.cornerRadiusL
+                color: Style.cardSurface
+                border.color: Style.outlineVariant
+                border.width: 1
 
-                MenuRow {
-                    label: "Connect"
-                    onChosen: {
-                        serviceClient.request("connect", {});
-                        menuSheet.opened = false;
+                Column {
+                    id: menuColumn
+
+                    anchors.fill: parent
+                    anchors.margins: Style.spacingS
+                    spacing: Style.spacingXXS
+
+                    MenuRow {
+                        label: "Connect"
+                        onChosen: {
+                            serviceClient.request("connect", {});
+                            mainWindow.menuOpen = false;
+                        }
                     }
-                }
 
-                MenuRow {
-                    label: "Disconnect"
-                    onChosen: {
-                        serviceClient.request("disconnect", {});
-                        menuSheet.opened = false;
+                    MenuRow {
+                        label: "Disconnect"
+                        onChosen: {
+                            serviceClient.request("disconnect", {});
+                            mainWindow.menuOpen = false;
+                        }
                     }
-                }
 
-                MenuRow {
-                    label: "Read from keyboard"
-                    onChosen: {
-                        serviceClient.request("read_from_device", {});
-                        menuSheet.opened = false;
+                    MenuRow {
+                        label: "Read from keyboard"
+                        onChosen: {
+                            serviceClient.request("read_from_device", {});
+                            mainWindow.menuOpen = false;
+                        }
                     }
-                }
 
-                MenuRow {
-                    label: "Send Layout to Keyboard"
-                    onChosen: {
-                        serviceClient.request("apply", { "confirmed": false });
-                        menuSheet.opened = false;
+                    MenuRow {
+                        label: "Send Layout to Keyboard"
+                        onChosen: {
+                            serviceClient.request("apply", { "confirmed": false });
+                            mainWindow.menuOpen = false;
+                        }
                     }
-                }
 
-                MenuRow {
-                    label: "Reset all remaps"
-                    onChosen: {
-                        serviceClient.request("reset_all_remaps", {});
-                        menuSheet.opened = false;
+                    MenuRow {
+                        label: "Reset all remaps"
+                        onChosen: {
+                            serviceClient.request("reset_all_remaps", {});
+                            mainWindow.menuOpen = false;
+                        }
                     }
                 }
             }
         }
 
-        DBottomSheet {
-            id: permissionSheet
+        DDialog {
+            id: permissionDialog
 
-            parent: mainWindow.contentItem
+            anchors.fill: parent
+            embedded: false
+            opened: false
             title: "Allow the app to talk to your keyboard"
-            onDismissRequested: opened = false
+            supportingText: "Linux blocks the keyboard's configuration channel by default. Run this once in a terminal, enter your password when asked, then replug the keyboard:"
+            onRejected: opened = false
 
-            Column {
+            StyledRect {
                 width: parent.width
-                spacing: Style.spacingM
+                height: permissionCommand.implicitHeight + Style.spacingM * 2
+                radius: Style.cornerRadiusM
+                color: Style.surfaceContainer
 
                 StyledText {
-                    width: parent.width
-                    text: "Linux blocks the keyboard's configuration channel by default. Run this once in a terminal, enter your password when asked, then replug the keyboard:"
-                    wrapMode: Text.WordWrap
+                    id: permissionCommand
+
+                    anchors.fill: parent
+                    anchors.margins: Style.spacingM
+                    text: serviceClient.diagnostics?.udev_setup_command ?? ""
+                    wrapMode: Text.WrapAnywhere
+                    font.family: Style.monoFontFamily
                     color: Style.surfaceText
                     font.pixelSize: Style.fontSizeSmall
                 }
-
-                StyledRect {
-                    width: parent.width
-                    height: permissionCommand.implicitHeight + Style.spacingM * 2
-                    radius: Style.cornerRadiusM
-                    color: Style.surfaceContainer
-
-                    StyledText {
-                        id: permissionCommand
-
-                        anchors.fill: parent
-                        anchors.margins: Style.spacingM
-                        text: serviceClient.diagnostics?.udev_setup_command ?? ""
-                        wrapMode: Text.WrapAnywhere
-                        font.family: Style.monoFontFamily
-                        color: Style.surfaceText
-                        font.pixelSize: Style.fontSizeSmall
-                    }
-                }
-
-                DButton {
-                    variant: "tonal"
-                    text: "Close"
-                    onClicked: permissionSheet.opened = false
-                }
             }
+
+            actions: [
+                DButton {
+                    text: "Close"
+                    variant: "text"
+                    onClicked: permissionDialog.rejected()
+                }
+            ]
         }
 
-        DBottomSheet {
-            id: profileTextSheet
+        DDialog {
+            id: profileTextDialog
 
             property string mode: "new"
 
@@ -478,93 +492,84 @@ ShellRoot {
                 opened = true;
             }
 
-            parent: mainWindow.contentItem
-            title: profileTextSheet.mode === "new" ? "New profile" : "Rename profile"
-            onDismissRequested: opened = false
-
-            Column {
-                width: parent.width
-                spacing: Style.spacingM
-
-                StyledText {
-                    width: parent.width
-                    text: profileTextSheet.mode === "new" ? "Name the new profile. It starts empty." : "Enter a name for the selected profile."
-                    color: Style.surfaceVariantText
-                    font.pixelSize: Style.fontSizeSmall
-                }
-
-                DTextField {
-                    id: profileNameField
-
-                    width: parent.width
-                    placeholderText: "Profile name"
-                }
-
-                DButton {
-                    text: profileTextSheet.mode === "new" ? "Create" : "Rename"
-                    onClicked: {
-                        if (profileTextSheet.mode === "new")
-                            serviceClient.request("create_layout", { "name": profileNameField.text });
-                        else
-                            serviceClient.request("rename_active_layout", { "name": profileNameField.text });
-                        profileTextSheet.opened = false;
-                    }
-                }
+            anchors.fill: parent
+            embedded: false
+            opened: false
+            title: profileTextDialog.mode === "new" ? "New profile" : "Rename profile"
+            supportingText: profileTextDialog.mode === "new" ? "Name the new profile. It starts empty." : "Enter a name for the selected profile."
+            acceptEnabled: profileNameField.text.trim().length > 0
+            onAccepted: {
+                if (profileTextDialog.mode === "new")
+                    serviceClient.request("create_layout", { "name": profileNameField.text });
+                else
+                    serviceClient.request("rename_active_layout", { "name": profileNameField.text });
+                opened = false;
             }
+            onRejected: opened = false
+
+            DTextField {
+                id: profileNameField
+
+                width: parent.width
+                placeholderText: "Profile name"
+            }
+
+            actions: [
+                DButton {
+                    text: "Cancel"
+                    variant: "text"
+                    onClicked: profileTextDialog.rejected()
+                },
+                DButton {
+                    text: profileTextDialog.mode === "new" ? "Create" : "Rename"
+                    enabled: profileTextDialog.acceptEnabled
+                    onClicked: profileTextDialog.accepted()
+                }
+            ]
         }
 
-        DBottomSheet {
-            id: confirmSheet
+        DDialog {
+            id: confirmDialog
 
             property string mode: "delete"
 
-            parent: mainWindow.contentItem
-            title: confirmSheet.mode === "delete" ? `Delete “${mainWindow.snapshot?.active_layout_name ?? ""}”?` : `Reset “${mainWindow.snapshot?.active_layout_name ?? ""}”?`
-            onDismissRequested: opened = false
-
-            Column {
-                width: parent.width
-                spacing: Style.spacingM
-
-                StyledText {
-                    width: parent.width
-                    text: confirmSheet.mode === "delete" ? "This removes the profile and its keybinds, macros and lighting from disk." : "This clears key remaps, macros, and lighting settings in the selected local layout."
-                    wrapMode: Text.WordWrap
-                    color: Style.surfaceVariantText
-                    font.pixelSize: Style.fontSizeSmall
-                }
-
-                Row {
-                    spacing: Style.spacingS
-
-                    DButton {
-                        variant: "text"
-                        text: "Cancel"
-                        onClicked: confirmSheet.opened = false
-                    }
-
-                    DButton {
-                        variant: "tonal"
-                        danger: true
-                        text: confirmSheet.mode === "delete" ? "Delete profile" : "Reset profile"
-                        onClicked: {
-                            if (confirmSheet.mode === "delete")
-                                serviceClient.request("delete_active_layout", {});
-                            else
-                                serviceClient.request("reset_active_layout", {});
-                            confirmSheet.opened = false;
-                        }
-                    }
-                }
+            anchors.fill: parent
+            embedded: false
+            opened: false
+            title: confirmDialog.mode === "delete" ? `Delete “${mainWindow.snapshot?.active_layout_name ?? ""}”?` : `Reset “${mainWindow.snapshot?.active_layout_name ?? ""}”?`
+            supportingText: confirmDialog.mode === "delete" ? "This removes the profile and its keybinds, macros and lighting from disk." : "This clears key remaps, macros, and lighting settings in the selected local layout."
+            onAccepted: {
+                if (confirmDialog.mode === "delete")
+                    serviceClient.request("delete_active_layout", {});
+                else
+                    serviceClient.request("reset_active_layout", {});
+                opened = false;
             }
+            onRejected: opened = false
+
+            actions: [
+                DButton {
+                    text: "Cancel"
+                    variant: "text"
+                    onClicked: confirmDialog.rejected()
+                },
+                DButton {
+                    variant: "tonal"
+                    danger: true
+                    text: confirmDialog.mode === "delete" ? "Delete profile" : "Reset profile"
+                    onClicked: confirmDialog.accepted()
+                }
+            ]
         }
 
-        DBottomSheet {
-            id: duplicateSheet
+        DDialog {
+            id: duplicateDialog
 
-            parent: mainWindow.contentItem
+            anchors.fill: parent
+            embedded: false
+            opened: false
             title: "Duplicate profile into…"
-            onDismissRequested: opened = false
+            onRejected: opened = false
 
             readonly property var targets: (mainWindow.snapshot?.layouts ?? []).filter((slot, index) => !slot.locked && index !== mainWindow.snapshot.active_layout_index)
 
@@ -573,7 +578,7 @@ ShellRoot {
                 spacing: Style.spacingXXS
 
                 Repeater {
-                    model: duplicateSheet.targets
+                    model: duplicateDialog.targets
 
                     MenuRow {
                         required property var modelData
@@ -582,18 +587,26 @@ ShellRoot {
                         label: modelData.name
                         onChosen: {
                             serviceClient.request("duplicate_layout", { "source_index": mainWindow.snapshot.active_layout_index, "target_index": modelData.index });
-                            duplicateSheet.opened = false;
+                            duplicateDialog.opened = false;
                         }
                     }
                 }
 
                 StyledText {
-                    visible: duplicateSheet.targets.length === 0
+                    visible: duplicateDialog.targets.length === 0
                     text: "Create another profile first"
                     color: Style.surfaceVariantText
                     font.pixelSize: Style.fontSizeSmall
                 }
             }
+
+            actions: [
+                DButton {
+                    text: "Cancel"
+                    variant: "text"
+                    onClicked: duplicateDialog.rejected()
+                }
+            ]
         }
 
         component MenuRow: Rectangle {
