@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..keycodes import iter_keys
+from ..lighting_protocol import PALETTE_NAMES, palette_color
 from ..model.keymap import (
     HARDWARE_FUNCTIONS,
     HARDWARE_FUNCTION_SHORT_LABELS,
@@ -18,6 +19,7 @@ from ..model.keymap import (
     MEDIA_FUNCTION_SHORT_LABELS,
     MEDIA_FUNCTIONS,
 )
+from ..model.lighting import LED_EFFECTS
 
 
 def _function_dict(function: Any) -> dict[str, Any] | None:
@@ -123,7 +125,25 @@ def build_snapshot(controller: Any, *, diagnostics: bool = True) -> dict[str, An
             "overrides": overrides,
         },
         "macros": macros,
-        "lighting": controller.lighting.to_dict(),
+        "lighting": {
+            **controller.lighting.to_dict(),
+            "summary": controller.lighting.summary(),
+        },
+        "lighting_effects": [
+            {
+                "mode": effect.mode,
+                "label": effect.name,
+                "description": effect.description,
+                "supports_speed": effect.supports_speed,
+                "supports_color": effect.supports_color,
+                "supports_direction": effect.supports_direction,
+            }
+            for effect in LED_EFFECTS
+        ],
+        "lighting_palette": [
+            {"name": name, "color": list(palette_color(index))}
+            for index, name in enumerate(PALETTE_NAMES)
+        ],
         "layouts": [
             {"index": i, "name": slot.name, "locked": bool(slot.locked)}
             for i, slot in enumerate(controller.layouts)

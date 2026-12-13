@@ -58,6 +58,13 @@ def test_snapshot_is_json_serializable_and_reflects_edits():
     hardware = {entry["code"]: entry for entry in snapshot["hardware_functions"]}
     assert hardware[0x0C]["label"] == "Windows key lock"
     assert hardware[0x0C]["short_label"] == "WinLk"
+    effects = {entry["mode"]: entry for entry in snapshot["lighting_effects"]}
+    assert len(effects) == 21
+    assert effects[21]["supports_color"] is False
+    assert effects[1]["supports_speed"] is False
+    palette = snapshot["lighting_palette"]
+    assert palette[0] == {"name": "Red", "color": [255, 0, 0]}
+    assert snapshot["lighting"]["summary"]
 
 
 def test_dispatch_assign_key_and_unknown_method():
