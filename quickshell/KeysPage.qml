@@ -1,13 +1,12 @@
 import QtQuick
 import qs.DCommon.Common
-import qs.DCommon.Settings
 import qs.DCommon.Widgets
 
-// Keys page in the Dux settings style: a SettingsPage of cards and
-// rows (not a replica of the GNOME window). Board first, then the
-// assignment rows for the selected key, then profile/send actions.
+// Keys page following the GTK wireframe, reimagined in Material:
+// header (title + layer pills + compare), board card with live
+// readout row, legend footer, selected-key inspector card.
 // Talks only to ServiceClient; all state comes from daemon snapshots.
-SettingsPage {
+DFlickable {
     id: page
 
     required property var client
@@ -17,11 +16,16 @@ SettingsPage {
     readonly property string currentLayer: snapshot?.current_layer ?? "base"
     readonly property var layout: snapshot?.layout ?? null
     readonly property var bindings: snapshot?.bindings?.[currentLayer] ?? ({})
+    readonly property bool editable: (snapshot?.keyboard_ready ?? false) && !(snapshot?.active_layout_locked ?? true)
+    readonly property bool compareMode: compareToggle.checked
 
     property int selectedMatrixIndex: -1
     property string pickerLayer: "base"
     property string lastKeyName: "—"
     property int keyPressCount: 0
+    property var keyHistory: []
+
+    readonly property string historyText: keyHistory.slice().reverse().join("  ·  ")
 
     function bindingFor(matrixIndex) {
         return bindings[String(matrixIndex)] ?? null;
@@ -39,6 +43,25 @@ SettingsPage {
                 return layout.keys[i];
         }
         return null;
+    }
+
+    function otherLayer() {
+        return page.currentLayer === "fn" ? "base" : "fn";
+    }
+
+    function inspectorInfoText() {
+        if (page.selectedMatrixIndex < 0)
+            return "Click a key on the board to edit its assignment.";
+        const current = page.bindingFor(page.selectedMatrixIndex);
+        if (current?.disabled)
+            return "This key is disabled on the current layer. Click its assignment box to assign a function again.";
+        let modifiedAny = false;
+        for (const layer of page.snapshot?.available_layers ?? [])
+            if (!page.layerBinding(page.selectedMatrixIndex, layer)?.is_default)
+                modifiedAny = true;
+        if (modifiedAny)
+            return "This key has been remapped. The undo icon restores that layer's factory function.";
+        return "This key uses its factory assignment on both layers. Click an assignment box to remap it.";
     }
 
     function openPicker(layer) {
@@ -60,206 +83,556 @@ SettingsPage {
     Connections {
         target: page.client
         function onPhysicalKey(keyName, keyValue, keyCode) {
-            if (keyValue === 1) {
-                page.keyPressCount++;
-                page.lastKeyName = keyName;
+            if (keyValue !== 1)
+                return;
+            page.keyPressCount++;
+            page.lastKeyName = keyName;
+            if (!page.keyHistory.length || page.keyHistory[0] !== keyName) {
+                page.keyHistory = [keyName, ...page.keyHistory].slice(0, 6);
             }
         }
     }
 
-    // Heading: page title, live status, layer switch.
-    Item {
-        width: parent.width
-        height: headingColumn.implicitHeight
+    contentHeight: contentColumn.height + Style.spacingXL
+    clip: true
 
-        Column {
-            id: headingColumn
+    Column {
+        id: contentColumn
 
+        x: Style.spacingL
+        y: Style.spacingL
+        width: parent.width - Style.spacingL * 2
+        spacing: Style.spacingM
+
+        // Header row: title/hint left, layer switch + compare right.
+        Item {
             width: parent.width
-            spacing: Style.spacingXS
+            height: Math.max(48, headerTextColumn.implicitHeight)
 
-            Row {
-                width: parent.width
-                spacing: Style.spacingM
+            Column {
+                id: headerTextColumn
+
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Style.spacingXXS
 
                 StyledText {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "Keyboard"
-                    font.pixelSize: Style.fontSizeXXLarge
+                    text: "Keys"
+                    font.pixelSize: Style.fontSizeXLarge
                     font.weight: Style.fontWeightMedium
                     color: Style.surfaceText
                 }
 
-                Item {
-                    width: 1
-                    height: 1
+                StyledText {
+                    text: "Click a key to edit its assignment, or choose a layer to view."
+                    color: Style.surfaceVariantText
+                    font.pixelSize: Style.fontSizeSmall
                 }
+            }
 
-                DButtonGroup {
-                    anchors.verticalCenter: parent.verticalCenter
-                    model: ["Base", "Fn"]
+            Row {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Style.spacingM
+
+                Item {
+                    width: layerGroup.implicitWidth
+                    height: 48
+
+                    DButtonGroup {
+                        id: layerGroup
+
+                        anchors.centerIn: parent
+                        model: ["Base", "Fn"]
                     currentIndex: page.currentLayer === "fn" ? 1 : 0
                     enabled: page.snapshot !== null && (page.snapshot.available_layers ?? []).length > 1
-                    onSelectionChanged: (index, selected) => {
-                        if (selected)
-                            page.client.request("set_layer", { "layer": index === 1 ? "fn" : "base" });
+                        onSelectionChanged: (index, selected) => {
+                            if (selected)
+                                page.client.request("set_layer", { "layer": index === 1 ? "fn" : "base" });
+                        }
+                    }
+                }
+
+                Item {
+                    width: compareToggle.implicitWidth
+                    height: 48
+
+                    DToggle {
+                        id: compareToggle
+
+                        anchors.centerIn: parent
+                        text: "Compare layers"
+                        enabled: (page.snapshot?.available_layers ?? []).length > 1
+                    }
+                }
+            }
+        }
+
+        // Board card with the live readout row at its foot.
+        StyledRect {
+            width: parent.width
+            height: board.height + readoutRow.height + Style.spacingM * 3 + 1
+            radius: Style.cornerRadiusL
+            color: Style.cardSurface
+            border.color: Style.outlineVariant
+            border.width: 1
+
+            Item {
+                id: board
+
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: Style.spacingL
+                height: page.layout ? width * page.layout.virtual_height / page.layout.virtual_width : 180
+
+                readonly property real keyScale: page.layout ? width / page.layout.virtual_width : 1
+
+                Repeater {
+                    model: page.layout ? page.layout.keys : []
+
+                    Rectangle {
+                        required property var modelData
+
+                        readonly property var binding: page.bindingFor(modelData.matrix_index)
+                        readonly property var otherBinding: page.layerBinding(modelData.matrix_index, page.otherLayer())
+                        readonly property bool isSelected: page.selectedMatrixIndex === modelData.matrix_index
+
+                        x: modelData.x * board.keyScale
+                        y: modelData.y * board.keyScale
+                        width: Math.max(6, modelData.width * board.keyScale - 2)
+                        height: Math.max(6, modelData.height * board.keyScale - 2)
+                        radius: Math.min(10, height * 0.18)
+                        color: !binding ? Style.surfaceContainer : (binding.disabled ? Style.errorContainer : (binding.is_default ? Style.surfaceContainer : Style.primaryContainer))
+                        border.width: isSelected ? 3 : 1
+                        border.color: isSelected ? Style.primary : Style.outlineVariant
+
+                        StyledText {
+                            anchors.centerIn: parent
+                            width: parent.width - 4
+                            horizontalAlignment: Text.AlignHCenter
+                            elide: Text.ElideRight
+                            text: !parent.binding ? parent.modelData.short_label : (parent.binding.disabled ? "Off" : (parent.binding.short_label || parent.modelData.short_label))
+                            color: !parent.binding ? Style.surfaceText : (parent.binding.disabled ? Style.onErrorContainer : (parent.binding.is_default ? Style.surfaceText : Style.onPrimaryContainer))
+                            font.pixelSize: Math.max(7, Math.min(15, parent.height * 0.34))
+                        }
+
+                        StyledText {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: 2
+                            visible: page.compareMode && parent.otherBinding && !parent.otherBinding.disabled && parent.height > 34
+                            text: parent.otherBinding?.short_label ?? ""
+                            color: parent.binding?.disabled ? Style.onErrorContainer : Style.surfaceVariantText
+                            font.pixelSize: 8
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: page.selectedMatrixIndex = parent.modelData.matrix_index
+                        }
                     }
                 }
             }
 
-            StyledText {
-                width: parent.width
-                text: page.snapshot ? (page.snapshot.status_line ?? "") : "Connecting to GK65 service…"
-                elide: Text.ElideRight
-                color: Style.surfaceText
-                font.pixelSize: Style.fontSizeSmall
+            Rectangle {
+                anchors.left: parent.left
+                anchors.leftMargin: Style.spacingL
+                anchors.right: parent.right
+                anchors.rightMargin: Style.spacingL
+                anchors.top: board.bottom
+                anchors.topMargin: Style.spacingM
+                height: 1
+                color: Style.outlineVariant
+            }
+
+            Item {
+                id: readoutRow
+
+                anchors.left: parent.left
+                anchors.leftMargin: Style.spacingL
+                anchors.right: parent.right
+                anchors.rightMargin: Style.spacingL
+                anchors.top: board.bottom
+                anchors.topMargin: Style.spacingM * 2
+                height: 28
+
+                DIcon {
+                    id: readoutIcon
+
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "keyboard"
+                    size: Style.iconSizeMedium
+                    color: Style.primary
+                }
+
+                StyledText {
+                    id: lastKeypressLabel
+
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.left: readoutIcon.right
+                    anchors.leftMargin: Style.spacingS
+                    text: "Last keypress:"
+                    color: Style.surfaceVariantText
+                    font.pixelSize: Style.fontSizeSmall
+                }
+
+                StyledText {
+                    id: lastKeyValueLabel
+
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.left: lastKeypressLabel.right
+                    anchors.leftMargin: Style.spacingS
+                    text: page.lastKeyName
+                    color: Style.surfaceText
+                    font.pixelSize: Style.fontSizeLarge
+                    font.weight: Style.fontWeightMedium
+                }
+
+                StyledText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.left: lastKeyValueLabel.right
+                    anchors.leftMargin: Style.spacingM
+                    anchors.right: hintLabel.left
+                    anchors.rightMargin: Style.spacingM
+                    text: page.historyText
+                    elide: Text.ElideRight
+                    color: Style.surfaceVariantText
+                    font.pixelSize: Style.fontSizeSmall
+                }
+
+                StyledText {
+                    id: hintLabel
+
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.right: parent.right
+                    text: page.keyPressCount > 0 ? `${page.keyPressCount} press(es) received · Fn is resolved by the keyboard itself (Fn+1 arrives as F1).` : "Press a key (try Fn+1) — Fn is resolved by the keyboard itself."
+                    color: Style.surfaceVariantText
+                    font.pixelSize: Style.fontSizeSmall
+                }
             }
         }
-    }
 
-    // The board itself, on a settings-card surface. (A plain card
-    // rather than a SettingsCard group custom slot: group layout
-    // measuring a width-bound height creates a binding loop.)
-    StyledRect {
-        width: parent.width
-        height: board.height + Style.spacingL * 2
-        radius: Style.cornerRadiusL
-        color: Style.cardSurface
-        border.color: Style.outlineVariant
-        border.width: 1
+        // Legend footer.
+        Row {
+            spacing: Style.spacingL
 
-        Item {
-            id: board
-
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.margins: Style.spacingL
-            height: page.layout ? width * page.layout.virtual_height / page.layout.virtual_width : 180
-
-            readonly property real keyScale: page.layout ? width / page.layout.virtual_width : 1
-
-            Repeater {
-                model: page.layout ? page.layout.keys : []
+            Row {
+                spacing: Style.spacingXS
 
                 Rectangle {
-                    required property var modelData
+                    width: 12
+                    height: 12
+                    radius: 4
+                    color: Style.surfaceContainer
+                    border.color: Style.outlineVariant
+                    border.width: 1
+                }
 
-                    readonly property var binding: page.bindingFor(modelData.matrix_index)
-                    readonly property bool isSelected: page.selectedMatrixIndex === modelData.matrix_index
+                StyledText {
+                    text: "Factory"
+                    color: Style.surfaceVariantText
+                    font.pixelSize: Style.fontSizeSmall
+                }
+            }
 
-                    x: modelData.x * board.keyScale
-                    y: modelData.y * board.keyScale
-                    width: Math.max(6, modelData.width * board.keyScale - 2)
-                    height: Math.max(6, modelData.height * board.keyScale - 2)
-                    radius: Math.min(10, height * 0.18)
-                    color: !binding ? Style.surfaceContainer : (binding.disabled ? Style.errorContainer : (binding.is_default ? Style.surfaceContainer : Style.primaryContainer))
-                    border.width: isSelected ? 3 : 1
-                    border.color: isSelected ? Style.primary : Style.outlineVariant
+            Row {
+                spacing: Style.spacingXS
+
+                Rectangle {
+                    width: 12
+                    height: 12
+                    radius: 4
+                    color: Style.primaryContainer
+                }
+
+                StyledText {
+                    text: "Remapped"
+                    color: Style.surfaceVariantText
+                    font.pixelSize: Style.fontSizeSmall
+                }
+            }
+
+            Row {
+                spacing: Style.spacingXS
+
+                Rectangle {
+                    width: 12
+                    height: 12
+                    radius: 4
+                    color: Style.errorContainer
+                }
+
+                StyledText {
+                    text: "Disabled"
+                    color: Style.surfaceVariantText
+                    font.pixelSize: Style.fontSizeSmall
+                }
+            }
+        }
+
+        // Selected-key inspector card (GTK wireframe).
+        StyledRect {
+            width: parent.width
+            height: inspectorColumn.implicitHeight + Style.spacingM * 2
+            radius: Style.cornerRadiusL
+            color: Style.cardSurface
+            border.color: Style.outlineVariant
+            border.width: 1
+
+            Column {
+                id: inspectorColumn
+
+                anchors.fill: parent
+                anchors.margins: Style.spacingM
+                spacing: Style.spacingM
+
+                Row {
+                    spacing: Style.spacingS
 
                     StyledText {
-                        anchors.centerIn: parent
-                        width: parent.width - 4
-                        horizontalAlignment: Text.AlignHCenter
-                        elide: Text.ElideRight
-                        text: !parent.binding ? parent.modelData.short_label : (parent.binding.disabled ? "Off" : (parent.binding.short_label || parent.modelData.short_label))
-                        color: !parent.binding ? Style.surfaceText : (parent.binding.disabled ? Style.onErrorContainer : (parent.binding.is_default ? Style.surfaceText : Style.onPrimaryContainer))
-                        font.pixelSize: Math.max(7, Math.min(15, parent.height * 0.34))
+                        text: page.selectedMatrixIndex >= 0 && page.selectedKeyDefinition() ? `Selected key: ${page.selectedKeyDefinition().label}` : "No key selected"
+                        color: Style.surfaceText
+                        font.pixelSize: Style.fontSizeLarge
+                        font.weight: Style.fontWeightMedium
                     }
 
-                    MouseArea {
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: page.selectedMatrixIndex = parent.modelData.matrix_index
+                    Rectangle {
+                        visible: page.selectedMatrixIndex >= 0 && !!page.bindingFor(page.selectedMatrixIndex) && (!page.bindingFor(page.selectedMatrixIndex).is_default || (page.snapshot?.available_layers ?? []).some(layer => !page.layerBinding(page.selectedMatrixIndex, layer)?.is_default))
+                        width: badgeLabel.implicitWidth + Style.spacingM * 2
+                        height: 24
+                        radius: Style.cornerRadiusFull
+                        color: page.bindingFor(page.selectedMatrixIndex)?.disabled ? Style.errorContainer : Style.primaryContainer
+
+                        StyledText {
+                            id: badgeLabel
+
+                            anchors.centerIn: parent
+                            text: page.bindingFor(page.selectedMatrixIndex)?.disabled ? "Disabled" : "Remapped"
+                            color: parent.color === Style.errorContainer ? Style.onErrorContainer : Style.onPrimaryContainer
+                            font.pixelSize: Style.fontSizeSmall
+                            font.weight: Style.fontWeightMedium
+                        }
+                    }
+                }
+
+                Row {
+                    width: parent.width
+                    spacing: Style.spacingL
+
+                    // Base assignment column.
+                    Column {
+                        width: (parent.width - Style.spacingL * 2 - 220) / ((page.snapshot?.available_layers ?? []).length > 1 ? 2 : 1)
+                        spacing: Style.spacingXS
+
+                        Row {
+                            width: parent.width
+                            spacing: Style.spacingXS
+
+                            StyledText {
+                                width: parent.width - resetBaseButton.width - disableBaseButton.width - Style.spacingXS * 2
+                                text: "Base assignment"
+                                elide: Text.ElideRight
+                                color: Style.surfaceVariantText
+                                font.pixelSize: Style.fontSizeSmall
+                            }
+
+                            DActionButton {
+                                id: resetBaseButton
+
+                                iconName: "undo"
+                                tooltipText: "Restore factory function for this layer"
+                                enabled: page.editable && page.selectedMatrixIndex >= 0
+                                onClicked: page.client.request("reset_key", { "matrix_index": page.selectedMatrixIndex, "layer": "base" })
+                            }
+
+                            DActionButton {
+                                id: disableBaseButton
+
+                                iconName: "block"
+                                tooltipText: "Disable this key on this layer"
+                                enabled: page.editable && page.selectedMatrixIndex >= 0
+                                onClicked: page.client.request("disable_key", { "matrix_index": page.selectedMatrixIndex, "layer": "base" })
+                            }
+                        }
+
+                        Rectangle {
+                            width: parent.width
+                            height: 52
+                            radius: Style.cornerRadiusM
+                            color: Style.surfaceContainer
+                            border.color: Style.outlineVariant
+                            border.width: 1
+                            opacity: page.editable && page.selectedMatrixIndex >= 0 ? 1 : 0.55
+
+                            Item {
+                                anchors.fill: parent
+                                anchors.margins: Style.spacingS
+
+                                Rectangle {
+                                    id: baseKeycap
+
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 44
+                                    height: 34
+                                    radius: Style.cornerRadiusS
+                                    color: Style.surfaceContainerHighest
+                                    border.color: Style.outline
+                                    border.width: 1
+
+                                    StyledText {
+                                        anchors.centerIn: parent
+                                        text: page.selectedMatrixIndex >= 0 ? (page.layerBinding(page.selectedMatrixIndex, "base")?.disabled ? "Off" : (page.layerBinding(page.selectedMatrixIndex, "base")?.short_label ?? "—")) : "—"
+                                        color: Style.surfaceText
+                                        font.pixelSize: Style.fontSizeSmall
+                                        font.weight: Style.fontWeightMedium
+                                    }
+                                }
+
+                                StyledText {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.left: baseKeycap.right
+                                    anchors.leftMargin: Style.spacingM
+                                    anchors.right: parent.right
+                                    text: page.selectedMatrixIndex >= 0 ? (page.layerBinding(page.selectedMatrixIndex, "base")?.label ?? "—") : "—"
+                                    elide: Text.ElideRight
+                                    color: Style.surfaceText
+                                    font.pixelSize: Style.fontSizeMedium
+                                }
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: page.editable && page.selectedMatrixIndex >= 0
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: page.openPicker("base")
+                            }
+                        }
+                    }
+
+                    // Fn assignment column.
+                    Column {
+                        visible: (page.snapshot?.available_layers ?? []).length > 1
+                        width: (parent.width - Style.spacingL * 2 - 220) / 2
+                        spacing: Style.spacingXS
+
+                        Row {
+                            width: parent.width
+                            spacing: Style.spacingXS
+
+                            StyledText {
+                                width: parent.width - resetFnButton.width - disableFnButton.width - Style.spacingXS * 2
+                                text: "Fn assignment"
+                                elide: Text.ElideRight
+                                color: Style.surfaceVariantText
+                                font.pixelSize: Style.fontSizeSmall
+                            }
+
+                            DActionButton {
+                                id: resetFnButton
+
+                                iconName: "undo"
+                                tooltipText: "Restore factory function for this layer"
+                                enabled: page.editable && page.selectedMatrixIndex >= 0
+                                onClicked: page.client.request("reset_key", { "matrix_index": page.selectedMatrixIndex, "layer": "fn" })
+                            }
+
+                            DActionButton {
+                                id: disableFnButton
+
+                                iconName: "block"
+                                tooltipText: "Disable this key on this layer"
+                                enabled: page.editable && page.selectedMatrixIndex >= 0
+                                onClicked: page.client.request("disable_key", { "matrix_index": page.selectedMatrixIndex, "layer": "fn" })
+                            }
+                        }
+
+                        Rectangle {
+                            width: parent.width
+                            height: 52
+                            radius: Style.cornerRadiusM
+                            color: Style.surfaceContainer
+                            border.color: Style.outlineVariant
+                            border.width: 1
+                            opacity: page.editable && page.selectedMatrixIndex >= 0 ? 1 : 0.55
+
+                            Item {
+                                anchors.fill: parent
+                                anchors.margins: Style.spacingS
+
+                                Rectangle {
+                                    id: fnKeycap
+
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 44
+                                    height: 34
+                                    radius: Style.cornerRadiusS
+                                    color: Style.surfaceContainerHighest
+                                    border.color: Style.outline
+                                    border.width: 1
+
+                                    StyledText {
+                                        anchors.centerIn: parent
+                                        text: page.selectedMatrixIndex >= 0 ? (page.layerBinding(page.selectedMatrixIndex, "fn")?.disabled ? "Off" : (page.layerBinding(page.selectedMatrixIndex, "fn")?.short_label ?? "—")) : "—"
+                                        color: Style.surfaceText
+                                        font.pixelSize: Style.fontSizeSmall
+                                        font.weight: Style.fontWeightMedium
+                                    }
+                                }
+
+                                StyledText {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.left: fnKeycap.right
+                                    anchors.leftMargin: Style.spacingM
+                                    anchors.right: parent.right
+                                    text: page.selectedMatrixIndex >= 0 ? (page.layerBinding(page.selectedMatrixIndex, "fn")?.label ?? "—") : "—"
+                                    elide: Text.ElideRight
+                                    color: Style.surfaceText
+                                    font.pixelSize: Style.fontSizeMedium
+                                }
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: page.editable && page.selectedMatrixIndex >= 0
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: page.openPicker("fn")
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        visible: (page.snapshot?.available_layers ?? []).length > 1
+                        width: 1
+                        height: 76
+                        color: Style.outlineVariant
+                    }
+
+                    Row {
+                        width: 220
+                        spacing: Style.spacingS
+
+                        DIcon {
+                            name: "info"
+                            size: Style.iconSizeMedium
+                            color: Style.primary
+                        }
+
+                        StyledText {
+                            width: parent.width - Style.iconSizeMedium - Style.spacingS
+                            text: page.inspectorInfoText()
+                            wrapMode: Text.WordWrap
+                            color: Style.surfaceVariantText
+                            font.pixelSize: Style.fontSizeSmall
+                        }
                     }
                 }
             }
         }
     }
 
-    // Assignment actions for the selected key, as settings rows.
-    SettingsCard {
-        title: "Assignment"
-        iconName: "tune"
-
-        SettingsRow {
-            title: "Last keypress"
-            subtitle: page.keyPressCount > 0 ? `${page.lastKeyName} · ${page.keyPressCount} received · Fn is resolved by the keyboard itself` : "Press a key and see what the keyboard itself sends"
-            iconName: "input"
-        }
-
-        SettingsRow {
-            title: "Base layer"
-            subtitle: page.selectedMatrixIndex >= 0 ? (page.layerBinding(page.selectedMatrixIndex, "base")?.label ?? "—") : "Select a key on the board first"
-            iconName: "keyboard"
-            clickable: page.selectedMatrixIndex >= 0
-            showChevron: true
-            onClicked: page.openPicker("base")
-        }
-
-        SettingsRow {
-            visible: (page.snapshot?.available_layers ?? []).length > 1
-            title: "Fn layer"
-            subtitle: page.selectedMatrixIndex >= 0 ? (page.layerBinding(page.selectedMatrixIndex, "fn")?.label ?? "—") : "Select a key on the board first"
-            iconName: "fn"
-            clickable: page.selectedMatrixIndex >= 0
-            showChevron: true
-            onClicked: page.openPicker("fn")
-        }
-
-        SettingsRow {
-            title: "Disable key"
-            subtitle: `Current layer: ${page.currentLayer === "fn" ? "Fn" : "Base"}`
-            iconName: "block"
-            clickable: page.selectedMatrixIndex >= 0
-            onClicked: page.client.request("disable_key", { "matrix_index": page.selectedMatrixIndex, "layer": page.currentLayer })
-        }
-
-        SettingsRow {
-            title: "Reset key"
-            subtitle: "Restore the factory assignment for the current layer"
-            iconName: "restart_alt"
-            clickable: page.selectedMatrixIndex >= 0
-            onClicked: page.client.request("reset_key", { "matrix_index": page.selectedMatrixIndex, "layer": page.currentLayer })
-        }
-    }
-
-    // Profile and device-level actions.
-    SettingsCard {
-        title: "Profile"
-        iconName: "folder"
-
-        SettingsRow {
-            title: "Active profile"
-            subtitle: page.snapshot?.active_layout_name ?? "—"
-            iconName: "person"
-        }
-
-        SettingsRow {
-            title: "Connection"
-            subtitle: page.snapshot ? `${page.snapshot.device_name} · ${page.snapshot.connected ? (page.snapshot.is_mock ? "Simulated" : "Connected") : "Not connected"}` : "—"
-            iconName: "usb"
-        }
-
-        SettingsRow {
-            title: "Send to keyboard"
-            subtitle: page.snapshot?.pending ? "Unsaved changes — sends the active profile" : "Send the active profile to the keyboard"
-            iconName: "send"
-            clickable: page.snapshot?.keyboard_ready ?? false
-            showChevron: true
-            onClicked: page.client.request("apply", { "confirmed": false })
-        }
-
-        SettingsRow {
-            visible: page.client.lastError !== ""
-            title: "Something went wrong"
-            subtitle: page.client.lastError
-            iconName: "error"
-        }
-    }
-
-    // Assignment picker as a bottom sheet (the DMS pattern).
+    // Assignment picker as a bottom sheet (the Dux pattern).
     DBottomSheet {
         id: pickerSheet
 

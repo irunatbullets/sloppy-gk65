@@ -140,12 +140,15 @@ How it fits together, mirroring Dux Modular Shell's own shape:
    (`~/.cache/DankMaterialShell/dms-colors.json`, watched live by
    `Theme.qml`) injected into DCommon's `Style` singleton. Missing
    palette entries fall back to Style's Material 3 defaults.
-4. Layout follows the Dux settings pattern (sidebar `DNavListItem`s,
-   `SettingsPage`/`SettingsCard`/`SettingsRow` content, bottom-sheet
-   pickers) rather than mirroring the GNOME window. Currently
-   implemented: the Keys page (board, layer switch, assignment
-   rows + bottom-sheet keycode picker, live readout, send). Macros,
-   Lighting, and Settings pages are next.
+4. Layout follows the GTK window's wireframe (sidebar profile
+   selector + actions, header bar with connection status/Send/
+   undo/redo/menu, banner, bottom status bar with assignments
+   sheet; Keys page = board card with readout row, legend,
+   inspector card), reimagined with Dux Material components
+   (bottom-sheet pickers/dialogs instead of GTK popovers/dialogs).
+   Currently implemented: the full Keys page wireframe including
+   profile actions and the assignments sheet. Macros, Lighting,
+   and Settings pages are next.
 
 The GTK app remains the reference frontend and its AppImage build
 is unchanged — `service/` and `quickshell/` are not in the GNOME

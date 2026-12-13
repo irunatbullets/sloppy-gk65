@@ -10,6 +10,7 @@ QtObject {
 
     property string socketPath: Quickshell.env("GK65_QS_SOCKET") || ((Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/gk65.sock")
     property var snapshot: null
+    property var diagnostics: null
     property string lastError: ""
     property int nextRequestId: 1
     property var pendingCallbacks: ({})
@@ -35,6 +36,12 @@ QtObject {
         }
         if (frame.type === "hello") {
             root.snapshot = frame.snapshot;
+            if (frame.snapshot?.diagnostics)
+                root.diagnostics = frame.snapshot.diagnostics;
+            root.request("device_diagnostics", {}, reply => {
+                if (reply.result)
+                    root.diagnostics = reply.result;
+            });
             return;
         }
         if (frame.type === "event") {

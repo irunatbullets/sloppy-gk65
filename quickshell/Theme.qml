@@ -47,6 +47,23 @@ QtObject {
     readonly property color inverseOnSurface: tokens.inverse_on_surface ?? "#322F35"
     readonly property color inversePrimary: tokens.inverse_primary ?? "#D0BCFF"
 
+    // DCommon's Style delegates spring presets to the theme when one
+    // is set; provide the standard Material expressive specs.
+    function springPreset(name) {
+        const specs = {
+            "fastSpatial": [800, 33.9],
+            "defaultSpatial": [380, 31.2],
+            "slowSpatial": [200, 22.6],
+            "fastEffects": [3800, 123.3],
+            "defaultEffects": [1600, 80],
+            "slowEffects": [800, 56.6]
+        };
+        const spec = specs[name] ?? specs.defaultEffects;
+        const dampingScales = [1.22, 1.0, 0.82];
+        const dampingScale = name.endsWith("Spatial") ? (dampingScales[1] ?? 1) : 1;
+        return { "stiffness": spec[0], "damping": spec[1] * dampingScale, "mass": 1 };
+    }
+
     function refreshPalette() {
         try {
             root.paletteFile = JSON.parse(colorsFile.text());
