@@ -24,6 +24,13 @@ Item {
 
     property bool paintMode: false
     property bool eraser: false
+    property int pendingKeyIndex: -1
+
+    readonly property var pendingKeyColor: lighting?.key_colors?.[String(pendingKeyIndex)] ?? null
+    readonly property string pendingKeyLabel: {
+        const key = (layout?.keys ?? []).find(k => k.matrix_index === pendingKeyIndex);
+        return key ? key.label : `Key ${pendingKeyIndex}`;
+    }
     property int selectedPaletteIndex: -1
 
     readonly property var uniformCapHeight: {
@@ -253,9 +260,16 @@ Item {
 
                             MouseArea {
                                 anchors.fill: parent
-                                enabled: page.customEffect && page.paintMode
+                                enabled: page.customEffect
                                 cursorShape: Qt.PointingHandCursor
-                                onPressed: page.applyPaint(keyCell.modelData.matrix_index)
+                                onPressed: {
+                                    if (page.paintMode)
+                                        page.applyPaint(keyCell.modelData.matrix_index);
+                                    else {
+                                        page.pendingKeyIndex = keyCell.modelData.matrix_index;
+                                        keyColorDialog.opened = true;
+                                    }
+                                }
                                 onEntered: {
                                     if (pressed)
                                         page.applyPaint(keyCell.modelData.matrix_index);
@@ -531,5 +545,68 @@ Item {
                 }
             }
         }
+    }
+
+    // Per-key colour popup (GTK KeyColorDialog flow): click a key
+    // with painting off, pick a colour for exactly that key.
+    DDialog {
+        id: keyColorDialog
+
+        anchors.fill: parent
+        embedded: false
+        opened: false
+        maximumWidth: 420
+        title: `Colour for ${page.pendingKeyLabel}`
+        supportingText: page.pendingKeyColor ? "This key has a custom colour. Pick a new one, or remove it." : "No per-key colour set. Pick one for this key."
+        onRejected: opened = false
+
+        Flow {
+            width: parent.width
+            spacing: Style.spacingS
+
+            Repeater {
+                model: page.snapshot?.lighting_palette ?? []
+
+                Rectangle {
+                    required property var modelData
+                    required property int index
+
+                    width: 36
+                    height: 36
+                    radius: Style.cornerRadiusFull
+                    color: page.rgbToColor(modelData.color)
+                    border.color: page.pendingKeyColor && page.paletteIndexForColor(page.pendingKeyColor) === index ? Style.primary : Style.outlineVariant
+                    border.width: page.pendingKeyColor && page.paletteIndexForColor(page.pendingKeyColor) === index ? 3 : 1
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            page.selectedPaletteIndex = index;
+                            page.client.request("set_lighting_key_color", { "matrix_index": page.pendingKeyIndex, "color": modelData.color });
+                            keyColorDialog.opened = false;
+                        }
+                    }
+                }
+            }
+        }
+
+        actions: [
+            DButton {
+                text: "Remove colour"
+                variant: "tonal"
+                danger: true
+                visible: page.pendingKeyColor !== null
+                onClicked: {
+                    page.client.request("remove_lighting_key_color", { "matrix_index": page.pendingKeyIndex });
+                    keyColorDialog.opened = false;
+                }
+            },
+            DButton {
+                text: "Close"
+                variant: "text"
+                onClicked: keyColorDialog.rejected()
+            }
+        ]
     }
 }
