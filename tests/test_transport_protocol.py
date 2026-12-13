@@ -7,17 +7,19 @@ recovered from the OEM application (see docs/protocol.md).
 import pytest
 
 from gk65 import transport
+from gk65.transport import device as _transport_device
+from gk65.transport import reports as _transport_reports
 from gk65.model.lighting import LightingState
 
 
 def test_config_permission_problem_detection(monkeypatch):
     config = {"path": "/dev/hidraw9", "is_vendor_config_interface": True}
-    monkeypatch.setattr(transport, "enumerate_devices", lambda **kw: [config])
+    monkeypatch.setattr(_transport_device, "enumerate_devices", lambda **kw: [config])
     monkeypatch.setattr(transport.os, "access", lambda path, mode: False)
     assert transport.gk65_config_permission_problem() == "/dev/hidraw9"
     monkeypatch.setattr(transport.os, "access", lambda path, mode: True)
     assert transport.gk65_config_permission_problem() is None
-    monkeypatch.setattr(transport, "enumerate_devices", lambda **kw: [])
+    monkeypatch.setattr(_transport_device, "enumerate_devices", lambda **kw: [])
     assert transport.gk65_config_permission_problem() is None
 
 
@@ -269,12 +271,10 @@ def _echo_reader(sent, fail_after=None):
 def test_write_keymap_sends_fourteen_acked_chunks(monkeypatch):
     monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
     sent = []
-    monkeypatch.setattr(
-        transport,
-        "write_raw",
+    monkeypatch.setattr(_transport_reports, "write_raw",
         lambda fd, rid, data: sent.append((rid, bytes(data))),
     )
-    monkeypatch.setattr(transport, "read_reports_blocking", _echo_reader(sent))
+    monkeypatch.setattr(_transport_reports, "read_reports_blocking", _echo_reader(sent))
 
     result = transport.write_keymap(0, "base", {21: 0x1B})
 
@@ -294,11 +294,9 @@ def test_write_keymap_sends_fourteen_acked_chunks(monkeypatch):
 def test_write_keymap_stops_when_a_chunk_is_not_acknowledged(monkeypatch):
     monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
     sent = []
-    monkeypatch.setattr(
-        transport, "write_raw", lambda fd, rid, data: sent.append(bytes(data))
+    monkeypatch.setattr(_transport_reports, "write_raw", lambda fd, rid, data: sent.append(bytes(data))
     )
-    monkeypatch.setattr(
-        transport, "read_reports_blocking", _echo_reader(sent, fail_after=2)
+    monkeypatch.setattr(_transport_reports, "read_reports_blocking", _echo_reader(sent, fail_after=2)
     )
 
     with pytest.raises(RuntimeError, match="chunk 3/14"):
@@ -312,8 +310,7 @@ def test_write_keymap_ignores_non_echo_reports(monkeypatch):
     # count as this chunk's acknowledgement.
     monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
     sent = []
-    monkeypatch.setattr(
-        transport, "write_raw", lambda fd, rid, data: sent.append(bytes(data))
+    monkeypatch.setattr(_transport_reports, "write_raw", lambda fd, rid, data: sent.append(bytes(data))
     )
     calls = {"n": 0}
 
@@ -325,7 +322,7 @@ def test_write_keymap_ignores_non_echo_reports(monkeypatch):
             return None
         return bytes([0x04]) + sent[-1]
 
-    monkeypatch.setattr(transport, "read_reports_blocking", read)
+    monkeypatch.setattr(_transport_reports, "read_reports_blocking", read)
     result = transport.write_keymap(0, "base", {})
     assert len(result) == 14
 
@@ -333,10 +330,9 @@ def test_write_keymap_ignores_non_echo_reports(monkeypatch):
 def test_fn_write_is_not_automatically_committed(monkeypatch):
     monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
     sent = []
-    monkeypatch.setattr(
-        transport, "write_raw", lambda fd, rid, data: sent.append(bytes(data))
+    monkeypatch.setattr(_transport_reports, "write_raw", lambda fd, rid, data: sent.append(bytes(data))
     )
-    monkeypatch.setattr(transport, "read_reports_blocking", _echo_reader(sent))
+    monkeypatch.setattr(_transport_reports, "read_reports_blocking", _echo_reader(sent))
 
     result = transport.write_keymap(0, "fn", {})
 
@@ -348,10 +344,9 @@ def test_fn_write_is_not_automatically_committed(monkeypatch):
 def test_base_write_is_not_followed_by_reset_matrix(monkeypatch):
     monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
     sent = []
-    monkeypatch.setattr(
-        transport, "write_raw", lambda fd, rid, data: sent.append(bytes(data))
+    monkeypatch.setattr(_transport_reports, "write_raw", lambda fd, rid, data: sent.append(bytes(data))
     )
-    monkeypatch.setattr(transport, "read_reports_blocking", _echo_reader(sent))
+    monkeypatch.setattr(_transport_reports, "read_reports_blocking", _echo_reader(sent))
 
     transport.write_keymap(0, "base", {})
 
@@ -368,10 +363,9 @@ def test_reset_matrix_requires_explicit_opt_in(monkeypatch):
 def test_reset_matrix_requires_acknowledgement(monkeypatch):
     monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
     sent = []
-    monkeypatch.setattr(
-        transport, "write_raw", lambda fd, rid, data: sent.append(bytes(data))
+    monkeypatch.setattr(_transport_reports, "write_raw", lambda fd, rid, data: sent.append(bytes(data))
     )
-    monkeypatch.setattr(transport, "read_reports_blocking", lambda fd, timeout_ms=100: None)
+    monkeypatch.setattr(_transport_reports, "read_reports_blocking", lambda fd, timeout_ms=100: None)
     with pytest.raises(RuntimeError, match="did not acknowledge ResetMatrix"):
         transport.reset_matrix(0)
     assert sent == [transport.MATRIX_COMMIT]
@@ -391,11 +385,9 @@ def test_clear_macro_refuses_unverified_command():
 def test_write_macros_sends_reset_allocate_upload(monkeypatch):
     monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
     sent = []
-    monkeypatch.setattr(
-        transport, "write_raw", lambda fd, rid, data: sent.append(bytes(data))
+    monkeypatch.setattr(_transport_reports, "write_raw", lambda fd, rid, data: sent.append(bytes(data))
     )
-    monkeypatch.setattr(
-        transport, "read_reports_blocking", lambda fd, timeout_ms=100: b"\x04\xaa"
+    monkeypatch.setattr(_transport_reports, "read_reports_blocking", lambda fd, timeout_ms=100: b"\x04\xaa"
     )
 
     transport.write_macros(0, [{"steps": [{"type": "key", "keycode": 0x41}]}])
@@ -411,8 +403,7 @@ def test_write_macros_sends_reset_allocate_upload(monkeypatch):
 def test_write_macros_empty_list_sends_nothing(monkeypatch):
     monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
     sent = []
-    monkeypatch.setattr(
-        transport, "write_raw", lambda fd, rid, data: sent.append(bytes(data))
+    monkeypatch.setattr(_transport_reports, "write_raw", lambda fd, rid, data: sent.append(bytes(data))
     )
     transport.write_macros(0, [])
     assert sent == []
@@ -427,8 +418,8 @@ def test_write_macros_requires_opt_in(monkeypatch):
 def test_upload_macro_chunk_layout(monkeypatch):
     monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
     sent = []
-    monkeypatch.setattr(transport, "write_raw", lambda fd, rid, data: sent.append((rid, bytes(data))))
-    monkeypatch.setattr(transport, "read_reports_blocking", lambda fd, timeout_ms=100: b"\x04\xa8")
+    monkeypatch.setattr(_transport_reports, "write_raw", lambda fd, rid, data: sent.append((rid, bytes(data))))
+    monkeypatch.setattr(_transport_reports, "read_reports_blocking", lambda fd, timeout_ms=100: b"\x04\xa8")
 
     data = bytes(range(120))  # 3 chunks: 57 + 57 + 6
     transport.upload_macro(0, 7, data)
@@ -444,8 +435,8 @@ def test_upload_macro_chunk_layout(monkeypatch):
 
 def test_upload_macro_fails_without_ack(monkeypatch):
     monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
-    monkeypatch.setattr(transport, "write_raw", lambda fd, rid, data: None)
-    monkeypatch.setattr(transport, "read_reports_blocking", lambda fd, timeout_ms=100: None)
+    monkeypatch.setattr(_transport_reports, "write_raw", lambda fd, rid, data: None)
+    monkeypatch.setattr(_transport_reports, "read_reports_blocking", lambda fd, timeout_ms=100: None)
 
     with pytest.raises(RuntimeError, match="did not acknowledge"):
         transport.upload_macro(0, 0, b"abc")
@@ -454,8 +445,8 @@ def test_upload_macro_fails_without_ack(monkeypatch):
 def test_allocate_macro_packet_layout(monkeypatch):
     monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
     sent = []
-    monkeypatch.setattr(transport, "write_raw", lambda fd, rid, data: sent.append(bytes(data)))
-    monkeypatch.setattr(transport, "read_reports_blocking", lambda fd, timeout_ms=100: b"\x04\xa7")
+    monkeypatch.setattr(_transport_reports, "write_raw", lambda fd, rid, data: sent.append(bytes(data)))
+    monkeypatch.setattr(_transport_reports, "read_reports_blocking", lambda fd, timeout_ms=100: b"\x04\xa7")
 
     assert transport.allocate_macro(0, macro_id=3, size=0x0123) == 3
     assert sent[0][:4] == bytes([0xA7, 3, 0x01, 0x28])  # 0x123 + 5 = 0x128
@@ -463,8 +454,8 @@ def test_allocate_macro_packet_layout(monkeypatch):
 
 def test_allocate_macro_fails_without_ack(monkeypatch):
     monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
-    monkeypatch.setattr(transport, "write_raw", lambda fd, rid, data: None)
-    monkeypatch.setattr(transport, "read_reports_blocking", lambda fd, timeout_ms=100: None)
+    monkeypatch.setattr(_transport_reports, "write_raw", lambda fd, rid, data: None)
+    monkeypatch.setattr(_transport_reports, "read_reports_blocking", lambda fd, timeout_ms=100: None)
 
     with pytest.raises(RuntimeError, match="did not acknowledge"):
         transport.allocate_macro(0)
@@ -473,9 +464,7 @@ def test_allocate_macro_fails_without_ack(monkeypatch):
 def test_write_lighting_sends_ae01_for_non_custom_effects(monkeypatch):
     monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
     sent = []
-    monkeypatch.setattr(
-        transport,
-        "write_raw",
+    monkeypatch.setattr(_transport_reports, "write_raw",
         lambda fd, rid, data: sent.append((rid, bytes(data))),
     )
 
@@ -491,9 +480,7 @@ def test_write_lighting_sends_ae01_for_non_custom_effects(monkeypatch):
 def test_write_lighting_sends_empty_grid_in_custom_mode(monkeypatch):
     monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
     sent = []
-    monkeypatch.setattr(
-        transport,
-        "write_raw",
+    monkeypatch.setattr(_transport_reports, "write_raw",
         lambda fd, rid, data: sent.append((rid, bytes(data))),
     )
 
@@ -519,9 +506,7 @@ def test_write_lighting_requires_opt_in(monkeypatch):
 def test_write_lighting_sends_color_grid_when_key_colors_present(monkeypatch):
     monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
     sent = []
-    monkeypatch.setattr(
-        transport,
-        "write_raw",
+    monkeypatch.setattr(_transport_reports, "write_raw",
         lambda fd, rid, data: sent.append((rid, bytes(data))),
     )
     state = LightingState(effect=21)

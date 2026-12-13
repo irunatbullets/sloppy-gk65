@@ -4,6 +4,7 @@ from __future__ import annotations
 import pytest
 
 from gk65 import transport
+from gk65.transport import reports as _transport_reports
 from gk65.application import AppController
 from gk65.backend import HardwareKeyboardBackend
 from gk65.model.keymap import (
@@ -114,12 +115,9 @@ def test_macro_matrix_record_uses_oem_byte_order():
 def test_macro_binding_record_is_sent_without_reset(monkeypatch):
     monkeypatch.setenv("GK65_ALLOW_HARDWARE_WRITE", "1")
     sent = []
-    monkeypatch.setattr(
-        transport, "write_raw", lambda fd, rid, data: sent.append(bytes(data))
+    monkeypatch.setattr(_transport_reports, "write_raw", lambda fd, rid, data: sent.append(bytes(data))
     )
-    monkeypatch.setattr(
-        transport,
-        "read_reports_blocking",
+    monkeypatch.setattr(_transport_reports, "read_reports_blocking",
         lambda fd, timeout_ms=100: (bytes([0x04]) + sent[-1]) if sent else None,
     )
 
