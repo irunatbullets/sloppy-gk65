@@ -65,6 +65,12 @@ HARDWARE_FUNCTIONS: dict[int, str] = {
     0x0C: "Windows key lock",
 }
 
+#: Keycap-sized labels for hardware functions whose full names overflow
+#: a cap. Codes not listed fall back to their full label.
+HARDWARE_FUNCTION_SHORT_LABELS: dict[int, str] = {
+    0x0C: "WinLk",
+}
+
 #: Media function codes seen in ``[FN]`` (the factory Fn functions of
 #: Z/X/C/V/B/N/M).  Names identified by the user from the keyboard's
 #: own HID output on the host readout, 2026-12-12, in physical-key
@@ -161,7 +167,7 @@ class KeyFunction:
 
             return keycode_short_name(self.code)
         if self.is_hardware:
-            return self.label
+            return HARDWARE_FUNCTION_SHORT_LABELS.get(self.code, self.label)
         if self.is_macro:
             return f"M{self.code}"
         if self.is_media:

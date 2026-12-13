@@ -88,6 +88,17 @@ def test_media_function_names(layout):
     assert KeyFunction(FUNCTION_MEDIA, 0x30).label == "Media 0x30"
 
 
+def test_hardware_function_short_labels(layout):
+    # The Windows key lock cap reads "WinLk" while its full name stays
+    # "Windows key lock" everywhere a name (not a cap) is shown.
+    function = KeyFunction(0x08, 0x0C)
+    assert function.label == "Windows key lock"
+    assert function.short_label == "WinLk"
+    # Hardware codes without a short label keep their full label.
+    other = KeyFunction(0x08, 0x02)
+    assert other.short_label == other.label == "Light on/off"
+
+
 def test_fn_assignment_equal_to_default_is_kept_explicit(layout):
     """Fn+CapsLock pinned to Caps Lock while base CapsLock is Escape:
     the layout default merely inherits the base keycode, and a sparse
