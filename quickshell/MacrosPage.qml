@@ -117,6 +117,9 @@ Item {
         target: page
         function onMacroChanged() {
             loopCountStepper.value = page.macro?.loop_count ?? 1;
+            // Not a binding: typing in the field must not be fought
+            // by snapshot updates, and switching macros must reseed.
+            nameField.text = page.macro?.name ?? "";
         }
     }
 
@@ -290,8 +293,8 @@ Item {
                             id: nameField
 
                             width: parent.width
-                            text: page.macro?.name ?? ""
                             leftIconName: "edit"
+                            Component.onCompleted: text = page.macro?.name ?? ""
                             placeholderText: "Macro name"
                             onAccepted: page.commitName()
                             onActiveFocusChanged: {
