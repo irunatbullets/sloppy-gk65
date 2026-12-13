@@ -10,6 +10,7 @@ import qs.DCommon.Widgets
 // sends start/stop commands.
 Item {
     id: page
+    focus: true
 
     required property var client
     property Item overlayParent: parent
@@ -78,7 +79,10 @@ Item {
     function stopRecording() {
         if (!page.recording)
             return;
-        page.client.request("stop_recording", {}, () => page.recording = false);
+        page.client.request("stop_recording", {}, () => {
+            page.recording = false;
+            page.forceActiveFocus();
+        });
     }
 
     function toggleRecording() {
@@ -87,6 +91,8 @@ Item {
         } else if (page.macro) {
             page.client.request("start_recording", { "macro_id": page.selectedMacroId, "record_hold": page.holdTimes }, reply => {
                 page.recording = reply.result?.ok ?? false;
+                if (page.recording)
+                    page.forceActiveFocus();
             });
         }
     }
@@ -228,6 +234,8 @@ Item {
                                 DActionButton {
                                     id: deleteMacroButton
 
+                                    z: 2
+
                                     anchors.verticalCenter: parent.verticalCenter
                                     anchors.right: parent.right
                                     anchors.rightMargin: Style.spacingS
@@ -367,6 +375,7 @@ Item {
 
                             DButton {
                                 buttonHeight: 32
+                                focusPolicy: Qt.NoFocus
                                 variant: page.recording ? "filled" : "tonal"
                                 danger: page.recording
                                 iconName: "fiber_manual_record"
