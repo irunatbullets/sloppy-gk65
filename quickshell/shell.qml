@@ -25,7 +25,7 @@ ShellRoot {
         // Quickshell instances outlive their windows by default;
         // as a standalone app, closing the window quits the app
         // (the launcher then stops the service daemon).
-        onClosing: Qt.quit()
+        onClosed: Qt.quit()
         implicitWidth: 1280
         implicitHeight: 840
         minimumSize: Qt.size(760, 540)
