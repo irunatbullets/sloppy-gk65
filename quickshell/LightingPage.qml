@@ -41,6 +41,26 @@ Item {
         return pitches.length ? pitches[Math.floor(pitches.length / 2)] * 0.84 : 36;
     }
 
+    readonly property var rowBands: {
+        const bands = {};
+        if (!layout)
+            return bands;
+        const rows = {};
+        for (const key of layout.keys) {
+            const row = rows[key.row] ?? { "top": key.y, "bottom": key.y + key.height };
+            row.top = Math.min(row.top, key.y);
+            row.bottom = Math.max(row.bottom, key.y + key.height);
+            rows[key.row] = row;
+        }
+        const order = Object.keys(rows).sort((a, b) => a - b);
+        order.forEach((rowKey, idx) => {
+            const top = idx === 0 ? 0 : (rows[order[idx - 1]].bottom + rows[rowKey].top) / 2;
+            const bottom = idx === order.length - 1 ? layout.virtual_height : (rows[rowKey].bottom + rows[order[idx + 1]].top) / 2;
+            bands[rowKey] = { "top": top, "height": bottom - top };
+        });
+        return bands;
+    }
+
     function capGeometry(key) {
         const ordered = layout.keys.filter(k => k.row === key.row).sort((a, b) => a.x - b.x);
         const index = ordered.findIndex(k => k.matrix_index === key.matrix_index);
@@ -48,9 +68,12 @@ Item {
         const cellRight = index === ordered.length - 1 ? layout.virtual_width : (key.x + key.width + ordered[index + 1].x) / 2;
         const cellWidth = cellRight - cellLeft;
         const capWidth = Math.max(10, cellWidth - 7);
+        const band = rowBands[key.row] ?? { "top": 0, "height": layout.virtual_height };
         return {
             "cellLeft": cellLeft,
             "cellWidth": cellWidth,
+            "cellTop": band.top,
+            "cellHeight": band.height,
             "x": cellLeft + (cellWidth - capWidth) / 2,
             "y": key.y + (key.height - uniformCapHeight) / 2,
             "width": capWidth,
@@ -191,12 +214,13 @@ Item {
                             readonly property var cap: page.capGeometry(modelData)
 
                             x: cap.cellLeft * board.keyScale
+                            y: cap.cellTop * board.keyScale
                             width: cap.cellWidth * board.keyScale
-                            height: board.height
+                            height: cap.cellHeight * board.keyScale
 
                             Rectangle {
                                 x: (keyCell.cap.x - keyCell.cap.cellLeft) * board.keyScale
-                                y: keyCell.cap.y * board.keyScale
+                                y: (keyCell.cap.y - keyCell.cap.cellTop) * board.keyScale
                                 width: keyCell.cap.width * board.keyScale
                                 height: keyCell.cap.height * board.keyScale
                                 radius: Math.min(10, height * 0.18)
