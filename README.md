@@ -10,6 +10,8 @@ confirm. The keyboard has no way to report its current settings back, so the
 app shows you a live readout of what each keypress actually sends — press
 `Fn+1` and you'll see `F1` (or whatever you've remapped it to).
 
+![sloppy-gk65 Keys page: keyboard board with remapped keys highlighted, live keypress readout, and Base/Fn assignment editor](assets/screenshot-keys.png)
+
 > ## ⚠️ Experimental — use at your own risk
 >
 > This is community software written for one specific keyboard model. It
@@ -20,8 +22,7 @@ app shows you a live readout of what each keypress actually sends — press
 > restoring it (factory restore in Settings, then hold Fn+Tab for
 > 15 seconds — see "If something goes wrong" — or the official Windows
 > utility via the VM guide below). **The author is not liable for broken
-> keyboards, lost configurations, or any other damage.** Macros in
-> particular are experimental and not yet verified on hardware. If you
+> keyboards, lost configurations, or any other damage.** If you
 > can't afford a bad afternoon, don't send anything you can't afford to
 > redo.
 >
