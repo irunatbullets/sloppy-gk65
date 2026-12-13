@@ -149,8 +149,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.list_devices:
-        from .transport import enumerate_devices
-        devs = enumerate_devices()
+        from .bootstrap import list_devices
+        devs = list_devices()
         if not devs:
             print("No GK65 HID interfaces found (VID 3532 PID C0C2).")
             return 1
@@ -164,18 +164,18 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.send_default_layout:
-        from .backend import HardwareKeyboardBackend
+        from .bootstrap import make_hardware_backend
         from .model.keymap import Keymap
         from .model.layout import gk65_layout
 
         device_path = args.device or os.environ.get("GK65_DEVICE_PATH")
-        backend = HardwareKeyboardBackend(device_path=device_path)
+        backend = make_hardware_backend(device_path=device_path)
         try:
             info = backend.connect()
             print(
                 f"Connected to {info.name} "
                 f"({info.vendor_id:04x}:{info.product_id:04x}) "
-                f"at {backend._transport.selected_path}"
+                f"at {backend.selected_path}"
             )
             layout = gk65_layout()
             keymap = Keymap(layout)
@@ -212,10 +212,10 @@ def main(argv: list[str] | None = None) -> int:
                 pass
 
     if args.probe:
-        from .backend import HardwareKeyboardBackend
+        from .bootstrap import make_hardware_backend
         import json
         device_path = args.device or os.environ.get("GK65_DEVICE_PATH")
-        backend = HardwareKeyboardBackend(device_path=device_path)
+        backend = make_hardware_backend(device_path=device_path)
         try:
             info = backend.connect()
             result = {
@@ -224,7 +224,7 @@ def main(argv: list[str] | None = None) -> int:
                     "name": info.name,
                     "vendor_id": f"{info.vendor_id:04x}",
                     "product_id": f"{info.product_id:04x}",
-                    "path": backend._transport.selected_path,
+                    "path": backend.selected_path,
                 },
                 "probe": backend.probe(),
             }

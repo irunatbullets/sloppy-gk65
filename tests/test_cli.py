@@ -14,6 +14,7 @@ class _FakeHardwareBackend:
 
     def __init__(self, device_path=None):
         self.device_path = device_path
+        self.selected_path = "/dev/fake-hidraw"
         self._transport = types.SimpleNamespace(selected_path="/dev/fake-hidraw")
         self.last_write_acks = {}
         self.writes = []

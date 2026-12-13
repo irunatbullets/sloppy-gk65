@@ -1155,13 +1155,9 @@ class AppController:
         # an unencodable assignment (unknown VK/media/hardware code)
         # must abort the whole apply, not fail after lighting/macros
         # have already been written to the keyboard.
+        macro_ids: set[int] = set()
         try:
-            from . import transport as _transport
-
-            for layer_name, assignments, phys_indices in layers:
-                _transport.build_layer_payload(
-                    layer_name, assignments, phys_indices
-                )
+            self.backend.validate_matrix_payloads(layers)
             # Macro bindings must reference existing slots, and every
             # macro must encode, before lighting is written.
             macro_ids = self._macro_binding_ids(layers)
@@ -1173,10 +1169,7 @@ class AppController:
                         "macro binding refers to missing macro slot(s) "
                         f"{stale}; re-bind the key or restore the macro"
                     )
-                from .macro_protocol import encode_macro
-
-                for macro in self.macros.to_list():
-                    encode_macro(macro)
+                self.backend.validate_macros(self.macros.to_list())
         except Exception as exc:
             self._last_error = (
                 f"Refusing to send: {exc} "
