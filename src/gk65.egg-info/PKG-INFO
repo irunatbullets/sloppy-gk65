@@ -1,6 +1,6 @@
 Metadata-Version: 2.4
 Name: gk65
-Version: 0.1.0
+Version: 1.0.0
 Summary: Native GTK4/libadwaita key remapping and macro editor for the GK65 keyboard
 Author: GK65 Linux contributors
 License: MIT
@@ -21,6 +21,8 @@ confirm. The keyboard has no way to report its current settings back, so the
 app shows you a live readout of what each keypress actually sends — press
 `Fn+1` and you'll see `F1` (or whatever you've remapped it to).
 
+![sloppy-gk65 Keys page: keyboard board with remapped keys highlighted, live keypress readout, and Base/Fn assignment editor](assets/screenshot-keys.png)
+
 > ## ⚠️ Experimental — use at your own risk
 >
 > This is community software written for one specific keyboard model. It
@@ -31,8 +33,7 @@ app shows you a live readout of what each keypress actually sends — press
 > restoring it (factory restore in Settings, then hold Fn+Tab for
 > 15 seconds — see "If something goes wrong" — or the official Windows
 > utility via the VM guide below). **The author is not liable for broken
-> keyboards, lost configurations, or any other damage.** Macros in
-> particular are experimental and not yet verified on hardware. If you
+> keyboards, lost configurations, or any other damage.** If you
 > can't afford a bad afternoon, don't send anything you can't afford to
 > redo.
 >
@@ -122,6 +123,24 @@ replaces whatever the keyboard currently has, on every operating system.
 - The **remap count in the bottom-right status bar** (`N remaps · M on Fn`)
   opens the full list of changed keys, each with its own reset button.
 
+#### Workaround: `Fn+CapsLock` = Caps Lock (with CapsLock as Escape)
+
+A popular setup is Escape on the base CapsLock key and real Caps Lock
+on `Fn+CapsLock`. You can't quite do that directly: the firmware
+swallows a standard CapsLock function on the Fn layer (it produces no
+output at all, even though other functions — `C`, macros — work fine
+on that slot). The workaround is a one-step macro, which plays the
+CapsLock press directly:
+
+1. Keys page: set base **CapsLock → Escape**.
+2. Macros page: create a macro, **Add Key → Caps Lock**, playback
+   "Play specific number of times" = 1.
+3. Keys page, Fn layer: set **CapsLock →** that macro (Macros section
+   of the picker).
+4. **Send.** Now `CapsLock` types Escape and `Fn+CapsLock` toggles
+   Caps Lock. (Create the step before assigning, and Send after
+   changing either — the keyboard only changes on Send.)
+
 ### Lighting page
 
 Pick an effect from the dropdown (each has a plain-English description —
@@ -137,9 +156,25 @@ so the only way to see the real result is to send and look at the keyboard.
 ### Macros page
 
 Create a macro, add key-press and delay steps, then bind it to a key from
-the key picker (Macros section). Honest status: macros are uploaded and
-binding is implemented, but playback on the physical keyboard is **not yet
-verified** — test carefully, and the factory restore below is your way back.
+the key picker (Macros section). For shortcuts like `Ctrl+C` or
+`Win+Left`, toggle the modifier chips (Ctrl/Shift/Alt/Win) at the top of
+the key picker when adding a step — the step becomes one combo.
+
+You can also **Record**: click Record, then press the keys on your GK65
+keyboard — each press becomes a step as you type (keys still go to the
+focused app as usual while recording). Modifiers you hold attach to the
+key pressed (`Ctrl+C`, `Shift+…`), and pauses over 150 ms become delay
+steps. Recorded keys get a quick uniform 10 ms press by default
+(BAM BAM); turn on **Record hold times** in the editor if you want your
+real press durations kept instead (the switch defaults back to off for
+every macro and recording). The capture is raw, so delete or reorder
+redundant steps afterwards, then bind and send as usual.
+Playback is **verified working** for all modes (2026-12-12; Play once
+needed its cycle-count byte fixed from an OEM USB capture — we had
+been sending 0, i.e. "cycle zero times"). The three playback modes
+mirror the OEM utility's: **play a specific number of times** (count
+1 = play once), **repeat until the key is pressed again**, and
+**while held**.
 
 ### Settings page
 
@@ -225,7 +260,7 @@ verification. For firmware recovery, use the Windows VM guide.
 | Key remapping (Base + Fn) | Working; verified on hardware by typing, including the live readout |
 | Lighting effects & Colorful multi-colour | Working; verified on hardware |
 | Per-key colours (Custom effect) | Working; verified on hardware |
-| Macros | Implemented and uploaded; playback **not yet verified** on hardware |
+| Macros | Playback **verified** for all modes (2026-12-12), after decoding Play once's cycle-count byte from an OEM capture |
 | Configuration read-back | Impossible — the firmware doesn't offer it (the OEM app is write-only too) |
 | Side LED strip | Not implemented (command decoded, meaning unknown) |
 | Firmware update | Not in this app — use the Windows VM + OEM utility |

@@ -9,6 +9,7 @@ src/gk65/input_monitor.py
 src/gk65/keycodes.py
 src/gk65/lighting_protocol.py
 src/gk65/macro_protocol.py
+src/gk65/macro_recorder.py
 src/gk65/protocol.py
 src/gk65/storage.py
 src/gk65/transport.py
@@ -50,7 +51,9 @@ src/gk65/ui/icons/go-down-symbolic.svg
 src/gk65/ui/icons/go-up-symbolic.svg
 src/gk65/ui/icons/input-keyboard-symbolic.svg
 src/gk65/ui/icons/list-add-symbolic.svg
+src/gk65/ui/icons/media-playback-stop-symbolic.svg
 src/gk65/ui/icons/media-playlist-repeat-symbolic.svg
+src/gk65/ui/icons/media-record-symbolic.svg
 src/gk65/ui/icons/object-select-symbolic.svg
 src/gk65/ui/icons/open-menu-symbolic.svg
 src/gk65/ui/icons/preferences-system-symbolic.svg
@@ -73,6 +76,7 @@ tests/test_lighting_protocol.py
 tests/test_macro.py
 tests/test_macro_binding.py
 tests/test_macro_protocol.py
+tests/test_macro_recorder.py
 tests/test_protocol.py
 tests/test_storage.py
 tests/test_transport_protocol.py
