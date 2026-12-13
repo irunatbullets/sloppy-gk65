@@ -58,7 +58,7 @@ class Gk65Application(Adw.Application):
             # connect and the window shows a "please plug in" state.
             from ..bootstrap import build_controller
 
-            self.controller = build_controller()
+            self.controller = build_controller(live_readout=True)
             self._window = MainWindow(self, self.controller)
             self._window.connect("destroy", self._on_window_destroyed)
         self._window.present()

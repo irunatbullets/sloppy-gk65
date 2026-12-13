@@ -21,6 +21,7 @@ latest journal entry and in [project/NEXT-SESSION.md](project/NEXT-SESSION.md).
 
 - [toolchain.md](development/toolchain.md) - environment and toolchain assessment
 - [build-and-run.md](development/build-and-run.md) - how to run, test and build the AppImage
+- [architecture.md](development/architecture.md) - layers, dependency rules, service protocol, adding frontends
 
 ## Reverse engineering
 
