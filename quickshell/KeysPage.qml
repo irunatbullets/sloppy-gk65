@@ -834,7 +834,8 @@ DFlickable {
                                 Rectangle {
                                     required property var modelData
 
-                                    width: 96
+                                    // Six tiles across, sized to fill the section width.
+                                    width: Math.max(64, Math.floor((parent.width - 5 * Style.spacingS) / 6))
                                     height: 32
                                     radius: Style.cornerRadiusFull
                                     color: pickerMouse.containsMouse ? Style.secondaryContainer : Style.surfaceContainer
