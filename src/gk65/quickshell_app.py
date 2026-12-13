@@ -94,7 +94,15 @@ def start_daemon(
     command = [sys.executable, "-m", "gk65.service", "--socket", socket_path]
     if backend_name:
         command += ["--backend", backend_name]
-    process = popen(command)
+    # The daemon is a fresh interpreter: make sure it can import gk65
+    # even when launched from a source tree without an install.
+    env = dict(os.environ)
+    package_parent = str(Path(__file__).resolve().parent.parent)
+    existing_pythonpath = env.get("PYTHONPATH", "")
+    env["PYTHONPATH"] = (
+        f"{package_parent}:{existing_pythonpath}" if existing_pythonpath else package_parent
+    )
+    process = popen(command, env=env)
     deadline = time.monotonic() + timeout_seconds
     while time.monotonic() < deadline:
         if os.path.exists(socket_path):

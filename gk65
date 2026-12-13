@@ -5,8 +5,13 @@
 #   ./gk65 --factory-reset --allow-write
 #   ./gk65 --probe
 #   ./gk65 --list-devices
+#   ./gk65 --quickshell          # launch the Quickshell/QML frontend
 #
-# Any argument is passed through to `python3 -m gk65`.
+# Any other argument is passed through to `python3 -m gk65`.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [[ "${1:-}" == "--quickshell" ]]; then
+    shift
+    exec env PYTHONPATH="$here/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m gk65.quickshell_app "$@"
+fi
 exec env PYTHONPATH="$here/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m gk65 "$@"

@@ -117,7 +117,8 @@ across the Dux suite) — clone with `git submodule update --init`.
 Run it (requires `libdux-qt-base.so.0` from the Dux Labs repo):
 
 ```bash
-gk65-quickshell                    # hardware daemon + QML window
+./gk65 --quickshell                # from a source checkout (no install needed)
+gk65-quickshell                    # after installing the package (uv sync / pip install)
 gk65-quickshell --backend mock     # simulated device
 gk65-quickshell --no-daemon        # attach to a running gk65.service
 ```
