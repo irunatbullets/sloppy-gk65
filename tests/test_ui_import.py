@@ -134,6 +134,9 @@ def test_macro_editor_recording_appends_steps():
     editor.start_recording()
     assert editor.is_recording
     assert editor._record_label.get_text() == "Stop"
+    # The Record button must not take focus: Space/Enter while it is
+    # focused would re-trigger it and stop the capture mid-recording.
+    assert not editor._record_button.get_focusable()
     # Ctrl+C then A, via record_event (evdev codes 29/46/30).
     editor.record_event(29, 1)   # Left Ctrl down
     editor.record_event(46, 1)   # C down
