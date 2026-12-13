@@ -529,7 +529,7 @@ Item {
 
                 DIcon {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    name: "macro"
+                    name: "play_circle"
                     size: 64
                     color: Style.primary
                 }

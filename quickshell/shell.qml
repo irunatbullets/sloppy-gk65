@@ -155,7 +155,7 @@ ShellRoot {
                         width: parent.width
                         title: "Macros"
                         subtitle: "Record & edit sequences"
-                        iconName: "macro"
+                        iconName: "play_circle"
                         isSelected: mainWindow.currentPage === "macros"
                         onClicked: mainWindow.currentPage = "macros"
                     }
