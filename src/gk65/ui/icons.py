@@ -47,16 +47,19 @@ def _pixbuf_from_svg(
 ) -> GdkPixbuf.Pixbuf | None:
     """Decode a bundled SVG, recoloured to the current theme ink.
 
-    Decoded at twice the requested pixel size so widget-side scaling
-    down stays crisp (the SVGs' native size is only 16px; the empty
-    states request 64px, which previously upscaled a 16px bitmap).
+    Decoded at the requested pixel size (the SVGs' native size is
+    only 16px; the empty states request 64px, which previously
+    upscaled a 16px bitmap).  Decoding at exactly the requested size
+    matters because GtkImage draws PIXBUF storage at natural size —
+    decoding at 2x made every 16px icon render at 32px in the
+    AppImage's GTK 4.14 pixbuf path (profile buttons looked huge).
     """
     try:
         loader = GdkPixbuf.PixbufLoader.new_with_mime_type("image/svg+xml")
     except Exception:  # noqa: BLE001
         return None
     try:
-        target = max(16, pixel_size * 2)
+        target = max(16, pixel_size)
         loader.set_size(target, target)
         data = path.read_bytes()
         ink = _ink_color()
