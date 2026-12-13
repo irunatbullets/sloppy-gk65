@@ -1,5 +1,6 @@
 import QtQuick
 import qs.DCommon.Common
+import qs.DCommon.Settings
 import qs.DCommon.Widgets
 
 // Macros page following the GTK wireframe, reimagined in Material:
@@ -19,6 +20,7 @@ Item {
 
     property string selectedMacroId: ""
     property bool recording: false
+    property bool holdTimes: false
     property bool selectingNew: false
     property int delayMs: 100
     property string pendingDeleteId: ""
@@ -43,7 +45,7 @@ Item {
         if (page.recording) {
             page.stopRecording();
         } else if (page.macro) {
-            page.client.request("start_recording", { "macro_id": page.selectedMacroId, "record_hold": holdToggle.checked }, reply => {
+            page.client.request("start_recording", { "macro_id": page.selectedMacroId, "record_hold": page.holdTimes }, reply => {
                 page.recording = reply.result?.ok ?? false;
             });
         }
@@ -211,262 +213,270 @@ Item {
             width: parent.width - 280
             height: parent.height
 
-            Column {
+            DFlickable {
                 anchors.fill: parent
-                anchors.margins: Style.spacingL
-                spacing: Style.spacingM
                 visible: page.macro !== null
+                clip: true
+                contentHeight: editorColumn.height + Style.spacingL * 2
 
-                Row {
-                    width: parent.width
+                Column {
+                    id: editorColumn
+
+                    x: (parent.width - width) / 2
+                    y: Style.spacingL
+                    width: Math.min(720, parent.width - Style.spacingL * 2)
                     spacing: Style.spacingM
 
-                    DTextField {
-                        width: 300
-                        text: page.macro?.name ?? ""
-                        placeholderText: "Macro name"
-                        onAccepted: {
-                            const name = text.trim();
-                            if (name && page.macro && name !== page.macro.name)
-                                page.client.request("rename_macro", { "macro_id": page.selectedMacroId, "name": name });
+                    // Details: name + recording hold behaviour.
+                    SettingsCard {
+                        title: "Details"
+
+                        DTextField {
+                            id: nameField
+
+                            width: parent.width
+                            text: page.macro?.name ?? ""
+                            leftIconName: "edit"
+                            placeholderText: "Macro name"
+                            onAccepted: page.commitName()
+                            onActiveFocusChanged: {
+                                if (!activeFocus)
+                                    page.commitName();
+                            }
+                        }
+
+                        SettingsToggleRow {
+                            text: "Record hold times"
+                            iconName: "timer"
+                            description: "Off: recorded keys use a quick 10 ms press. On: keep your real press durations."
+                            checked: page.holdTimes
+                            enabled: !page.recording
+                            onToggled: checked => page.holdTimes = checked
                         }
                     }
 
-                    StyledText {
-                        width: parent.width - 300 - recordButton.implicitWidth - holdToggle.implicitWidth - Style.spacingM * 3
-                        text: page.macro?.summary ?? ""
-                        elide: Text.ElideRight
-                        color: Style.surfaceVariantText
-                        font.pixelSize: Style.fontSizeSmall
+                    // Playback: radio rows like the OEM utility.
+                    SettingsCard {
+                        title: "Playback"
+
+                        SettingsRow {
+                            title: "Play specific number of times"
+                            iconName: "looks_one"
+                            subtitle: "Play the macro the set number of times (1 = play once)"
+                            clickable: true
+                            onClicked: page.setLoopMode("once")
+
+                            RadioDot {
+                                active: page.macro?.loop_mode === "once"
+                            }
+                        }
+
+                        SettingsRow {
+                            visible: page.macro?.loop_mode === "once"
+                            title: "Times to play"
+                            iconName: "schedule"
+
+                            DNumberStepper {
+                                text: `${page.macro?.loop_count ?? 1}×`
+                                onIncrement: () => page.setLoopMode("once", Math.min(9999, (page.macro?.loop_count ?? 1) + 1))
+                                onDecrement: () => page.setLoopMode("once", Math.max(1, (page.macro?.loop_count ?? 1) - 1))
+                            }
+                        }
+
+                        SettingsRow {
+                            title: "Repeat until key is pressed again"
+                            iconName: "repeat"
+                            subtitle: "Keep repeating until the assigned key is pressed again"
+                            clickable: true
+                            onClicked: page.setLoopMode("repeat")
+
+                            RadioDot {
+                                active: page.macro?.loop_mode === "repeat"
+                            }
+                        }
+
+                        SettingsRow {
+                            title: "While held"
+                            iconName: "touch_app"
+                            subtitle: "Keep repeating while the assigned key is held down"
+                            clickable: true
+                            onClicked: page.setLoopMode("hold")
+
+                            RadioDot {
+                                active: page.macro?.loop_mode === "hold"
+                            }
+                        }
                     }
 
-                    DToggle {
-                        id: holdToggle
+                    // Steps: header actions mirror GTK (Record/Add Key/Add Delay).
+                    SettingsCard {
+                        title: "Steps"
 
-                        text: "Record hold times"
-                        enabled: !page.recording
-                    }
-
-                    DButton {
-                        id: recordButton
-
-                        variant: page.recording ? "filled" : "tonal"
-                        danger: page.recording
-                        iconName: "fiber_manual_record"
-                        text: page.recording ? "Stop" : "Record"
-                        enabled: page.macro !== null
-                        onClicked: page.toggleRecording()
-                    }
-                }
-
-                // Steps card.
-                StyledRect {
-                    width: parent.width
-                    height: stepsColumn.implicitHeight + Style.spacingM * 2
-                    radius: Style.cornerRadiusL
-                    color: Style.cardSurface
-                    border.color: Style.outlineVariant
-                    border.width: 1
-
-                    Column {
-                        id: stepsColumn
-
-                        anchors.fill: parent
-                        anchors.margins: Style.spacingM
-                        spacing: Style.spacingS
-
-                        Row {
+                        headerActions: Row {
                             spacing: Style.spacingS
 
-                            StyledText {
-                                text: "Steps"
-                                color: Style.surfaceText
-                                font.pixelSize: Style.fontSizeLarge
-                                font.weight: Style.fontWeightMedium
+                            DButton {
+                                buttonHeight: 32
+                                variant: page.recording ? "filled" : "tonal"
+                                danger: page.recording
+                                iconName: "fiber_manual_record"
+                                text: page.recording ? "Stop" : "Record"
+                                enabled: page.macro !== null
+                                onClicked: page.toggleRecording()
+                            }
+
+                            DButton {
+                                buttonHeight: 32
+                                variant: "tonal"
+                                iconName: "add"
+                                text: "Add Key"
+                                onClicked: addKeyDialog.opened = true
+                            }
+
+                            DButton {
+                                buttonHeight: 32
+                                variant: "tonal"
+                                iconName: "add"
+                                text: "Add Delay"
+                                onClicked: page.client.request("add_macro_delay", { "macro_id": page.selectedMacroId, "duration_ms": page.delayMs })
+                            }
+                        }
+
+                        Row {
+                            width: parent.width
+                            spacing: Style.spacingS
+
+                            DIcon {
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: "view_list"
+                                size: Style.iconSizeMedium
+                                color: Style.primary
                             }
 
                             StyledText {
-                                text: page.macro ? `${page.macro.steps.length}` : ""
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width - Style.iconSizeMedium - Style.spacingS
+                                text: "Key presses and delays play from top to bottom."
                                 color: Style.surfaceVariantText
                                 font.pixelSize: Style.fontSizeSmall
+                            }
+                        }
+
+                        Column {
+                            width: parent.width
+                            spacing: Style.spacingXS
+                            visible: (page.macro?.steps.length ?? 0) > 0
+
+                            Repeater {
+                                model: page.macro?.steps ?? []
+
+                                Rectangle {
+                                    required property var modelData
+                                    required property int index
+
+                                    width: parent.width
+                                    height: 40
+                                    radius: Style.cornerRadiusM
+                                    color: Style.surfaceContainer
+
+                                    StyledText {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.left: parent.left
+                                        anchors.leftMargin: Style.spacingM
+                                        width: 36
+                                        text: `#${index + 1}`
+                                        color: Style.surfaceVariantText
+                                        font.pixelSize: Style.fontSizeSmall
+                                    }
+
+                                    StyledText {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.left: parent.left
+                                        anchors.leftMargin: Style.spacingXL
+                                        anchors.right: moveDownButton.left
+                                        anchors.rightMargin: Style.spacingS
+                                        text: page.stepLabel(modelData)
+                                        elide: Text.ElideRight
+                                        color: Style.surfaceText
+                                        font.pixelSize: Style.fontSizeMedium
+                                    }
+
+                                    DActionButton {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.right: parent.right
+                                        anchors.rightMargin: Style.spacingS
+                                        iconName: "delete"
+                                        tooltipText: "Delete step"
+                                        onClicked: page.client.request("remove_macro_step", { "macro_id": page.selectedMacroId, "index": index })
+                                    }
+
+                                    DActionButton {
+                                        id: moveDownButton
+
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.right: parent.right
+                                        anchors.rightMargin: 44
+                                        iconName: "arrow_downward"
+                                        tooltipText: "Move step down"
+                                        enabled: index < page.macro.steps.length - 1
+                                        onClicked: page.client.request("move_macro_step", { "macro_id": page.selectedMacroId, "source": index, "destination": index + 1 })
+                                    }
+
+                                    DActionButton {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.right: parent.right
+                                        anchors.rightMargin: 80
+                                        iconName: "arrow_upward"
+                                        tooltipText: "Move step up"
+                                        enabled: index > 0
+                                        onClicked: page.client.request("move_macro_step", { "macro_id": page.selectedMacroId, "source": index, "destination": index - 1 })
+                                    }
+                                }
                             }
                         }
 
                         StyledText {
                             visible: (page.macro?.steps.length ?? 0) === 0
                             width: parent.width
-                            text: "No steps yet — record keys as you press them, or add a key or delay below."
-                            wrapMode: Text.WordWrap
+                            text: "No steps yet — press Record and use the GK65 keyboard."
+                            color: Style.surfaceVariantText
+                            font.pixelSize: Style.fontSizeSmall
+                        }
+                    }
+
+                    Row {
+                        width: parent.width
+                        spacing: Style.spacingS
+
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "Delay:"
                             color: Style.surfaceVariantText
                             font.pixelSize: Style.fontSizeSmall
                         }
 
-                        Repeater {
-                            model: page.macro?.steps ?? []
-
-                            Rectangle {
-                                required property var modelData
-                                required property int index
-
-                                width: parent.width
-                                height: 40
-                                radius: Style.cornerRadiusM
-                                color: Style.surfaceContainer
-
-                                StyledText {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    anchors.left: parent.left
-                                    anchors.leftMargin: Style.spacingM
-                                    width: 36
-                                    text: `#${index + 1}`
-                                    color: Style.surfaceVariantText
-                                    font.pixelSize: Style.fontSizeSmall
-                                }
-
-                                StyledText {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    anchors.left: parent.left
-                                    anchors.leftMargin: Style.spacingXL
-                                    anchors.right: moveDownButton.left
-                                    anchors.rightMargin: Style.spacingS
-                                    text: page.stepLabel(modelData)
-                                    elide: Text.ElideRight
-                                    color: Style.surfaceText
-                                    font.pixelSize: Style.fontSizeMedium
-                                }
-
-                                DActionButton {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    anchors.right: parent.right
-                                    anchors.rightMargin: Style.spacingS
-                                    iconName: "delete"
-                                    tooltipText: "Delete step"
-                                    onClicked: page.client.request("remove_macro_step", { "macro_id": page.selectedMacroId, "index": index })
-                                }
-
-                                DActionButton {
-                                    id: moveDownButton
-
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    anchors.right: parent.right
-                                    anchors.rightMargin: 44
-                                    iconName: "arrow_downward"
-                                    tooltipText: "Move step down"
-                                    enabled: index < page.macro.steps.length - 1
-                                    onClicked: page.client.request("move_macro_step", { "macro_id": page.selectedMacroId, "source": index, "destination": index + 1 })
-                                }
-
-                                DActionButton {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    anchors.right: parent.right
-                                    anchors.rightMargin: 80
-                                    iconName: "arrow_upward"
-                                    tooltipText: "Move step up"
-                                    enabled: index > 0
-                                    onClicked: page.client.request("move_macro_step", { "macro_id": page.selectedMacroId, "source": index, "destination": index - 1 })
-                                }
-                            }
+                        DNumberStepper {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: `${page.delayMs} ms`
+                            onIncrement: () => page.delayMs = Math.min(60000, page.delayMs + 10)
+                            onDecrement: () => page.delayMs = Math.max(10, page.delayMs - 10)
                         }
-                    }
-                }
 
-                Row {
-                    spacing: Style.spacingS
-
-                    DButton {
-                        variant: "tonal"
-                        iconName: "add"
-                        text: "Add Key"
-                        onClicked: addKeyDialog.opened = true
-                    }
-
-                    DNumberStepper {
-                        text: `${page.delayMs} ms`
-                        onIncrement: () => page.delayMs = Math.min(60000, page.delayMs + 10)
-                        onDecrement: () => page.delayMs = Math.max(10, page.delayMs - 10)
-                    }
-
-                    DButton {
-                        variant: "tonal"
-                        text: "Add Delay"
-                        onClicked: page.client.request("add_macro_delay", { "macro_id": page.selectedMacroId, "duration_ms": page.delayMs })
-                    }
-                }
-
-                // Playback loop modes.
-                Row {
-                    spacing: Style.spacingM
-
-                    StyledText {
-                        text: "Playback"
-                        color: Style.surfaceText
-                        font.pixelSize: Style.fontSizeMedium
-                        font.weight: Style.fontWeightMedium
-                    }
-
-                    Rectangle {
-                        radius: Style.cornerRadiusFull
-                        color: Style.surfaceContainer
-                        border.color: Style.outlineVariant
-                        border.width: 1
-                        implicitWidth: loopRow.implicitWidth + 6
-                        implicitHeight: 36
-
-                        Row {
-                            id: loopRow
-
-                            anchors.centerIn: parent
-                            spacing: 3
-
-                            DButton {
-                                text: "Once"
-                                buttonHeight: 30
-                                variant: page.macro?.loop_mode === "once" ? "filled" : "text"
-                                onClicked: page.client.request("set_macro_loop", { "macro_id": page.selectedMacroId, "mode": "once", "count": page.macro?.loop_count ?? 1 })
-                            }
-
-                            DButton {
-                                text: "Repeat"
-                                buttonHeight: 30
-                                variant: page.macro?.loop_mode === "repeat" ? "filled" : "text"
-                                onClicked: page.client.request("set_macro_loop", { "macro_id": page.selectedMacroId, "mode": "repeat" })
-                            }
-
-                            DButton {
-                                text: "While held"
-                                buttonHeight: 30
-                                variant: page.macro?.loop_mode === "hold" ? "filled" : "text"
-                                onClicked: page.client.request("set_macro_loop", { "macro_id": page.selectedMacroId, "mode": "hold" })
-                            }
+                        Item {
+                            width: 1
+                            height: 1
                         }
-                    }
 
-                    DNumberStepper {
-                        visible: page.macro?.loop_mode === "once"
-                        text: `${page.macro?.loop_count ?? 1}×`
-                        onIncrement: () => page.client.request("set_macro_loop", { "macro_id": page.selectedMacroId, "mode": "once", "count": Math.min(9999, (page.macro?.loop_count ?? 1) + 1) })
-                        onDecrement: () => page.client.request("set_macro_loop", { "macro_id": page.selectedMacroId, "mode": "once", "count": Math.max(1, (page.macro?.loop_count ?? 1) - 1) })
-                    }
-                }
-
-                Row {
-                    width: parent.width
-
-                    Item {
-                        width: parent.width - deleteMacroButton.implicitWidth - Style.spacingS
-                        height: 1
-                    }
-
-                    DButton {
-                        id: deleteMacroButton
-
-                        variant: "tonal"
-                        danger: true
-                        iconName: "delete"
-                        text: "Delete Macro"
-                        onClicked: {
-                            page.pendingDeleteId = page.selectedMacroId;
-                            deleteDialog.opened = true;
+                        DButton {
+                            anchors.verticalCenter: parent.verticalCenter
+                            variant: "tonal"
+                            danger: true
+                            iconName: "delete"
+                            text: "Delete Macro"
+                            onClicked: {
+                                page.pendingDeleteId = page.selectedMacroId;
+                                deleteDialog.opened = true;
+                            }
                         }
                     }
                 }
@@ -616,5 +626,38 @@ Item {
                 onClicked: deleteDialog.accepted()
             }
         ]
+    }
+
+    function commitName() {
+        const name = nameField.text.trim();
+        if (name && page.macro && name !== page.macro.name)
+            page.client.request("rename_macro", { "macro_id": page.selectedMacroId, "name": name });
+    }
+
+    function setLoopMode(mode, count) {
+        const params = { "macro_id": page.selectedMacroId, "mode": mode };
+        if (count !== undefined)
+            params.count = count;
+        page.client.request("set_macro_loop", params);
+    }
+
+    component RadioDot: Rectangle {
+        required property bool active
+
+        width: 20
+        height: 20
+        radius: Style.cornerRadiusFull
+        color: "transparent"
+        border.color: Style.primary
+        border.width: 2
+
+        Rectangle {
+            anchors.centerIn: parent
+            width: 10
+            height: 10
+            radius: Style.cornerRadiusFull
+            color: Style.primary
+            visible: parent.active
+        }
     }
 }
