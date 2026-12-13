@@ -79,12 +79,20 @@ def icon_image(name: str, pixel_size: int = 16) -> Gtk.Image:
         pixbuf = _pixbuf_from_svg(path, pixel_size)
         if pixbuf is not None:
             image = Gtk.Image.new_from_pixbuf(pixbuf)
-            image.set_pixel_size(pixel_size)
-            return image
-        image = Gtk.Image.new_from_file(str(path))
+        else:
+            image = Gtk.Image.new_from_file(str(path))
         image.set_pixel_size(pixel_size)
+        # GtkImage draws PIXBUF storage scaled to its allocation, and
+        # a GtkButton allocates its full content area to the child —
+        # without this the glyph fills the button (~2x too big, most
+        # visible in the profile action row). Pin the allocation.
+        image.set_size_request(pixel_size, pixel_size)
+        image.set_halign(Gtk.Align.CENTER)
+        image.set_valign(Gtk.Align.CENTER)
         return image
-    return Gtk.Image.new_from_icon_name(name)
+    image = Gtk.Image.new_from_icon_name(name)
+    image.set_pixel_size(pixel_size)
+    return image
 
 
 def icon_button(name: str, pixel_size: int = 16) -> Gtk.Button:
@@ -101,9 +109,11 @@ def set_widget_icon(image: Gtk.Image, name: str, pixel_size: int = 16) -> None:
         pixbuf = _pixbuf_from_svg(path, pixel_size)
         if pixbuf is not None:
             image.set_from_pixbuf(pixbuf)
-            image.set_pixel_size(pixel_size)
-            return
-        image.set_from_file(str(path))
+        else:
+            image.set_from_file(str(path))
         image.set_pixel_size(pixel_size)
+        image.set_size_request(pixel_size, pixel_size)
+        image.set_halign(Gtk.Align.CENTER)
+        image.set_valign(Gtk.Align.CENTER)
     else:
         image.set_from_icon_name(name)
