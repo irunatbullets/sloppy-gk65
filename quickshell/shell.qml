@@ -167,9 +167,10 @@ ShellRoot {
                     DNavListItem {
                         width: parent.width
                         title: "Lighting"
-                        subtitle: "Coming to this frontend next"
+                        subtitle: "Effects, colours & painting"
                         iconName: "light_mode"
-                        enabled: false
+                        isSelected: mainWindow.currentPage === "lighting"
+                        onClicked: mainWindow.currentPage = "lighting"
                     }
 
                     DNavListItem {
@@ -365,6 +366,13 @@ ShellRoot {
                     MacrosPage {
                         anchors.fill: parent
                         visible: mainWindow.currentPage === "macros"
+                        client: serviceClient
+                        overlayParent: mainWindow.contentItem
+                    }
+
+                    LightingPage {
+                        anchors.fill: parent
+                        visible: mainWindow.currentPage === "lighting"
                         client: serviceClient
                         overlayParent: mainWindow.contentItem
                     }
