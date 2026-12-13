@@ -29,6 +29,8 @@ ShellRoot {
 
         property bool menuOpen: false
 
+        property string currentPage: "keys"
+
         readonly property var snapshot: serviceClient.snapshot
         readonly property bool keyboardReady: snapshot?.keyboard_ready ?? false
         readonly property bool profileLocked: snapshot?.active_layout_locked ?? false
@@ -145,15 +147,17 @@ ShellRoot {
                         title: "Keys"
                         subtitle: "Remap · Base & Fn layers"
                         iconName: "keyboard"
-                        isSelected: true
+                        isSelected: mainWindow.currentPage === "keys"
+                        onClicked: mainWindow.currentPage = "keys"
                     }
 
                     DNavListItem {
                         width: parent.width
                         title: "Macros"
-                        subtitle: "Coming to this frontend next"
+                        subtitle: "Record & edit sequences"
                         iconName: "macro"
-                        enabled: false
+                        isSelected: mainWindow.currentPage === "macros"
+                        onClicked: mainWindow.currentPage = "macros"
                     }
 
                     DNavListItem {
@@ -343,11 +347,23 @@ ShellRoot {
                     }
                 }
 
-                KeysPage {
+                Item {
                     width: parent.width
                     height: parent.height - 56 - bannerPlaceholder.height - statusBar.height
-                    client: serviceClient
-                    overlayParent: mainWindow.contentItem
+
+                    KeysPage {
+                        anchors.fill: parent
+                        visible: mainWindow.currentPage === "keys"
+                        client: serviceClient
+                        overlayParent: mainWindow.contentItem
+                    }
+
+                    MacrosPage {
+                        anchors.fill: parent
+                        visible: mainWindow.currentPage === "macros"
+                        client: serviceClient
+                        overlayParent: mainWindow.contentItem
+                    }
                 }
 
                 Item {
