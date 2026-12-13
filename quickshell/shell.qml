@@ -139,7 +139,7 @@ ShellRoot {
                     }
 
                     DNavListItem {
-                        width: parent.width - Style.spacingL * 2
+                        width: parent.width
                         title: "Keys"
                         subtitle: "Remap · Base & Fn layers"
                         iconName: "keyboard"
@@ -147,7 +147,7 @@ ShellRoot {
                     }
 
                     DNavListItem {
-                        width: parent.width - Style.spacingL * 2
+                        width: parent.width
                         title: "Macros"
                         subtitle: "Coming to this frontend next"
                         iconName: "macro"
@@ -155,7 +155,7 @@ ShellRoot {
                     }
 
                     DNavListItem {
-                        width: parent.width - Style.spacingL * 2
+                        width: parent.width
                         title: "Lighting"
                         subtitle: "Coming to this frontend next"
                         iconName: "light_mode"
@@ -163,7 +163,7 @@ ShellRoot {
                     }
 
                     DNavListItem {
-                        width: parent.width - Style.spacingL * 2
+                        width: parent.width
                         title: "Settings"
                         subtitle: "Coming to this frontend next"
                         iconName: "settings"

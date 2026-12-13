@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import socket
 import threading
 from pathlib import Path
@@ -204,10 +205,33 @@ def default_socket_path() -> str:
     return "/tmp/gk65.sock"
 
 
+def _set_parent_death_signal() -> None:
+    """Ask the kernel to SIGTERM us when our parent (the launcher) dies.
+
+    Launchers reset SIGTERM to its default disposition so Ctrl+C can
+    stop the blocking Qt call — which bypasses all cleanup. Without
+    this, a killed launcher orphans the daemon (holding the socket
+    path hostage). Best-effort, Linux-only.
+    """
+    try:
+        import ctypes
+
+        libc = ctypes.CDLL("libc.so.6", use_errno=True)
+        PR_SET_PDEATHSIG = 1
+        libc.prctl(PR_SET_PDEATHSIG, signal.SIGTERM)
+        if os.getppid() == 1:
+            raise SystemExit("parent already gone")
+    except SystemExit:
+        raise
+    except Exception:
+        pass
+
+
 def run_daemon(
     socket_path: str | None = None, *, backend_name: str | None = None
 ) -> int:
     """Build a controller and serve it until interrupted."""
+    _set_parent_death_signal()
     from ..bootstrap import build_controller
 
     controller = build_controller(backend_name=backend_name, live_readout=True)

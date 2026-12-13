@@ -35,6 +35,42 @@ DFlickable {
         return snapshot?.bindings?.[layer]?.[String(matrixIndex)] ?? null;
     }
 
+    // Uniform cap height: median row pitch * 0.84 (mirrors the GTK
+    // KeyboardBoard, whose virtual coords leave wide inter-key gaps).
+    readonly property real uniformCapHeight: {
+        if (!layout)
+            return 36;
+        const rowTops = {};
+        for (const key of layout.keys)
+            rowTops[key.row] = Math.min(rowTops[key.row] ?? Infinity, key.y);
+        const tops = Object.values(rowTops).sort((a, b) => a - b);
+        const pitches = [];
+        for (let i = 1; i < tops.length; i++)
+            if (tops[i] > tops[i - 1])
+                pitches.push(tops[i] - tops[i - 1]);
+        pitches.sort((a, b) => a - b);
+        return pitches.length ? pitches[Math.floor(pitches.length / 2)] * 0.84 : 36;
+    }
+
+    // Cap rect filling the midpoint cell between neighbouring keys,
+    // minus a uniform gap — ported from KeyboardBoard._compute_cap_rects.
+    function capGeometry(key) {
+        const ordered = layout.keys.filter(k => k.row === key.row).sort((a, b) => a.x - b.x);
+        const index = ordered.findIndex(k => k.matrix_index === key.matrix_index);
+        const cellLeft = index === 0 ? 0 : (ordered[index - 1].x + ordered[index - 1].width + key.x) / 2;
+        const cellRight = index === ordered.length - 1 ? layout.virtual_width : (key.x + key.width + ordered[index + 1].x) / 2;
+        const cellWidth = cellRight - cellLeft;
+        const capWidth = Math.max(10, cellWidth - 7);
+        return {
+            "cellLeft": cellLeft,
+            "cellWidth": cellWidth,
+            "x": cellLeft + (cellWidth - capWidth) / 2,
+            "y": key.y + (key.height - uniformCapHeight) / 2,
+            "width": capWidth,
+            "height": uniformCapHeight
+        };
+    }
+
     function selectedKeyDefinition() {
         if (!layout)
             return null;
@@ -170,7 +206,7 @@ DFlickable {
         // Board card with the live readout row at its foot.
         StyledRect {
             width: parent.width
-            height: board.height + readoutRow.height + Style.spacingM * 3 + 1
+            height: Style.spacingL + board.height + Style.spacingM * 2 + readoutRow.height + Style.spacingL
             radius: Style.cornerRadiusL
             color: Style.cardSurface
             border.color: Style.outlineVariant
@@ -190,47 +226,56 @@ DFlickable {
                 Repeater {
                     model: page.layout ? page.layout.keys : []
 
-                    Rectangle {
+                    Item {
+                        id: keyCell
+
                         required property var modelData
 
+                        readonly property var cap: page.capGeometry(modelData)
                         readonly property var binding: page.bindingFor(modelData.matrix_index)
                         readonly property var otherBinding: page.layerBinding(modelData.matrix_index, page.otherLayer())
                         readonly property bool isSelected: page.selectedMatrixIndex === modelData.matrix_index
 
-                        x: modelData.x * board.keyScale
-                        y: modelData.y * board.keyScale
-                        width: Math.max(6, modelData.width * board.keyScale - 2)
-                        height: Math.max(6, modelData.height * board.keyScale - 2)
-                        radius: Math.min(10, height * 0.18)
-                        color: !binding ? Style.surfaceContainer : (binding.disabled ? Style.errorContainer : (binding.is_default ? Style.surfaceContainer : Style.primaryContainer))
-                        border.width: isSelected ? 3 : 1
-                        border.color: isSelected ? Style.primary : Style.outlineVariant
+                        x: cap.cellLeft * board.keyScale
+                        width: cap.cellWidth * board.keyScale
+                        height: board.height
 
-                        StyledText {
-                            anchors.centerIn: parent
-                            width: parent.width - 4
-                            horizontalAlignment: Text.AlignHCenter
-                            elide: Text.ElideRight
-                            text: !parent.binding ? parent.modelData.short_label : (parent.binding.disabled ? "Off" : (parent.binding.short_label || parent.modelData.short_label))
-                            color: !parent.binding ? Style.surfaceText : (parent.binding.disabled ? Style.onErrorContainer : (parent.binding.is_default ? Style.surfaceText : Style.onPrimaryContainer))
-                            font.pixelSize: Math.max(7, Math.min(15, parent.height * 0.34))
-                        }
+                        Rectangle {
+                            x: (keyCell.cap.x - keyCell.cap.cellLeft) * board.keyScale
+                            y: keyCell.cap.y * board.keyScale
+                            width: keyCell.cap.width * board.keyScale
+                            height: keyCell.cap.height * board.keyScale
+                            radius: Math.min(10, height * 0.18)
+                            color: !keyCell.binding ? Style.surfaceContainer : (keyCell.binding.disabled ? Style.errorContainer : (keyCell.binding.is_default ? Style.surfaceContainer : Style.primaryContainer))
+                            border.width: keyCell.isSelected ? 3 : 1
+                            border.color: keyCell.isSelected ? Style.primary : Style.outlineVariant
 
-                        StyledText {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            anchors.bottom: parent.bottom
-                            anchors.bottomMargin: 2
-                            visible: page.compareMode && parent.otherBinding && !parent.otherBinding.disabled && parent.height > 34
-                            text: parent.otherBinding?.short_label ?? ""
-                            color: parent.binding?.disabled ? Style.onErrorContainer : Style.surfaceVariantText
-                            font.pixelSize: 8
+                            StyledText {
+                                anchors.centerIn: parent
+                                width: parent.width - 4
+                                horizontalAlignment: Text.AlignHCenter
+                                elide: Text.ElideRight
+                                text: !keyCell.binding ? keyCell.modelData.short_label : (keyCell.binding.disabled ? "Off" : (keyCell.binding.short_label || keyCell.modelData.short_label))
+                                color: !keyCell.binding ? Style.surfaceText : (keyCell.binding.disabled ? Style.onErrorContainer : (keyCell.binding.is_default ? Style.surfaceText : Style.onPrimaryContainer))
+                                font.pixelSize: Math.max(7, Math.min(15, parent.height * 0.34))
+                            }
+
+                            StyledText {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                anchors.bottom: parent.bottom
+                                anchors.bottomMargin: 2
+                                visible: page.compareMode && keyCell.otherBinding && !keyCell.otherBinding.disabled && parent.height > 34
+                                text: keyCell.otherBinding?.short_label ?? ""
+                                color: keyCell.binding?.disabled ? Style.onErrorContainer : Style.surfaceVariantText
+                                font.pixelSize: 8
+                            }
                         }
 
                         MouseArea {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: page.selectedMatrixIndex = parent.modelData.matrix_index
+                            onClicked: page.selectedMatrixIndex = keyCell.modelData.matrix_index
                         }
                     }
                 }
@@ -314,9 +359,16 @@ DFlickable {
             }
         }
 
-        // Legend footer.
-        Row {
-            spacing: Style.spacingL
+        // Legend footer, with breathing room above and below.
+        Item {
+            width: parent.width
+            height: legendRow.implicitHeight + Style.spacingM * 2
+
+            Row {
+                id: legendRow
+
+                anchors.centerIn: parent
+                spacing: Style.spacingL
 
             Row {
                 spacing: Style.spacingXS
@@ -369,6 +421,7 @@ DFlickable {
                     color: Style.surfaceVariantText
                     font.pixelSize: Style.fontSizeSmall
                 }
+            }
             }
         }
 
