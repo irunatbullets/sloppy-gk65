@@ -16,7 +16,7 @@ APP_NAME = "GK65"
 #: git tag version into ``gk65/data/version.txt`` (see
 #: ``packaging/build-appimage.sh``), which takes precedence so the
 #: shipped binary always reports its release tag.
-_FALLBACK_VERSION = "1.0.0"
+_FALLBACK_VERSION = "1.0.1"
 
 
 def _load_version(path: Path | None = None) -> str:
