@@ -555,7 +555,7 @@ Item {
         anchors.fill: parent
         embedded: false
         opened: false
-        maximumWidth: 344
+        maximumWidth: 332
         title: `Colour for ${page.pendingKeyLabel}`
         supportingText: page.pendingKeyColor ? "This key has a custom colour. Pick a new one, or remove it." : "No per-key colour set. Pick one for this key."
         onRejected: opened = false
