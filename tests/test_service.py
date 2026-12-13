@@ -52,6 +52,12 @@ def test_snapshot_is_json_serializable_and_reflects_edits():
         set(entry) == {"code", "label", "short_label", "group"}
         for entry in snapshot["keycodes"]
     )
+    media = {entry["code"]: entry for entry in snapshot["media_functions"]}
+    assert media[0x22]["label"] == "Play/Pause"
+    assert media[0x22]["short_label"] == "Play"
+    hardware = {entry["code"]: entry for entry in snapshot["hardware_functions"]}
+    assert hardware[0x0C]["label"] == "Windows key lock"
+    assert hardware[0x0C]["short_label"] == "WinLk"
 
 
 def test_dispatch_assign_key_and_unknown_method():

@@ -11,6 +11,13 @@ from __future__ import annotations
 from typing import Any
 
 from ..keycodes import iter_keys
+from ..model.keymap import (
+    HARDWARE_FUNCTIONS,
+    HARDWARE_FUNCTION_SHORT_LABELS,
+    MEDIA_FUNCTION_NAMES,
+    MEDIA_FUNCTION_SHORT_LABELS,
+    MEDIA_FUNCTIONS,
+)
 
 
 def _function_dict(function: Any) -> dict[str, Any] | None:
@@ -133,6 +140,24 @@ def build_snapshot(controller: Any, *, diagnostics: bool = True) -> dict[str, An
                 "group": keycode.group,
             }
             for keycode in iter_keys()
+        ],
+        "media_functions": [
+            {
+                "code": code,
+                "label": MEDIA_FUNCTION_NAMES[code],
+                "short_label": MEDIA_FUNCTION_SHORT_LABELS.get(
+                    code, MEDIA_FUNCTION_NAMES[code]
+                ),
+            }
+            for code in sorted(MEDIA_FUNCTIONS)
+        ],
+        "hardware_functions": [
+            {
+                "code": code,
+                "label": label,
+                "short_label": HARDWARE_FUNCTION_SHORT_LABELS.get(code, label),
+            }
+            for code, label in sorted(HARDWARE_FUNCTIONS.items())
         ],
     }
     if diagnostics:

@@ -23,23 +23,46 @@ DFlickable {
     property string pickerLayer: "base"
     property int pickerFilterIndex: 0
 
+    // Every assignable picker entry: standard keycodes (plain VK
+    // codes), media/hardware functions (Fn layer only, typed), and
+    // macro bindings (1-based slot, type by loop mode).
+    readonly property var pickerEntries: {
+        const entries = [...(snapshot?.keycodes ?? [])];
+        if (page.pickerLayer === "fn") {
+            for (const fn of snapshot?.media_functions ?? [])
+                entries.push({ "code": fn.code, "label": fn.label, "group": "Media", "type": 0x04 });
+            for (const fn of snapshot?.hardware_functions ?? [])
+                entries.push({ "code": fn.code, "label": fn.label, "group": "Hardware", "type": 0x08 });
+        }
+        const macroTypes = { "hold": 0xF0, "repeat": 0xF1, "once": 0xF3 };
+        (snapshot?.macros ?? []).forEach((macro, i) => {
+            entries.push({
+                "code": i + 1,
+                "label": macro.name,
+                "group": "Macros",
+                "type": macroTypes[macro.loop_mode] ?? 0xF3,
+                "flags": macro.loop_mode === "once" ? macro.loop_count : 0
+            });
+        });
+        return entries;
+    }
+
     readonly property var pickerFilterModel: {
-        const all = snapshot?.keycodes ?? [];
         const counts = {};
         const order = [];
-        for (const entry of all) {
+        for (const entry of page.pickerEntries) {
             if (!(entry.group in counts)) {
                 counts[entry.group] = 0;
                 order.push(entry.group);
             }
             counts[entry.group]++;
         }
-        return [{ "label": "All", "count": all.length }, ...order.map(group => ({ "label": group, "count": counts[group] }))];
+        return [{ "label": "All", "count": page.pickerEntries.length }, ...order.map(group => ({ "label": group, "count": counts[group] }))];
     }
 
     // Filtered keycodes grouped by type, for headed picker sections.
     readonly property var pickerSections: {
-        const all = snapshot?.keycodes ?? [];
+        const all = page.pickerEntries;
         const filter = page.pickerFilterModel[page.pickerFilterIndex]?.label ?? "All";
         const query = (pickerSearch.text ?? "").trim().toLowerCase();
         const byGroup = {};
@@ -169,10 +192,11 @@ DFlickable {
         pickerDialog.opened = true;
     }
 
-    function assignKeycode(code) {
+    function assignEntry(entry) {
+        const fn = entry.type !== undefined ? { "type": entry.type, "code": entry.code, "flags": entry.flags ?? 0 } : entry.code;
         client.request("assign_key", {
             "matrix_index": page.selectedMatrixIndex,
-            "function": code,
+            "function": fn,
             "layer": page.pickerLayer
         });
         pickerDialog.opened = false;
@@ -856,7 +880,7 @@ DFlickable {
                                         anchors.fill: parent
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: page.assignKeycode(parent.modelData.code)
+                                        onClicked: page.assignEntry(parent.modelData)
                                     }
                                 }
                             }
