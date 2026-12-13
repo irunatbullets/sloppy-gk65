@@ -17,6 +17,7 @@ dev = ["pytest>=8"]
 
 [project.scripts]
 gk65 = "gk65.__main__:main"
+gk65-quickshell = "gk65.quickshell_app:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

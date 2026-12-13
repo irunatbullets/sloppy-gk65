@@ -46,6 +46,12 @@ def test_snapshot_is_json_serializable_and_reflects_edits():
     assert snapshot["modified"]["count"] >= 1
     assert snapshot["layout"]["keys"]
     assert snapshot["connected"] is True
+    codes = {entry["code"]: entry for entry in snapshot["keycodes"]}
+    assert codes[0x41]["label"] == "A"
+    assert all(
+        set(entry) == {"code", "label", "short_label", "group"}
+        for entry in snapshot["keycodes"]
+    )
 
 
 def test_dispatch_assign_key_and_unknown_method():

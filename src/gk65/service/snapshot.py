@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..keycodes import iter_keys
+
 
 def _function_dict(function: Any) -> dict[str, Any] | None:
     return None if function is None else function.to_dict()
@@ -123,6 +125,15 @@ def build_snapshot(controller: Any, *, diagnostics: bool = True) -> dict[str, An
         "active_layout_name": controller.active_layout_name,
         "active_layout_locked": controller.active_layout_locked,
         "paths": controller.app_paths(),
+        "keycodes": [
+            {
+                "code": keycode.code,
+                "label": keycode.label,
+                "short_label": keycode.short_label,
+                "group": keycode.group,
+            }
+            for keycode in iter_keys()
+        ],
     }
     if diagnostics:
         snapshot["diagnostics"] = controller.device_diagnostics()
