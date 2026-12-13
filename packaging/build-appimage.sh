@@ -151,13 +151,14 @@ for _lib in /usr/lib64/librsvg-2.so.2* /usr/lib/x86_64-linux-gnu/librsvg-2.so.2*
         echo "Bundled $(basename "$_lib") for the SVG pixbuf loader"
     fi
 done
-# Generate a loaders.cache *template* with @LOADERS_DIR@ placeholder
-# paths. Ubuntu's gdk-pixbuf 2.42 (the CI build's) discovers loaders
-# from the cache, but neither build-host absolute paths (won't exist
-# inside the AppImage mount) nor bare relative entries (resolved
-# against the process CWD, verified) work at runtime. AppRun therefore
-# substitutes the real mount path into the template at launch and
-# points GDK_PIXBUF_MODULE_FILE at the generated cache.
+# Generate loaders.cache with bare loader filenames. Ubuntu's
+# gdk-pixbuf 2.42 (the CI build's) discovers loaders from the cache;
+# build-host absolute paths won't exist inside the AppImage mount.
+# PyInstaller's gdk-pixbuf runtime hook overrides
+# GDK_PIXBUF_MODULE_FILE to point at this bundled cache (verified in
+# the frozen app), and bare entries are found by dlopen when AppRun
+# puts the loaders dir on LD_LIBRARY_PATH. (Relative entries alone
+# resolve against the process CWD and fail — verified.)
 if [[ -d "$PIXBUF_LOADER_DEST" ]]; then
     _query="$(command -v gdk-pixbuf-query-loaders || command -v gdk-pixbuf-query-loaders-64 || true)"
     if [[ -z "$_query" ]]; then
@@ -167,9 +168,9 @@ if [[ -d "$PIXBUF_LOADER_DEST" ]]; then
     fi
     if [[ -n "$_query" && -x "$_query" ]]; then
         (cd "$PIXBUF_LOADER_DEST" && "$_query" ./libpixbufloader-*.so) \
-            | sed -E 's#"[^"]*/(libpixbufloader-[^"]+)"#"@LOADERS_DIR@/\1"#g' \
-            > "$APPDIR/usr/bin/_internal/lib/gdk-pixbuf/loaders.cache.template"
-        echo "Generated pixbuf loaders.cache.template"
+            | sed -E 's#"[^"]*/(libpixbufloader-[^"]+)"#"\1"#g' \
+            > "$APPDIR/usr/bin/_internal/lib/gdk-pixbuf/loaders.cache"
+        echo "Generated pixbuf loaders.cache"
     else
         echo "WARNING: gdk-pixbuf-query-loaders not found; no loaders.cache generated" >&2
     fi
@@ -191,13 +192,11 @@ HERE="$(dirname "$(readlink -f "$0")")"
 export GI_TYPELIB_PATH="$HERE/usr/bin/_internal/gi_typelibs:$HERE/usr/bin/_internal/girepository-1.0${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
 export XDG_DATA_DIRS="$HERE/usr/share${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"
 export GDK_PIXBUF_MODULEDIR="$HERE/usr/bin/_internal/lib/gdk-pixbuf/loaders"
-if [ -f "$HERE/usr/bin/_internal/lib/gdk-pixbuf/loaders.cache.template" ]; then
-    PIXBUF_CACHE="$(mktemp)"
-    if sed "s|@LOADERS_DIR@|$HERE/usr/bin/_internal/lib/gdk-pixbuf/loaders|g" \
-        "$HERE/usr/bin/_internal/lib/gdk-pixbuf/loaders.cache.template" > "$PIXBUF_CACHE"; then
-        export GDK_PIXBUF_MODULE_FILE="$PIXBUF_CACHE"
-    fi
-fi
+# Bare loaders.cache entries are resolved by dlopen soname search;
+# put the loaders dir on the search path so they are found. (The
+# PyInstaller gdk-pixbuf runtime hook overrides
+# GDK_PIXBUF_MODULE_FILE to the bundled loaders.cache regardless.)
+export LD_LIBRARY_PATH="$HERE/usr/bin/_internal/lib/gdk-pixbuf/loaders${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 exec "$HERE/usr/bin/GK65" "$@"
 APPRUN
 chmod +x "$APPDIR/AppRun"
