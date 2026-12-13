@@ -42,13 +42,22 @@ def _ink_color() -> bytes:
     return b"#f6f5f4" if dark else _BUNDLED_INK
 
 
-def _pixbuf_from_svg(path: Path) -> GdkPixbuf.Pixbuf | None:
-    """Decode a bundled SVG, recoloured to the current theme ink."""
+def _pixbuf_from_svg(
+    path: Path, pixel_size: int = 16
+) -> GdkPixbuf.Pixbuf | None:
+    """Decode a bundled SVG, recoloured to the current theme ink.
+
+    Decoded at twice the requested pixel size so widget-side scaling
+    down stays crisp (the SVGs' native size is only 16px; the empty
+    states request 64px, which previously upscaled a 16px bitmap).
+    """
     try:
         loader = GdkPixbuf.PixbufLoader.new_with_mime_type("image/svg+xml")
     except Exception:  # noqa: BLE001
         return None
     try:
+        target = max(16, pixel_size * 2)
+        loader.set_size(target, target)
         data = path.read_bytes()
         ink = _ink_color()
         if ink != _BUNDLED_INK:
@@ -64,7 +73,7 @@ def icon_image(name: str, pixel_size: int = 16) -> Gtk.Image:
     """An image for a symbolic icon name, from the bundled SVG if present."""
     path = _ICON_DIR / f"{name}.svg"
     if path.exists():
-        pixbuf = _pixbuf_from_svg(path)
+        pixbuf = _pixbuf_from_svg(path, pixel_size)
         if pixbuf is not None:
             image = Gtk.Image.new_from_pixbuf(pixbuf)
             image.set_pixel_size(pixel_size)
@@ -86,7 +95,7 @@ def set_widget_icon(image: Gtk.Image, name: str, pixel_size: int = 16) -> None:
     """Point an existing Gtk.Image at a bundled (or theme) icon."""
     path = _ICON_DIR / f"{name}.svg"
     if path.exists():
-        pixbuf = _pixbuf_from_svg(path)
+        pixbuf = _pixbuf_from_svg(path, pixel_size)
         if pixbuf is not None:
             image.set_from_pixbuf(pixbuf)
             image.set_pixel_size(pixel_size)
