@@ -41,6 +41,9 @@ jobs:
         run: xvfb-run -a .venv/bin/python -m pytest -q
 
       - name: Build AppImage
+        env:
+          # Stamp the release tag as the in-app version.
+          GK65_VERSION: ${{ steps.version.outputs.name }}
         run: >
           packaging/build-appimage.sh
           "$PWD/GK65-${{ steps.version.outputs.name }}.AppImage"

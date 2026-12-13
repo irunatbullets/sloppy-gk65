@@ -1,5 +1,5 @@
 """GK65 native Linux configuration application."""
 
-__version__ = "1.0.0"
-APP_ID = "io.github.irunatbullets.gk65"
-APP_NAME = "GK65"
+from .appinfo import APP_ID, APP_NAME, __version__
+
+__all__ = ["APP_ID", "APP_NAME", "__version__"]

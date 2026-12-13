@@ -30,6 +30,18 @@ fi
 
 mkdir -p "$WORK"
 
+# Stamp the build version (release tag in CI via GK65_VERSION, else
+# git describe) into the bundle; gk65.appinfo reads it at runtime so
+# the shipped binary always reports its release version.
+BUILD_VERSION="${GK65_VERSION:-}"
+if [[ -z "$BUILD_VERSION" ]]; then
+    BUILD_VERSION="$(git -C "$ROOT" describe --tags --always 2>/dev/null || true)"
+fi
+BUILD_VERSION="${BUILD_VERSION#v}"
+[[ -n "$BUILD_VERSION" ]] || BUILD_VERSION="0.0.0-dev"
+printf '%s\n' "$BUILD_VERSION" > "$WORK/version.txt"
+echo "Stamping version $BUILD_VERSION into the bundle"
+
 if [[ ! -x "$APPIMAGETOOL" ]]; then
     echo "Downloading appimagetool..."
     curl -sSL -o "$APPIMAGETOOL" \
@@ -89,6 +101,7 @@ done
     --hidden-import gi.repository.PangoCairo \
     --paths "$ROOT/src" \
     --additional-hooks-dir "$ROOT/packaging/hooks" \
+    --add-data "$WORK/version.txt:gk65/data" \
     --add-data "$ROOT/src/gk65/data/gk65_layout.json:gk65/data" \
     --add-data "$ROOT/src/gk65/ui/style.css:gk65/ui" \
     --add-data "$ROOT/src/gk65/ui/icons:gk65/ui/icons" \

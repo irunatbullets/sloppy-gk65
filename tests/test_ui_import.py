@@ -29,6 +29,17 @@ def test_application_identity():
     assert APP_NAME == "GK65"
 
 
+def test_version_comes_from_build_stamp(tmp_path):
+    """Release builds stamp the git tag into data/version.txt; the
+    app reports that, falling back to the source constant otherwise."""
+    from gk65.appinfo import _FALLBACK_VERSION, _load_version
+
+    stamp = tmp_path / "version.txt"
+    assert _load_version(stamp) == _FALLBACK_VERSION
+    stamp.write_text("v2.3.4\n", encoding="utf-8")
+    assert _load_version(stamp) == "2.3.4"
+
+
 def test_ui_classes_are_exposed():
     assert issubclass(KeyboardBoard, Gtk.DrawingArea)
     assert issubclass(MacroEditor, Adw.Bin)
