@@ -31,7 +31,7 @@ def write_lighting(fd, lighting: Mapping[str, Any]) -> None:
 
     SAFETY: requires ``GK65_ALLOW_HARDWARE_WRITE=1``.
     """
-    if not reports._hardware_write_enabled():
+    if not reports.hardware_writes_enabled():
         raise RuntimeError(
             "Refusing to write lighting to real hardware: "
             "Set GK65_ALLOW_HARDWARE_WRITE=1 only for explicitly approved, supervised experiments."

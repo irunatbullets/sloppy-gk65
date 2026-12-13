@@ -32,23 +32,23 @@ from .snapshot import build_snapshot
 
 
 class _Client:
-    def __init__(self, conn: socket.socket) -> None:
-        self.conn = conn
+    def __init__(self, client_socket: socket.socket) -> None:
+        self._socket = client_socket
         self._send_lock = threading.Lock()
-        self._file = conn.makefile("rwb", buffering=0)
+        self._socket_file = client_socket.makefile("rwb", buffering=0)
 
     def send(self, payload: dict[str, Any]) -> None:
         line = (json.dumps(payload) + "\n").encode("utf-8")
         with self._send_lock:
-            self._file.write(line)
-            self._file.flush()
+            self._socket_file.write(line)
+            self._socket_file.flush()
 
     def readline(self) -> bytes:
-        return self._file.readline()
+        return self._socket_file.readline()
 
     def close(self) -> None:
         try:
-            self.conn.close()
+            self._socket.close()
         except OSError:
             pass
 
@@ -110,12 +110,12 @@ class ServiceServer:
         assert self._listener is not None
         while self._listener is not None:
             try:
-                conn, _addr = self._listener.accept()
+                client_socket, _address = self._listener.accept()
             except socket.timeout:
                 continue
             except OSError:
                 return
-            client = _Client(conn)
+            client = _Client(client_socket)
             with self._clients_lock:
                 self._clients.append(client)
             threading.Thread(
@@ -135,7 +135,7 @@ class ServiceServer:
                 line = client.readline()
                 if not line:
                     return
-                self._handle_line(client, line)
+                self._handle_request_line(client, line)
         except (OSError, ValueError):
             return
         finally:
@@ -144,7 +144,7 @@ class ServiceServer:
                     self._clients.remove(client)
             client.close()
 
-    def _handle_line(self, client: _Client, line: bytes) -> None:
+    def _handle_request_line(self, client: _Client, line: bytes) -> None:
         try:
             request = json.loads(line.decode("utf-8"))
         except (ValueError, UnicodeDecodeError) as exc:
@@ -171,7 +171,7 @@ class ServiceServer:
 
     # -- change broadcast ---------------------------------------------------
     def _on_change(self, event: Any) -> None:
-        payload_event = {
+        event_payload = {
             "kind": event.kind,
             "macro_id": event.macro_id,
             "key_name": event.key_name,
@@ -185,7 +185,7 @@ class ServiceServer:
                 return
             message = {
                 "type": "event",
-                "event": payload_event,
+                "event": event_payload,
                 "snapshot": snapshot,
             }
         with self._clients_lock:

@@ -183,7 +183,7 @@ class RecoveryBackend(HardwareKeyboardBackend):
         self.reconnects = 0
 
     @property
-    def _fd(self):
+    def device_file_descriptor(self):
         return None
 
     def connect(self):

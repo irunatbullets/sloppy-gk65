@@ -43,6 +43,7 @@ from .device import (
     enumerate_devices,
     find_device,
     get_device_info,
+    open_gk65_config_interface,
     gk65_config_permission_problem,
     open_device_path,
 )
@@ -74,7 +75,7 @@ from .matrix import (
     reset_matrix,
     write_keymap,
 )
-from .reports import drain_reports, read_reports_blocking, write_raw
+from .reports import drain_reports, read_report_blocking, read_reports_blocking, write_raw
 
 __all__ = [
     "os",
@@ -115,6 +116,8 @@ __all__ = [
     "UDEV_RULE_CONTENT",
     "UDEV_SETUP_COMMAND",
     "find_device",
+    "open_gk65_config_interface",
+    "read_report_blocking",
     "read_reports_blocking",
     "drain_reports",
     "write_raw",

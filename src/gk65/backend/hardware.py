@@ -66,17 +66,17 @@ class HardwareKeyboardBackend(KeyboardBackend):
         }
 
     @property
-    def _fd(self) -> int | None:
+    def device_file_descriptor(self) -> int | None:
         return self._transport.fd
 
     @property
     def info(self) -> DeviceInfo | None:
         if self._connected and self._info is None and self._transport.fd is not None:
-            vid_pid = transport.get_device_info(self._transport.fd)
+            device_ids = transport.get_device_info(self._transport.fd)
             self._info = DeviceInfo(
                 name="GK65",
-                vendor_id=vid_pid["vendor"],
-                product_id=vid_pid["product"],
+                vendor_id=device_ids["vendor"],
+                product_id=device_ids["product"],
                 firmware=None,
                 is_mock=False,
             )
@@ -92,10 +92,10 @@ class HardwareKeyboardBackend(KeyboardBackend):
 
     def _drain_pending_reports(self) -> None:
         """Drop unread input reports so acks are matched to the next write."""
-        fd = self._fd
-        if fd is None:
+        file_descriptor = self.device_file_descriptor
+        if file_descriptor is None:
             return
-        while transport.read_reports_blocking(fd, timeout_ms=20) is not None:
+        while transport.read_report_blocking(file_descriptor, timeout_ms=20) is not None:
             pass
 
     def _write_with_recovery(self, operation):
@@ -130,11 +130,11 @@ class HardwareKeyboardBackend(KeyboardBackend):
         try:
             self._transport.connect()
             self._connected = True
-            vid_pid = transport.get_device_info(self._transport.fd)
+            device_ids = transport.get_device_info(self._transport.fd)
             self._info = DeviceInfo(
                 name="GK65",
-                vendor_id=vid_pid["vendor"],
-                product_id=vid_pid["product"],
+                vendor_id=device_ids["vendor"],
+                product_id=device_ids["product"],
                 firmware=None,
                 is_mock=False,
             )
@@ -163,7 +163,7 @@ class HardwareKeyboardBackend(KeyboardBackend):
         """
         self._require_connection()
         try:
-            result = transport.read_keymap(self._fd, layer)
+            result = transport.read_keymap(self.device_file_descriptor, layer)
             return result if result is not None else {}
         except Exception as exc:
             raise BackendError(f"Failed to read keymap: {exc}") from exc
@@ -172,7 +172,7 @@ class HardwareKeyboardBackend(KeyboardBackend):
         """Read-only hardware probe (no config writes)."""
         self._require_connection()
         try:
-            return transport.probe_device(self._fd)
+            return transport.probe_device(self.device_file_descriptor)
         except Exception as exc:
             raise BackendError(f"Failed to probe device: {exc}") from exc
 
@@ -210,7 +210,7 @@ class HardwareKeyboardBackend(KeyboardBackend):
         try:
             self._last_write_acks[layer] = self._write_with_recovery(
                 lambda: transport.write_keymap(
-                    self._fd, layer, validated, physical_indices=physical_indices
+                    self.device_file_descriptor, layer, validated, physical_indices=physical_indices
                 )
             )
         except OSError as exc:
@@ -223,7 +223,7 @@ class HardwareKeyboardBackend(KeyboardBackend):
         self._require_connection()
         try:
             self._write_with_recovery(
-                lambda: transport.reset_matrix(self._fd)
+                lambda: transport.reset_matrix(self.device_file_descriptor)
             )
         except OSError as exc:
             raise BackendError(f"Failed to reset matrix: {exc}") from exc
@@ -239,7 +239,7 @@ class HardwareKeyboardBackend(KeyboardBackend):
         self._require_connection()
         # Use the transport layer to read macros
         try:
-            result = transport.read_macros(self._fd)
+            result = transport.read_macros(self.device_file_descriptor)
             return result if result is not None else []
         except Exception as exc:
             raise BackendError(f"Failed to read macros: {exc}") from exc
@@ -251,7 +251,7 @@ class HardwareKeyboardBackend(KeyboardBackend):
             raise BackendError("macros must be a list")
         try:
             self._write_with_recovery(
-                lambda: transport.write_macros(self._fd, macros)
+                lambda: transport.write_macros(self.device_file_descriptor, macros)
             )
         except Exception as exc:
             raise BackendError(f"Failed to write macros: {exc}") from exc
@@ -260,7 +260,7 @@ class HardwareKeyboardBackend(KeyboardBackend):
         """Read lighting configuration from the keyboard."""
         self._require_connection()
         try:
-            return transport.read_lighting(self._fd)
+            return transport.read_lighting(self.device_file_descriptor)
         except Exception as exc:
             raise BackendError(f"Failed to read lighting: {exc}") from exc
 
@@ -278,7 +278,7 @@ class HardwareKeyboardBackend(KeyboardBackend):
         # Use the transport layer to write lighting
         try:
             self._write_with_recovery(
-                lambda: transport.write_lighting(self._fd, lighting)
+                lambda: transport.write_lighting(self.device_file_descriptor, lighting)
             )
         except Exception as exc:
             raise BackendError(f"Failed to write lighting: {exc}") from exc
@@ -304,7 +304,7 @@ class HardwareKeyboardBackend(KeyboardBackend):
 
         # Use the transport layer to save the macro
         try:
-            return transport.save_macro(self._fd, macro_id)
+            return transport.save_macro(self.device_file_descriptor, macro_id)
         except Exception as exc:
             raise BackendError(f"Failed to save macro: {exc}") from exc
 
@@ -329,7 +329,7 @@ class HardwareKeyboardBackend(KeyboardBackend):
 
         # Use the transport layer to clear the macro
         try:
-            return transport.clear_macro(self._fd, macro_id)
+            return transport.clear_macro(self.device_file_descriptor, macro_id)
         except Exception as exc:
             raise BackendError(f"Failed to clear macro: {exc}") from exc
 
@@ -342,7 +342,7 @@ class HardwareKeyboardBackend(KeyboardBackend):
         """
         self._require_connection()
         try:
-            return transport.allocate_macro(self._fd)
+            return transport.allocate_macro(self.device_file_descriptor)
         except Exception as exc:
             raise BackendError(f"Failed to allocate macro: {exc}") from exc
 

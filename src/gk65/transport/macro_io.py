@@ -31,7 +31,7 @@ def allocate_macro(fd, macro_id: int = 0, size: int = 0) -> int:
 
     SAFETY: requires ``GK65_ALLOW_HARDWARE_WRITE=1``.
     """
-    if not reports._hardware_write_enabled():
+    if not reports.hardware_writes_enabled():
         raise RuntimeError(
             "Hardware operations require GK65_ALLOW_HARDWARE_WRITE=1 environment variable."
         )
@@ -43,7 +43,7 @@ def allocate_macro(fd, macro_id: int = 0, size: int = 0) -> int:
         length & 0xFF,
     ])
     reports.write_raw(fd, REPORT_ID_MACRO, payload)
-    if reports.read_reports_blocking(fd, timeout_ms=500) is None:
+    if reports.read_report_blocking(fd, timeout_ms=500) is None:
         raise RuntimeError("GK65 did not acknowledge macro allocation")
     return macro_id & 0xFF
 
@@ -60,12 +60,12 @@ def save_macro(fd, macro_id: int) -> bool:
 
     SAFETY: requires ``GK65_ALLOW_HARDWARE_WRITE=1``.
     """
-    if not reports._hardware_write_enabled():
+    if not reports.hardware_writes_enabled():
         raise RuntimeError(
             "Hardware operations require GK65_ALLOW_HARDWARE_WRITE=1 environment variable."
         )
     reports.write_raw(fd, REPORT_ID_MACRO, bytes([MACRO_SAVE_CMD, 0x00]))
-    return reports.read_reports_blocking(fd, timeout_ms=500) is not None
+    return reports.read_report_blocking(fd, timeout_ms=500) is not None
 
 
 def clear_macro(fd, macro_id: int) -> bool:
@@ -93,7 +93,7 @@ def upload_macro(fd, macro_id: int, data: bytes) -> None:
 
     SAFETY: requires ``GK65_ALLOW_HARDWARE_WRITE=1``.
     """
-    if not reports._hardware_write_enabled():
+    if not reports.hardware_writes_enabled():
         raise RuntimeError(
             "Hardware operations require GK65_ALLOW_HARDWARE_WRITE=1 environment variable."
         )
@@ -105,7 +105,7 @@ def upload_macro(fd, macro_id: int, data: bytes) -> None:
             MACRO_UPLOAD_CMD, macro_id & 0xFF, 0x00, n + 1, total, len(chunk),
         ]) + chunk
         reports.write_raw(fd, REPORT_ID_MACRO, packet)
-        if reports.read_reports_blocking(fd, timeout_ms=500) is None:
+        if reports.read_report_blocking(fd, timeout_ms=500) is None:
             raise RuntimeError(f"GK65 did not acknowledge macro chunk {n + 1}/{total}")
 
 
@@ -128,7 +128,7 @@ def write_macros(fd, macros: list[dict[str, Any]]) -> None:
 
     SAFETY: requires ``GK65_ALLOW_HARDWARE_WRITE=1``.
     """
-    if not reports._hardware_write_enabled():
+    if not reports.hardware_writes_enabled():
         raise RuntimeError(
             "Hardware operations require GK65_ALLOW_HARDWARE_WRITE=1 environment variable."
         )
@@ -139,7 +139,7 @@ def write_macros(fd, macros: list[dict[str, Any]]) -> None:
         for macro_id, macro in enumerate(macros, start=1)
     ]
     reports.write_raw(fd, REPORT_ID_MACRO, bytes([MACRO_SAVE_CMD, 0x00]))
-    if reports.read_reports_blocking(fd, timeout_ms=500) is None:
+    if reports.read_report_blocking(fd, timeout_ms=500) is None:
         raise RuntimeError("GK65 did not acknowledge the macro storage reset")
     for macro_id, data in encoded:
         allocate_macro(fd, macro_id, len(data))

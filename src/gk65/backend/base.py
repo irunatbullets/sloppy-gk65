@@ -18,7 +18,7 @@ import copy
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Mapping
+from typing import Any, Iterable, Mapping
 
 from .. import transport
 
@@ -132,7 +132,7 @@ class KeyboardBackend(ABC):
         raise BackendError("probe is not supported by this backend")
 
     def validate_matrix_payloads(
-        self, layers: Any
+        self, layers: Iterable[tuple[str, Any, Any]]
     ) -> None:
         """Encode-check every ``(layer, assignments, physical_indices)``.
 

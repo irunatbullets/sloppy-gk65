@@ -9,16 +9,18 @@ from ..model.keymap import FUNCTION_MACRO_TYPES
 from . import reports
 from .constants import (
     LAYER_TO_SUBCMD,
-    MACRO_READ_CMD,
     MATRIX_CHUNK_DATA,
     MATRIX_CHUNKS,
     MATRIX_CMD,
     MATRIX_COMMIT,
     MATRIX_QUERY,
+    MATRIX_READ_CMD,
     MATRIX_RECORDS,
     MATRIX_RECORD_SIZE,
+    PID,
     REPORT_ID_CONFIG,
     REPORT_SIZE,
+    VID,
 )
 
 
@@ -116,38 +118,48 @@ VK_FN_PSEUDO = 0xFA  # pseudo-VK for the Fn key in the OEM internal model
 _MASK_TO_VK = {mask: vk for vk, mask in MODIFIER_VK_TO_MASK.items()}
 
 
-def _decode_lwkb_record(rec: bytes) -> dict[str, int] | None:
+def _decode_lwkb_record(record_bytes: bytes) -> dict[str, int] | None:
     """Decode one LWKB record, or return None if it is not an LWKB shape."""
-    if len(rec) != 6:
+    if len(record_bytes) != 6:
         return None
-    hw = int.from_bytes(rec[1:5], "little")
-    if hw == 0:
-        return {"type": 0x02, "code": 0x00, "flags": 0} if rec[0] else None
-    if hw == 0xFF:
+    hardware_code_value = int.from_bytes(record_bytes[1:5], "little")
+    if hardware_code_value == 0:
+        return {"type": 0x02, "code": 0x00, "flags": 0} if record_bytes[0] else None
+    if hardware_code_value == 0xFF:
         return {"type": 0x02, "code": VK_FN_PSEUDO, "flags": 0}
-    if hw == 0xFE:
+    if hardware_code_value == 0xFE:
         return {"type": 0x02, "code": 0xFB, "flags": 0}
-    low = hw & 0xFF
-    if low == 0xFC:
-        mask, usage, second = (hw >> 8) & 0xFF, (hw >> 16) & 0xFF, (hw >> 24) & 0xFF
-        if mask and not usage and not second and mask in _MASK_TO_VK:
-            return {"type": 0x02, "code": _MASK_TO_VK[mask], "flags": 0}
-        code = _HID_TO_VK.get(usage, usage)
-        return {"type": 0x02, "code": code, "flags": mask}
+    low_byte = hardware_code_value & 0xFF
+    if low_byte == 0xFC:
+        modifier_mask, hid_usage, third_byte = (
+            (hardware_code_value >> 8) & 0xFF,
+            (hardware_code_value >> 16) & 0xFF,
+            (hardware_code_value >> 24) & 0xFF,
+        )
+        if modifier_mask and not hid_usage and not third_byte and modifier_mask in _MASK_TO_VK:
+            return {"type": 0x02, "code": _MASK_TO_VK[modifier_mask], "flags": 0}
+        code = _HID_TO_VK.get(hid_usage, hid_usage)
+        return {"type": 0x02, "code": code, "flags": modifier_mask}
     for code, value in MEDIA_HARDWARE_CODES.items():
-        if hw == value:
+        if hardware_code_value == value:
             return {"type": 0x04, "code": code, "flags": 0}
     for code, value in HARDWARE_FUNCTION_CODES.items():
-        if hw == value:
+        if hardware_code_value == value:
             return {"type": 0x08, "code": code, "flags": 0}
-    if low in FUNCTION_MACRO_TYPES:
+    if low_byte in FUNCTION_MACRO_TYPES:
         # For variant 0xF3 the top byte is the cycle count (see
         # build_matrix_record); for the other variants flags is the
         # third byte, which the OEM always sends as 0.
         flags = (
-            (hw >> 24) & 0xFF if low == 0xF3 else (hw >> 16) & 0xFF
+            (hardware_code_value >> 24) & 0xFF
+            if low_byte == 0xF3
+            else (hardware_code_value >> 16) & 0xFF
         )
-        return {"type": low, "code": (hw >> 8) & 0xFF, "flags": flags}
+        return {
+            "type": low_byte,
+            "code": (hardware_code_value >> 8) & 0xFF,
+            "flags": flags,
+        }
     return None
 
 
@@ -163,13 +175,13 @@ def parse_matrix_payload(payload: bytes) -> dict[int, dict[str, int] | int]:
     if len(data) >= 6:
         lwkb: dict[int, dict[str, int] | int] = {}
         decoded = 0
-        for i in range(min(len(data) // 6, MATRIX_RECORDS)):
-            rec = data[i * 6:(i + 1) * 6]
-            if rec == bytes(6):
+        for record_index in range(min(len(data) // 6, MATRIX_RECORDS)):
+            record_bytes = data[record_index * 6 : (record_index + 1) * 6]
+            if record_bytes == bytes(6):
                 continue
-            value = _decode_lwkb_record(rec)
+            value = _decode_lwkb_record(record_bytes)
             if value is not None:
-                lwkb[i] = value
+                lwkb[record_index] = value
                 decoded += 1
         if decoded:
             return lwkb
@@ -179,32 +191,32 @@ def parse_matrix_payload(payload: bytes) -> dict[int, dict[str, int] | int]:
     records: dict[int, dict[str, int] | int] = {}
     if len(data) >= 6:
         # Heuristic: if bytes at positions 3..5 are mostly zero, treat as 6-byte records.
-        six_like = 0
+        six_byte_record_count = 0
         total = min(len(data) // 6, 126)
-        for i in range(total):
-            rec = data[i*6:(i+1)*6]
-            if len(rec) == 6 and rec[3:6] == b"\x00\x00\x00":
-                six_like += 1
-        if total > 0 and six_like >= max(1, total // 2):
-            for i in range(total):
-                rec = data[i*6:(i+1)*6]
-                if len(rec) < 6:
+        for record_index in range(total):
+            record_bytes = data[record_index * 6 : (record_index + 1) * 6]
+            if len(record_bytes) == 6 and record_bytes[3:6] == b"\x00\x00\x00":
+                six_byte_record_count += 1
+        if total > 0 and six_byte_record_count >= max(1, total // 2):
+            for record_index in range(total):
+                record_bytes = data[record_index * 6 : (record_index + 1) * 6]
+                if len(record_bytes) < 6:
                     break
-                t, code, flags = rec[0], rec[1], rec[2]
-                if t == 0 and code == 0 and flags == 0:
+                record_type, code, flags = record_bytes[0], record_bytes[1], record_bytes[2]
+                if record_type == 0 and code == 0 and flags == 0:
                     # Could be empty slot; keep as standard 0
-                    records[i] = {"type": 0x02, "code": 0x00, "flags": 0}
+                    records[record_index] = {"type": 0x02, "code": 0x00, "flags": 0}
                 else:
-                    records[i] = {"type": t, "code": code, "flags": flags}
+                    records[record_index] = {"type": record_type, "code": code, "flags": flags}
             return records
     # Fallback: 3-byte records
     total3 = min(len(data) // 3, 126)
-    for i in range(total3):
-        rec = data[i*3:(i+1)*3]
-        if len(rec) < 3:
+    for record_index in range(total3):
+        record_bytes = data[record_index * 3 : (record_index + 1) * 3]
+        if len(record_bytes) < 3:
             break
-        t, code, flags = rec[0], rec[1], rec[2]
-        records[i] = {"type": t, "code": code, "flags": flags}
+        record_type, code, flags = record_bytes[0], record_bytes[1], record_bytes[2]
+        records[record_index] = {"type": record_type, "code": code, "flags": flags}
     return records
 
 
@@ -224,23 +236,25 @@ def probe_device(fd) -> dict[str, Any]:
         "notes": [],
     }
     drained = reports.drain_reports(fd, quiet_ms=120)
-    evidence["passive_reports"] = [r.hex(" ") for r in drained[:10]]
+    evidence["passive_reports"] = [report.hex(" ") for report in drained[:10]]
 
     # Documented candidate read-only query.
     reports.drain_reports(fd, quiet_ms=30)
     reports.write_raw(fd, REPORT_ID_CONFIG, make_matrix_query_generic())
-    reports = []
-    for _ in range(20):
-        r = reports.read_reports_blocking(fd, timeout_ms=100)
-        if r is None:
-            if reports:
+    query_reports: list[bytes] = []
+    for _attempt in range(20):
+        report = reports.read_report_blocking(fd, timeout_ms=100)
+        if report is None:
+            if query_reports:
                 break
             continue
-        reports.append(r)
-        if len(reports) >= 10:
+        query_reports.append(report)
+        if len(query_reports) >= 10:
             break
-    evidence["matrix_query_reports"] = [r.hex(" ") for r in reports[:10]]
-    if not reports:
+    evidence["matrix_query_reports"] = [
+        report.hex(" ") for report in query_reports[:10]
+    ]
+    if not query_reports:
         evidence["notes"].append("No response to A0 02 00 01 query.")
     else:
         evidence["notes"].append(
@@ -274,53 +288,53 @@ def hardware_code(function_type: int, code: int, flags: int = 0) -> int:
     OEM internal entry types.  Raises ``ValueError`` for functions whose
     LWKB encoding is unknown, rather than emitting a guessed record.
     """
-    t = int(function_type) & 0xFF
-    code = int(code) & 0xFF
-    flags = int(flags) & 0xFF
-    if t == 0x02:  # standard virtual key
-        if flags:
+    normalized_type = int(function_type) & 0xFF
+    normalized_code = int(code) & 0xFF
+    normalized_flags = int(flags) & 0xFF
+    if normalized_type == 0x02:  # standard virtual key
+        if normalized_flags:
             raise ValueError(
                 "standard key combinations (non-zero flags) have no "
                 "confirmed LWKB encoding in this app's model"
             )
-        if code == VK_FN_PSEUDO:
+        if normalized_code == VK_FN_PSEUDO:
             return 0xFF  # OEM: Fn key record is 73 ff 00 00 00 00
-        if code == 0xFB:
+        if normalized_code == 0xFB:
             return 0xFE  # OEM pseudo-key 0xFB at 0x43a78e (not in catalog)
-        if code in MODIFIER_VK_TO_MASK:
-            return 0xFC | (MODIFIER_VK_TO_MASK[code] << 8)
-        if code == 0x5B:  # VK_LWIN: OEM encodes it as a plain usage 0xE3
+        if normalized_code in MODIFIER_VK_TO_MASK:
+            return 0xFC | (MODIFIER_VK_TO_MASK[normalized_code] << 8)
+        if normalized_code == 0x5B:  # VK_LWIN: OEM encodes it as a plain usage 0xE3
             return 0xFC | (0xE3 << 16)
-        if code == 0x5C:  # VK_RWIN: by symmetry with LWin (unproven)
+        if normalized_code == 0x5C:  # VK_RWIN: by symmetry with LWin (unproven)
             return 0xFC | (0xE7 << 16)
-        usage = VK_TO_HID.get(code)
-        if usage is None:
+        hid_usage = VK_TO_HID.get(normalized_code)
+        if hid_usage is None:
             raise ValueError(
-                f"no HID usage known for virtual key 0x{code:02X}; "
+                f"no HID usage known for virtual key 0x{normalized_code:02X}; "
                 "refusing to guess an LWKB record"
             )
-        return 0xFC | (usage << 16)
-    if t == 0x04:  # media
-        if flags:
+        return 0xFC | (hid_usage << 16)
+    if normalized_type == 0x04:  # media
+        if normalized_flags:
             raise ValueError("media functions with non-zero flags are unsupported")
         try:
-            return MEDIA_HARDWARE_CODES[code]
+            return MEDIA_HARDWARE_CODES[normalized_code]
         except KeyError:
             raise ValueError(
-                f"media code 0x{code:02X} has no LWKB hardware code"
+                f"media code 0x{normalized_code:02X} has no LWKB hardware code"
             ) from None
-    if t == 0x08:  # keyboard hardware function
-        if flags:
+    if normalized_type == 0x08:  # keyboard hardware function
+        if normalized_flags:
             raise ValueError(
                 "hardware functions with non-zero flags are unsupported"
             )
         try:
-            return HARDWARE_FUNCTION_CODES[code]
+            return HARDWARE_FUNCTION_CODES[normalized_code]
         except KeyError:
             raise ValueError(
-                f"hardware function 0x{code:02X} has no LWKB hardware code"
+                f"hardware function 0x{normalized_code:02X} has no LWKB hardware code"
             ) from None
-    raise ValueError(f"unsupported key function type 0x{t:02X}")
+    raise ValueError(f"unsupported key function type 0x{normalized_type:02X}")
 
 
 def _assignment_parts(value: Any) -> tuple[int, int, int]:
@@ -343,10 +357,10 @@ def build_matrix_record(index: int, value: Any) -> bytes:
 
 def build_matrix_record(index: int, value: Any) -> bytes:
     """Build one 6-byte LWKB record ``<idx> <hardware code LE> 00``."""
-    i = int(index)
-    t, code, flags = _assignment_parts(value)
-    if t in FUNCTION_MACRO_TYPES:
-        if t == 0xF3:
+    matrix_index = int(index)
+    function_type, code, flags = _assignment_parts(value)
+    if function_type in FUNCTION_MACRO_TYPES:
+        if function_type == 0xF3:
             # OEM "specific cycle times" variant: the top byte of the
             # hardware code is the cycle count.  Confirmed by the
             # 2026-12-12 USBPcap capture of an OEM macro-bind Apply
@@ -355,14 +369,14 @@ def build_matrix_record(index: int, value: Any) -> bytes:
             # carry flags=0, which means a count of 1 here; sending 0
             # ("cycle zero times") was why Play once never played.
             count = flags or 1
-            hw = t | (code << 8) | (count << 24)
+            hardware_code_value = function_type | (code << 8) | (count << 24)
         else:
             if flags:
                 raise ValueError("macro records with non-zero flags are unsupported")
-            hw = t | (code << 8)
+            hardware_code_value = function_type | (code << 8)
     else:
-        hw = hardware_code(t, code, flags)
-    return bytes([i]) + hw.to_bytes(4, "little") + b"\x00"
+        hardware_code_value = hardware_code(function_type, code, flags)
+    return bytes([matrix_index]) + hardware_code_value.to_bytes(4, "little") + b"\x00"
 
 
 def build_matrix_payload(assignments: Mapping[int, Any] | None = None) -> bytes:
@@ -373,14 +387,14 @@ def build_matrix_payload(assignments: Mapping[int, Any] | None = None) -> bytes:
     an unconvertible function.  A ``None`` assignment (disabled key) also
     leaves the slot all-zero.
     """
-    matrix = bytearray(MATRIX_RECORDS * MATRIX_RECORD_SIZE)
+    payload_bytes = bytearray(MATRIX_RECORDS * MATRIX_RECORD_SIZE)
     for idx, value in (assignments or {}).items():
-        i = int(idx)
-        if not 0 <= i < MATRIX_RECORDS or value is None:
+        matrix_index = int(idx)
+        if not 0 <= matrix_index < MATRIX_RECORDS or value is None:
             continue
-        off = i * MATRIX_RECORD_SIZE
-        matrix[off:off + MATRIX_RECORD_SIZE] = build_matrix_record(i, value)
-    return bytes(matrix)
+        off = matrix_index * MATRIX_RECORD_SIZE
+        payload_bytes[off:off + MATRIX_RECORD_SIZE] = build_matrix_record(matrix_index, value)
+    return bytes(payload_bytes)
 
 
 def build_fn_matrix_payload(
@@ -394,18 +408,18 @@ def build_fn_matrix_payload(
     function"), and only keys with a custom Fn assignment carry a real
     hardware-code record.  Non-physical slots stay all-zero.
     """
-    matrix = bytearray(MATRIX_RECORDS * MATRIX_RECORD_SIZE)
+    payload_bytes = bytearray(MATRIX_RECORDS * MATRIX_RECORD_SIZE)
     for idx in physical_indices or ():
-        i = int(idx)
-        if 0 <= i < MATRIX_RECORDS:
-            matrix[i * MATRIX_RECORD_SIZE] = i
+        matrix_index = int(idx)
+        if 0 <= matrix_index < MATRIX_RECORDS:
+            payload_bytes[matrix_index * MATRIX_RECORD_SIZE] = matrix_index
     for idx, value in (assignments or {}).items():
-        i = int(idx)
-        if not 0 <= i < MATRIX_RECORDS or value is None:
+        matrix_index = int(idx)
+        if not 0 <= matrix_index < MATRIX_RECORDS or value is None:
             continue
-        off = i * MATRIX_RECORD_SIZE
-        matrix[off:off + MATRIX_RECORD_SIZE] = build_matrix_record(i, value)
-    return bytes(matrix)
+        off = matrix_index * MATRIX_RECORD_SIZE
+        payload_bytes[off:off + MATRIX_RECORD_SIZE] = build_matrix_record(matrix_index, value)
+    return bytes(payload_bytes)
 
 
 def build_layer_payload(
@@ -456,13 +470,13 @@ def reset_matrix(fd, timeout_ms: int = 1000) -> bytes:
 
     SAFETY: requires ``GK65_ALLOW_HARDWARE_WRITE=1``.
     """
-    if not reports._hardware_write_enabled():
+    if not reports.hardware_writes_enabled():
         raise RuntimeError(
             "Refusing to send ResetMatrix to real hardware: "
             "set GK65_ALLOW_HARDWARE_WRITE=1 for explicitly approved operations."
         )
     reports.write_raw(fd, REPORT_ID_CONFIG, MATRIX_COMMIT)
-    ack = reports.read_reports_blocking(fd, timeout_ms=timeout_ms)
+    ack = reports.read_report_blocking(fd, timeout_ms=timeout_ms)
     if ack is None:
         raise RuntimeError("GK65 did not acknowledge ResetMatrix")
     return ack
@@ -491,7 +505,7 @@ def write_keymap(
     an explicit approval for supervised hardware experiments. Every one of the
     14 chunks must be acknowledged by the device.
     """
-    if not reports._hardware_write_enabled():
+    if not reports.hardware_writes_enabled():
         raise RuntimeError(
             "Refusing to write keymap to real hardware: protocol not verified on this device. "
             "Set GK65_ALLOW_HARDWARE_WRITE=1 only for explicitly approved, supervised experiments."

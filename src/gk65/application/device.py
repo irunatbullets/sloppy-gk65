@@ -6,6 +6,7 @@ KeyboardBackend; nothing here imports transport directly.
 
 from __future__ import annotations
 
+import json
 import logging
 from typing import Any, Iterable
 
@@ -51,8 +52,7 @@ class DeviceControlMixin:
         For real hardware this is only allowed when read protocol is confirmed.
         The mock backend supports it for tests.
         """
-        import json as _json
-        errors = []
+        read_errors = []
         base = {}
         fn = {}
         macros = []
@@ -60,25 +60,25 @@ class DeviceControlMixin:
         try:
             base = self.backend.read_keymap(LAYER_BASE)
         except Exception as exc:
-            errors.append(f"base keymap: {exc}")
+            read_errors.append(f"base keymap: {exc}")
         if self.has_fn_layer:
             try:
                 fn = self.backend.read_keymap(LAYER_FN)
             except Exception as exc:
-                errors.append(f"fn keymap: {exc}")
+                read_errors.append(f"fn keymap: {exc}")
         try:
             macros = self.backend.read_macros()
         except Exception as exc:
-            errors.append(f"macros: {exc}")
+            read_errors.append(f"macros: {exc}")
         try:
             lighting = self.backend.read_lighting()
         except Exception as exc:
-            errors.append(f"lighting: {exc}")
-        if errors and not (base or fn or macros or lighting):
-            raise BackendError("Could not read device configuration: " + "; ".join(errors))
+            read_errors.append(f"lighting: {exc}")
+        if read_errors and not (base or fn or macros or lighting):
+            raise BackendError("Could not read device configuration: " + "; ".join(read_errors))
         # If partial real-hardware read returned nothing meaningful, fail.
-        if errors and not getattr(self.backend.info, "is_mock", True):
-            raise BackendError("Could not read device configuration: " + "; ".join(errors))
+        if read_errors and not getattr(self.backend.info, "is_mock", True):
+            raise BackendError("Could not read device configuration: " + "; ".join(read_errors))
         keymap = Keymap.from_profile(self.layout, base, fn)
         macro_lib = MacroLibrary.from_list(macros)
         light = LightingState.from_dict(lighting)
@@ -128,7 +128,6 @@ class DeviceControlMixin:
 
     def read_from_device(self) -> bool:
         """Read the physical keyboard and load it into the active local layout."""
-        import json as _json
         if not self.connected and not self.connect():
             return False
         # Safety: real hardware read protocol is not yet confirmed for this model.
@@ -158,9 +157,9 @@ class DeviceControlMixin:
         backup_taken = self._layouts.backup_taken
         if not backup_taken:
             backup = LayoutSlot(
-                overrides=dict(snapshot.overrides), macros=_json.loads(_json.dumps(snapshot.macros)),
+                overrides=dict(snapshot.overrides), macros=json.loads(json.dumps(snapshot.macros)),
                 fn_overrides=dict(snapshot.fn_overrides),
-                lighting=_json.loads(_json.dumps(snapshot.lighting)) if snapshot.lighting is not None else None,
+                lighting=json.loads(json.dumps(snapshot.lighting)) if snapshot.lighting is not None else None,
                 name="Original device backup",
             )
             backup_taken = True

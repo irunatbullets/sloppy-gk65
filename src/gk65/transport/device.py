@@ -56,18 +56,18 @@ class HidTransport:
             )
         ordered = sorted(
             candidates,
-            key=lambda d: (not d["is_vendor_config_interface"], not d["has_report_id_04"], d["path"]),
+            key=lambda candidate: (not candidate["is_vendor_config_interface"], not candidate["has_report_id_04"], candidate["path"]),
         )
         errors = []
-        for dev in ordered:
-            path = dev["path"]
+        for candidate_device in ordered:
+            path = candidate_device["path"]
             try:
                 fd = os.open(path, os.O_RDWR | os.O_NONBLOCK)
             except OSError as exc:
                 hint = ""
                 try:
-                    st = os.stat(path)
-                    hint = f" (mode={oct(st.st_mode & 0o777)}, uid={st.st_uid}, gid={st.st_gid})"
+                    file_stat = os.stat(path)
+                    hint = f" (mode={oct(file_stat.st_mode & 0o777)}, uid={file_stat.st_uid}, gid={file_stat.st_gid})"
                 except OSError:
                     pass
                 errors.append(f"{path}: open failed: {exc}{hint}")
@@ -82,7 +82,7 @@ class HidTransport:
                 errors.append(f"{path}: ioctl VID/PID mismatch ({info['vendor']:04X}:{info['product']:04X})")
                 os.close(fd)
                 continue
-            if not dev["has_report_id_04"]:
+            if not candidate_device["has_report_id_04"]:
                 errors.append(f"{path}: no report ID 0x04 in descriptor")
                 os.close(fd)
                 continue
@@ -90,7 +90,7 @@ class HidTransport:
             self.selected_path = path
             return fd
         detail = "; ".join(errors) if errors else "no usable interface"
-        seen = ", ".join(f"{d['path']}({'config' if d['is_vendor_config_interface'] else 'kbd'})" for d in ordered) or "none"
+        seen = ", ".join(f"{device['path']}({'config' if device['is_vendor_config_interface'] else 'kbd'})" for device in ordered) or "none"
         raise RuntimeError(
             f"GK65 vendor config interface not found/openable (VID {self.vendor_id:04X} PID {self.product_id:04X}). "
             f"Candidates: {seen}. Errors: {detail}"
@@ -106,7 +106,7 @@ class HidTransport:
     def read_reports(self, timeout_ms: int = 100):
         if self.fd is None:
             raise RuntimeError("transport not connected")
-        return reports.read_reports_blocking(self.fd, timeout_ms=timeout_ms)
+        return reports.read_report_blocking(self.fd, timeout_ms=timeout_ms)
 
     def drain(self, quiet_ms: int = 120):
         if self.fd is None:
@@ -170,23 +170,23 @@ def enumerate_devices(*, vendor_id: int = VID, product_id: int = PID) -> list[di
     devices: list[dict[str, Any]] = []
     for hidraw in sorted(glob.glob("/dev/hidraw*")):
         name = os.path.basename(hidraw)
-        sys = Path(f"/sys/class/hidraw/{name}/device")
-        uevent = _parse_uevent(sys / "uevent")
+        sysfs_device_path = Path(f"/sys/class/hidraw/{name}/device")
+        uevent = _parse_uevent(sysfs_device_path / "uevent")
         ids = _hid_id_from_uevent(uevent)
         if ids is None:
             continue
         vid, pid = ids
         if vid != vendor_id or pid != product_id:
             continue
-        desc_path = sys / "report_descriptor"
+        report_descriptor_path = sysfs_device_path / "report_descriptor"
         try:
-            desc = desc_path.read_bytes()
+            report_descriptor = report_descriptor_path.read_bytes()
         except OSError:
-            desc = b""
-        has_report_04 = b"\x85\x04" in desc
-        has_vendor_page = b"\x06\x00\xff" in desc or b"\x06\x00\xFF" in desc
+            report_descriptor = b""
+        has_report_04 = b"\x85\x04" in report_descriptor
+        has_vendor_page = b"\x06\x00\xff" in report_descriptor or b"\x06\x00\xFF" in report_descriptor
         # 0x95 0x3f = 63 report count (common for this device)
-        has_63 = b"\x95\x3f" in desc.lower() or b"\x95\x3f" in desc
+        has_63 = b"\x95\x3f" in report_descriptor.lower() or b"\x95\x3f" in report_descriptor
         devices.append({
             "path": hidraw,
             "name": name,
@@ -195,7 +195,7 @@ def enumerate_devices(*, vendor_id: int = VID, product_id: int = PID) -> list[di
             "hid_name": uevent.get("HID_NAME", ""),
             "hid_phys": uevent.get("HID_PHYS", ""),
             "hid_uniq": uevent.get("HID_UNIQ", ""),
-            "report_descriptor_len": len(desc),
+            "report_descriptor_len": len(report_descriptor),
             "has_report_id_04": has_report_04,
             "has_vendor_page": has_vendor_page,
             "has_63_byte_reports": has_63,
@@ -235,7 +235,7 @@ UDEV_SETUP_COMMAND = (
 )
 
 
-def find_device(*, vendor_id: int = VID, product_id: int = PID) -> int:
+def open_gk65_config_interface(*, vendor_id: int = VID, product_id: int = PID) -> int:
     """Open the GK65 vendor config HID interface and return an fd.
 
     Selection is by VID/PID + report descriptor evidence (report ID 0x04 on a
@@ -251,24 +251,24 @@ def find_device(*, vendor_id: int = VID, product_id: int = PID) -> int:
     # Prefer the vendor config interface.
     ordered = sorted(
         candidates,
-        key=lambda d: (
-            not d["is_vendor_config_interface"],
-            not d["has_report_id_04"],
-            d["path"],
+        key=lambda candidate: (
+            not candidate["is_vendor_config_interface"],
+            not candidate["has_report_id_04"],
+            candidate["path"],
         ),
     )
 
     errors: list[str] = []
-    for dev in ordered:
-        path = dev["path"]
+    for candidate_device in ordered:
+        path = candidate_device["path"]
         try:
             fd = os.open(path, os.O_RDWR | os.O_NONBLOCK)
         except OSError as exc:
             # Add actionable diagnostics.
             hint = ""
             try:
-                st = os.stat(path)
-                hint = f" (mode={oct(st.st_mode & 0o777)}, uid={st.st_uid}, gid={st.st_gid})"
+                file_stat = os.stat(path)
+                hint = f" (mode={oct(file_stat.st_mode & 0o777)}, uid={file_stat.st_uid}, gid={file_stat.st_gid})"
             except OSError:
                 pass
             errors.append(f"{path}: open failed: {exc}{hint}")
@@ -286,7 +286,7 @@ def find_device(*, vendor_id: int = VID, product_id: int = PID) -> int:
             os.close(fd)
             continue
         # Require report ID 0x04 for config transport.
-        if not dev["has_report_id_04"]:
+        if not candidate_device["has_report_id_04"]:
             errors.append(f"{path}: no report ID 0x04 in descriptor")
             os.close(fd)
             continue
@@ -295,9 +295,14 @@ def find_device(*, vendor_id: int = VID, product_id: int = PID) -> int:
 
     detail = "; ".join(errors) if errors else "no usable interface"
     seen = ", ".join(
-        f"{d['path']}({'config' if d['is_vendor_config_interface'] else 'kbd'})" for d in ordered
+        f"{candidate['path']}({'config' if candidate['is_vendor_config_interface'] else 'kbd'})" for candidate in ordered
     ) or "none"
     raise RuntimeError(
         f"GK65 vendor config interface not found/openable (VID {vendor_id:04X} PID {product_id:04X}). "
         f"Candidates: {seen}. Errors: {detail}"
     )
+
+
+# Backwards-compatible alias: the old name suggested it merely
+# located the device; it opens the config interface and returns its fd.
+find_device = open_gk65_config_interface

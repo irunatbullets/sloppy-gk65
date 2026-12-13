@@ -117,7 +117,7 @@ def test_macro_binding_record_is_sent_without_reset(monkeypatch):
     sent = []
     monkeypatch.setattr(_transport_reports, "write_raw", lambda fd, rid, data: sent.append(bytes(data))
     )
-    monkeypatch.setattr(_transport_reports, "read_reports_blocking",
+    monkeypatch.setattr(_transport_reports, "read_report_blocking",
         lambda fd, timeout_ms=100: (bytes([0x04]) + sent[-1]) if sent else None,
     )
 

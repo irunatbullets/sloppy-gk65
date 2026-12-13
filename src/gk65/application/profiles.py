@@ -119,10 +119,10 @@ class ProfilesMixin:
         if self.store is None:
             self._layouts = default_layout_collection()
             return
-        ls = self._layout_store()
+        layout_store = self._layout_store()
         try:
-            if ls is not None:
-                loaded = ls.load_collection()
+            if layout_store is not None:
+                loaded = layout_store.load_collection()
                 self._layouts = normalise_layout_collection(loaded)
             else:
                 profile = self.store.load()  # type: ignore[attr-defined]
@@ -168,9 +168,9 @@ class ProfilesMixin:
                 device_backup=self._layouts.device_backup,
                 backup_taken=self._layouts.backup_taken,
             ))
-            ls = self._layout_store()
-            if ls is not None:
-                ls.save_collection(self._layouts)
+            layout_store = self._layout_store()
+            if layout_store is not None:
+                layout_store.save_collection(self._layouts)
             else:
                 slot = self._layouts.get_active()
                 self.store.save(  # type: ignore[attr-defined]

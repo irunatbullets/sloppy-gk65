@@ -17,42 +17,42 @@ def _function_dict(function: Any) -> dict[str, Any] | None:
 
 def build_snapshot(controller: Any, *, diagnostics: bool = True) -> dict[str, Any]:
     layout = controller.layout
-    keys = []
+    key_definitions = []
     bindings: dict[str, dict[str, Any]] = {}
     for layer in controller.available_layers:
         bindings[layer] = {}
     overrides: dict[str, list[dict[str, Any]]] = {
         layer: [] for layer in controller.available_layers
     }
-    for key in layout:
-        keys.append(
+    for key_definition in layout:
+        key_definitions.append(
             {
-                "id": key.id,
-                "label": key.label,
-                "short_label": key.short_label,
-                "matrix_index": key.matrix_index,
-                "default_keycode": key.default_keycode,
-                "x": key.x,
-                "y": key.y,
-                "width": key.width,
-                "height": key.height,
-                "row": key.row,
-                "col": key.col,
+                "id": key_definition.id,
+                "label": key_definition.label,
+                "short_label": key_definition.short_label,
+                "matrix_index": key_definition.matrix_index,
+                "default_keycode": key_definition.default_keycode,
+                "x": key_definition.x,
+                "y": key_definition.y,
+                "width": key_definition.width,
+                "height": key_definition.height,
+                "row": key_definition.row,
+                "col": key_definition.col,
                 "fn_function": (
                     {
-                        "type": key.fn_type,
-                        "code": key.fn_code,
-                        "flags": key.fn_flags,
+                        "type": key_definition.fn_type,
+                        "code": key_definition.fn_code,
+                        "flags": key_definition.fn_flags,
                     }
-                    if key.fn_code is not None
+                    if key_definition.fn_code is not None
                     else None
                 ),
             }
         )
         for layer in controller.available_layers:
-            binding = controller.keymap.binding(key.matrix_index, layer)
+            binding = controller.keymap.binding(key_definition.matrix_index, layer)
             function = binding.function
-            bindings[layer][str(key.matrix_index)] = {
+            bindings[layer][str(key_definition.matrix_index)] = {
                 "function": _function_dict(function),
                 "label": controller.function_label(function),
                 "short_label": controller.function_short_label(function),
@@ -63,11 +63,11 @@ def build_snapshot(controller: Any, *, diagnostics: bool = True) -> dict[str, An
             (layer, controller.keymap.layer_overrides(layer))
             for layer in controller.available_layers
         ):
-            if key.matrix_index in layer_map:
-                function = layer_map[key.matrix_index]
+            if key_definition.matrix_index in layer_map:
+                function = layer_map[key_definition.matrix_index]
                 overrides[layer].append(
                     {
-                        "matrix_index": key.matrix_index,
+                        "matrix_index": key_definition.matrix_index,
                         "function": _function_dict(function),
                         "label": controller.function_label(function),
                     }
@@ -102,7 +102,7 @@ def build_snapshot(controller: Any, *, diagnostics: bool = True) -> dict[str, An
             "virtual_width": layout.virtual_width,
             "virtual_height": layout.virtual_height,
             "has_fn": layout.has_fn,
-            "keys": keys,
+            "keys": key_definitions,
         },
         "bindings": bindings,
         "modified": {
