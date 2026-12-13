@@ -143,6 +143,15 @@ Item {
         brightnessSlider.value = page.lighting.brightness;
         speedSlider.value = page.lighting.speed;
         directionDropdown.currentValue = page.lighting.direction === "reverse" ? "Reverse" : "Forward";
+        // NOTE: selectedPaletteIndex is deliberately not re-derived
+        // here — it is user paint state, seeded once on completion
+        // and owned by swatch clicks. Re-deriving it from every
+        // snapshot raced with clicks and clobbered the selection.
+    }
+
+    function initPaletteSelection() {
+        if (!page.lighting)
+            return;
         page.selectedPaletteIndex = page.lighting.colorful ? -1 : page.paletteIndexForColor(page.lighting.color);
     }
 
@@ -153,7 +162,10 @@ Item {
         }
     }
 
-    Component.onCompleted: syncControls()
+    Component.onCompleted: {
+        syncControls();
+        initPaletteSelection();
+    }
 
     DFlickable {
         anchors.fill: parent
@@ -416,7 +428,10 @@ Item {
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: page.client.request("set_lighting_colorful", { "enabled": !(page.lighting?.colorful ?? false) })
+                                onClicked: {
+                                    page.selectedPaletteIndex = -1;
+                                    page.client.request("set_lighting_colorful", { "enabled": !(page.lighting?.colorful ?? false) });
+                                }
                             }
                         }
                     }
